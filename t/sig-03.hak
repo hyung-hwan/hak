@@ -1,0 +1,33 @@
+## an operating system signal nobody claimed must still end the process
+##
+## hak_catch_termreq() routes SIGTERM and SIGHUP into the signal descriptor so
+## that hak code can wait on them with core.sem-signal-on-input. Routing a
+## signal replaces its disposition, and dispatch_signal() chains on to the
+## handler that was there before only when it was a real one - SIG_DFL is
+## skipped. So for these two, whose default action was to end the process,
+## nothing stood in for that default: 'kill <pid>' on a running script did
+## nothing whatsoever, and only SIGINT still worked, because the hak command
+## installs a handler of its own for it.
+##
+## post_sig_to_all_haks() now asks the VM to stop when no script claimed the
+## signal. This file must therefore NOT call sys.sig-catch on SIGTERM - that
+## is the other half of the rule and sig-01.hak covers it.
+##
+## The check is the absence of the last line: the process is expected to be
+## gone before it can be reached. run.sh fails on any line carrying 'ERROR:'.
+
+printf "sending SIGTERM to self\n"
+
+sent := true
+try { sys.kill (sys.getpid) sys.SIGTERM } catch (e) { sent := false }
+
+if sent {
+	## the VM notices the request at its next instruction; the loop is only
+	## there so that the line below is not reached on a slow scheduler.
+	| i |
+	i := 0
+	while (< i 1000000) { i := (+ i 1) }
+	printf "ERROR: survived a SIGTERM that no script had caught\n"
+} else {
+	printf "sys.kill is not available on this platform - check skipped\n"
+}

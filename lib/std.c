@@ -3018,6 +3018,7 @@ struct sig_state_t
 	int       old_sa_flags;
 	int       busy; /* a thread is between claiming this signal and publishing it */
 	int       script_caught; /* hak code asked for this signal with sys.sig-catch */
+	int       termreq_caught;
 };
 
 typedef void (*sig_handler_t) (int sig);
@@ -3296,6 +3297,7 @@ struct sig_state_t
 	hak_uintptr_t old_handler;
 	int       busy; /* a thread is between claiming this signal and publishing it */
 	int       script_caught; /* hak code asked for this signal with sys.sig-catch */
+	int       termreq_caught;
 };
 
 typedef void (*sig_handler_t) (int sig);
@@ -3597,7 +3599,7 @@ static int vm_catchsig (hak_t* hak, int signo, int enable)
 	else
 	{
 		g_sig_state[signo].script_caught = 0;
-		if (unset_signal_handler(signo) <= -1)
+		if (!g_sig_state[signo].termreq_caught && unset_signal_handler(signo) <= -1)
 		{
 			hak_seterrbfmtwithsyserr(hak, 0, errno, "unable to uncatch signal %d", signo);
 			return -1;
@@ -6451,13 +6453,21 @@ void hak_catch_termreq (void)
 	set_signal_handler(SIGTERM, SH_HOW_UPSERT, post_sig_to_all_haks, 0);
 	set_signal_handler(SIGHUP, SH_HOW_UPSERT, post_sig_to_all_haks, 0);
 	set_signal_handler(SIGINT, SH_HOW_UPSERT, post_sig_to_all_haks, 0);
+
+	g_sig_state[SIGTERM].termreq_caught = 1;
+	g_sig_state[SIGHUP].termreq_caught = 1;
+	g_sig_state[SIGINT].termreq_caught = 1;
 }
 
 void hak_uncatch_termreq (void)
 {
-	unset_signal_handler(SIGTERM);
-	unset_signal_handler(SIGHUP);
-	unset_signal_handler(SIGINT);
+	g_sig_state[SIGTERM].termreq_caught = 0;
+	g_sig_state[SIGHUP].termreq_caught = 0;
+	g_sig_state[SIGINT].termreq_caught = 0;
+
+	if (!g_sig_state[SIGTERM].script_caught) unset_signal_handler(SIGTERM);
+	if (!g_sig_state[SIGHUP].script_caught) unset_signal_handler(SIGHUP);
+	if (!g_sig_state[SIGINT].script_caught) unset_signal_handler(SIGINT);
 	/*unset_signal_handler(SIGPIPE);*/
 }
 

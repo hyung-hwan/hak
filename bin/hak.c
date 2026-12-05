@@ -128,6 +128,7 @@ struct xtn_t
 /* ========================================================================= */
 
 static hak_t* g_hak = HAK_NULL;
+static volatile sig_atomic_t g_hak_termreq_caught = 0;
 
 /* ========================================================================= */
 
@@ -315,19 +316,19 @@ typedef void(*signal_handler_t)(int);
 #if defined(_WIN32) || defined(__DOS__) || defined(__OS2__)
 static void handle_sigint (int sig)
 {
-	if (g_hak) hak_abort(g_hak);
+	if (g_hak && !g_hak_termreq_caught) hak_abort(g_hak);
 }
 #elif defined(macintosh)
 /* TODO */
 #elif defined(SA_SIGINFO)
 static void handle_sigint (int sig, siginfo_t* siginfo, void* ctx)
 {
-	if (g_hak) hak_abort(g_hak);
+	if (g_hak && !g_hak_termreq_caught) hak_abort(g_hak);
 }
 #else
 static void handle_sigint (int sig)
 {
-	if (g_hak) hak_abort(g_hak);
+	if (g_hak && !g_hak_termreq_caught) hak_abort(g_hak);
 }
 #endif
 
@@ -548,6 +549,7 @@ static hak_oop_t execute_in_interactive_mode (hak_t* hak)
 	g_hak = hak;
 
 	hak_catch_termreq();
+	g_hak_termreq_caught = 1;
 	hak_start_ticker();
 	hak_rcvtick(hak, 1);
 
@@ -578,6 +580,7 @@ static hak_oop_t execute_in_interactive_mode (hak_t* hak)
 
 	hak_rcvtick(hak, 0);
 	hak_stop_ticker();
+	g_hak_termreq_caught = 0;
 	hak_uncatch_termreq();
 
 	g_hak = HAK_NULL;
@@ -594,6 +597,7 @@ static hak_oop_t execute_in_batch_mode(hak_t* hak, int verbose)
 	g_hak = hak;
 
 	hak_catch_termreq();
+	g_hak_termreq_caught = 1;
 	hak_start_ticker();
 	hak_rcvtick(hak, 1);
 
@@ -624,6 +628,7 @@ static hak_oop_t execute_in_batch_mode(hak_t* hak, int verbose)
 
 	hak_rcvtick(hak, 0);
 	hak_stop_ticker();
+	g_hak_termreq_caught = 0;
 	hak_uncatch_termreq();
 
 	/*cancel_tick();*/
