@@ -3018,7 +3018,7 @@ struct sig_state_t
 	int       old_sa_flags;
 	int       busy; /* a thread is between claiming this signal and publishing it */
 	int       script_caught; /* hak code asked for this signal with sys.sig-catch */
-	int       termreq_caught;
+	int       termreq_caught; /* hak_catch_termreq() claimed this signal for the vm - a script's uncatch must not drop it */
 };
 
 typedef void (*sig_handler_t) (int sig);
@@ -3297,7 +3297,7 @@ struct sig_state_t
 	hak_uintptr_t old_handler;
 	int       busy; /* a thread is between claiming this signal and publishing it */
 	int       script_caught; /* hak code asked for this signal with sys.sig-catch */
-	int       termreq_caught;
+	int       termreq_caught; /* hak_catch_termreq() claimed this signal for the vm - a script's uncatch must not drop it */
 };
 
 typedef void (*sig_handler_t) (int sig);
@@ -3526,8 +3526,21 @@ static HAK_INLINE void post_sig_to_all_haks (int signo)
 			 * did claim it goes on handling the signal itself, as before.
 			 * hak_abort() only stores into a field, which is as much as may
 			 * be done from a handler - the same thing the SIGINT handler in
-			 * the hak command does. */
+			 * the hak command does.
+			 *
+			 * g_sig_state is declared by the two set_signal_handler() arms
+			 * above, so it exists only where HAK_HAVE_SIG_HANDLER does. This
+			 * function is built everywhere, and the windows, os/2 and dos
+			 * termreq handlers call it from their own console/exception
+			 * callbacks. There vm_catchsig() is the HAK_ENOIMPL arm, so
+			 * sys.sig-catch always fails and no script can ever hold a claim
+			 * - the request to stop is therefore unconditional rather than
+			 * merely untracked. */
+		#if defined(HAK_HAVE_SIG_HANDLER)
 			if (!g_sig_state[signo].script_caught) hak_abort(hak);
+		#else
+			hak_abort(hak);
+		#endif
 
 			hak = xtn->next;
 		}
