@@ -3182,6 +3182,14 @@ static int set_signal_handler (int sig, int sh_how, sig_handler_t handler, int e
 		sa.sa_flags = 0;
 	}
 	sa.sa_flags |= extra_sig_flags;
+#if defined(SA_ONSTACK)
+	/* carry SA_ONSTACK over from the handler being replaced. a managed runtime
+	 * installs its handlers with it because they must run on the alternate
+	 * signal stack - the go runtime is the case in hand. dispatch_siginfo()
+	 * runs that handler as old_handler, so dropping the flag here would run it
+	 * on whatever stack the signal happened to land on. */
+	sa.sa_flags |= (oldsa.sa_flags & SA_ONSTACK);
+#endif
 	/*sa.sa_flags |= SA_INTERUPT;
 	sa.sa_flags |= SA_RESTART;*/
 
@@ -6463,9 +6471,12 @@ void hak_uncatch_termreq (void)
 
 void hak_catch_termreq (void)
 {
-	set_signal_handler(SIGTERM, SH_HOW_UPSERT, post_sig_to_all_haks, 0);
-	set_signal_handler(SIGHUP, SH_HOW_UPSERT, post_sig_to_all_haks, 0);
-	set_signal_handler(SIGINT, SH_HOW_UPSERT, post_sig_to_all_haks, 0);
+	/* SA_RESTART, as vm_catchsig() passes for a script-requested catch. the
+	 * request to stop is published through hak_abort(), which the vm polls, so
+	 * there is nothing to gain from interrupting a system call to deliver it. */
+	set_signal_handler(SIGTERM, SH_HOW_UPSERT, post_sig_to_all_haks, SA_RESTART);
+	set_signal_handler(SIGHUP, SH_HOW_UPSERT, post_sig_to_all_haks, SA_RESTART);
+	set_signal_handler(SIGINT, SH_HOW_UPSERT, post_sig_to_all_haks, SA_RESTART);
 
 	g_sig_state[SIGTERM].termreq_caught = 1;
 	g_sig_state[SIGHUP].termreq_caught = 1;

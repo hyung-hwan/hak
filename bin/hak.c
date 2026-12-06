@@ -335,7 +335,7 @@ static void handle_sigint (int sig)
 static void set_signal (int sig, signal_handler_t handler)
 {
 #if defined(_WIN32) || defined(__DOS__) || defined(__OS2__)
-	signal (sig, handler);
+	signal(sig, handler);
 #elif defined(macintosh)
 	/* TODO: implement this */
 #else
@@ -348,6 +348,15 @@ static void set_signal (int sig, signal_handler_t handler)
 	sa.sa_sigaction = handler;
 #else
 	sa.sa_handler = handler;
+#endif
+#if defined(SA_RESTART)
+	/* handle_sigint() only stores into a field that the vm polls, so letting
+	 * the signal break a system call buys nothing and costs the read in
+	 * feed_loop(): without this, a SIGINT arriving while the program is being
+	 * read fails that read with EINTR and the whole run ends with an
+	 * "Interrupted system call" error. The library asks for the same flag in
+	 * hak_catch_termreq() and vm_catchsig(). */
+	sa.sa_flags |= SA_RESTART;
 #endif
 	sigemptyset(&sa.sa_mask);
 

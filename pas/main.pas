@@ -17,6 +17,7 @@ var
 
 	source_file: string;
 	x: Hak.Interp = nil;
+	doomed: Hak.Interp;
 
 	incdirs: string;
 	modlibdirs: string;
@@ -26,6 +27,32 @@ var
 		writeln(System.Stderr, SysUtils.Format('Usage: %s [options] [script-filename]', [SysUtils.ExtractFileName(System.ParamStr(0))]));
 		System.Halt(-1);
 	end;
+
+{$ifdef unix}
+	(* The counterpart of handle_sigint() in bin/hak.c. Once Execute() has
+	 * called hak_catch_termreq(), the vm owns SIGINT: post_sig_to_all_haks()
+	 * has already asked it to stop, or a script claimed the signal with
+	 * sys.sig-catch and must be left to handle it. Outside that window the
+	 * request is ours to make, and hak_abort() is all it amounts to. *)
+	procedure handle_sigint(sig: BaseUnix.cint); cdecl;
+	begin
+		if (x <> nil) and (not Hak.TermreqCaught()) then x.Abort();
+	end;
+
+	procedure set_signal(sig: BaseUnix.cint; handler: BaseUnix.SigActionHandler);
+	var
+		sa: BaseUnix.SigActionRec;
+	begin
+		System.FillChar(sa, SizeOf(sa), 0);
+		sa.sa_handler := handler;
+		BaseUnix.fpSigEmptySet(sa.sa_mask);
+		(* SA_RESTART, as bin/hak.c asks for. the handler only stores into a
+		 * field that the vm polls, so breaking a system call to deliver it
+		 * buys nothing and would fail the read that is fetching the program. *)
+		sa.sa_flags := BaseUnix.SA_RESTART;
+		BaseUnix.fpSigAction(sig, @sa, nil);
+	end;
+{$endif}
 
 begin
 {$ifdef unix}
@@ -39,6 +66,8 @@ begin
 	 * disposition is process-wide, and a program that would rather die quietly
 	 * on a broken pipe is making a legitimate choice. *)
 	BaseUnix.fpSignal(BaseUnix.SIGPIPE, BaseUnix.SignalHandler(BaseUnix.SIG_IGN));
+
+	set_signal(BaseUnix.SIGINT, BaseUnix.SigActionHandler(@handle_sigint));
 {$endif}
 
 	(* System.ParamCount() returns only the number of argumetns except System.ParamStr(0). It is the upper bound to System.ParamStr(). *)
@@ -141,5 +170,10 @@ begin
 			writeln('ERROR: unknonw exception');
 	end;
 
-	if x <> nil then x.Destroy();
+	(* clear the global before destroying, not after: handle_sigint() reads it
+	 * and would otherwise have a window in which it calls hak_abort() on a
+	 * freed instance. *)
+	doomed := x;
+	x := nil;
+	if doomed <> nil then doomed.Destroy();
 end.

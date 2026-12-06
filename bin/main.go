@@ -6,8 +6,11 @@ import (
 	"hak"
 	"io"
 	"os"
+	"os/signal"
 	"runtime"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -247,6 +250,81 @@ func handle_arguments(param *Param) error {
 	return nil
 }
 
+/* how far main() has got, as seen by the signal-watching goroutine. it stands
+ * in for g_hak_termreq_caught in bin/hak.c, but it is a phase rather than a
+ * flag, and it only ever moves forward.
+ *
+ * The c program can afford a flag because handle_sigint() reads it inside the
+ * delivery, and because SIGTERM and SIGHUP are left at SIG_DFL outside
+ * hak_catch_termreq() - the kernel decides those atomically, at the instant
+ * the signal lands. Nothing here can do either. signal.Notify() cannot be
+ * switched off for the duration (see start_signal_handler), so the decision
+ * moves into the goroutine, which sees the signal only after the runtime and
+ * the os/signal forwarder have each had a scheduling turn. A flag cleared
+ * when Execute() returns can therefore read false for a signal that arrived
+ * while it was still running - and the goroutine would then kill a process
+ * that had already stopped cleanly. A phase that never goes backwards cannot
+ * be misread that way. */
+const (
+	sig_phase_before = iota /* execution has not started */
+	sig_phase_during        /* hak_catch_termreq() is in effect */
+	sig_phase_after         /* execution is over, main is on its way out */
+)
+
+var g_sig_phase atomic.Int32
+
+/* start_signal_handler stands in for set_signal(SIGINT, handle_sigint) in
+ * bin/hak.c, and for the SIGPIPE disposition set beside it.
+ *
+ * The go runtime installs handlers of its own for SIGINT, SIGTERM and SIGHUP
+ * at startup and kills the process from them. hak_catch_termreq() chains
+ * whatever handler it finds behind its own - see dispatch_siginfo() in
+ * lib/std.c - so the runtime handler still runs after the vm has been told
+ * about the signal, and the process dies before the vm, or a script that
+ * caught the signal with sys.sig-catch, ever gets a turn. signal.Notify()
+ * tells the runtime that these signals are spoken for, which is what stops
+ * it killing us; the channel is what we act on.
+ *
+ * Notify() is done once and never undone. signal.Stop() and signal.Reset()
+ * call sigaction() to put the runtime's own disposition back, which would
+ * tear out whatever handler hak has installed by then. */
+func start_signal_handler(x *hak.Hak) {
+	var ch chan os.Signal
+
+	ch = make(chan os.Signal, 1)
+	signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+
+	/* Writing to a pipe whose reader has gone raises SIGPIPE. the go runtime
+	 * turns it into EPIPE for the writes it makes itself, but hak writes
+	 * through the c library, where the default disposition still kills the
+	 * process. this is the counterpart of set_signal_to_ignore(SIGPIPE). */
+	signal.Ignore(syscall.SIGPIPE)
+
+	go func() {
+		for s := range ch {
+			/* past sig_phase_before the vm owns the signal. either
+			 * post_sig_to_all_haks() has already asked it to stop, or a
+			 * script claimed the signal with sys.sig-catch and must be left
+			 * to handle it - the same reason handle_sigint() in bin/hak.c
+			 * skips hak_abort(). */
+			if g_sig_phase.Load() != sig_phase_before { continue }
+
+			if s == syscall.SIGINT {
+				/* before execution this is all handle_sigint() does */
+				x.Abort()
+			} else {
+				/* bin/hak.c leaves SIGTERM and SIGHUP at their default
+				 * disposition outside execution, so reproduce that instead of
+				 * swallowing them. safe only on this side of the branch: no
+				 * hak handler is installed for them in this phase, so there is
+				 * none for signal.Stop() to tear out. */
+				signal.Stop(ch)
+				syscall.Kill(syscall.Getpid(), s.(syscall.Signal))
+			}
+		}
+	}()
+}
+
 func start_ticker(x *hak.Hak) func() {
 	var ticker *time.Ticker
 	var ticker_stop chan bool
@@ -322,6 +400,10 @@ func main() {
 		fmt.Printf("ERROR: failed to instantiate hak - %s\n", err.Error())
 		os.Exit(1)
 	}
+
+	/* no teardown counterpart - the watcher lives as long as the process,
+	 * and main() leaves through os.Exit() in every path anyway. */
+	start_signal_handler(x)
 
 	if param.log_target != "" {
 		/* honour both halves of --log. the previous code discarded the path
@@ -400,7 +482,11 @@ func main() {
 	x.Decode()
 
 	stop_ticker = start_ticker(x)
+	hak.CatchTermreq()
+	g_sig_phase.Store(sig_phase_during)
 	err = x.Execute()
+	g_sig_phase.Store(sig_phase_after)
+	hak.UncatchTermreq()
 	stop_ticker()
 	if err != nil {
 		//fmt.Printf("ERROR: %s[%d:%d] - %s\n", herr.File, herr.Line, herr.Colm, herr.Msg)

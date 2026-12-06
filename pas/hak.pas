@@ -196,6 +196,7 @@ type
 		procedure CompileText(text: PWideChar; len: System.SizeUint);
 {$endif}
 		procedure Execute();
+		procedure Abort();
 
 	protected
 		function FetchException(const hdr: string): Exception;
@@ -292,6 +293,13 @@ function hak_syserrstrb(handle: pointer; syserr_type: integer; syserr_code: inte
 function hak_count_ucstr(ptr: PUchar): System.SizeUint; cdecl; external;
 (*----- end external hak function -----*)
 
+(* True between hak_catch_termreq() and hak_uncatch_termreq() in Execute(),
+ * so that an application signal handler can tell whether the vm already has
+ * the signal. It is the counterpart of g_hak_termreq_caught in bin/hak.c,
+ * which lives in the application there because the application brackets the
+ * execution; here Execute() does, so it has to live in this unit. *)
+function TermreqCaught(): Boolean;
+
 implementation
 
 uses Math, Classes;
@@ -340,6 +348,17 @@ begin
 	System.Move(p^, arr[0], len * SizeOf(UCS4Char));
 
 	exit(UCS4StringToWideString(arr));
+end;
+
+(* read from a signal handler, written by Execute(). a plain integer is enough
+ * for a flag that only ever holds 0 or 1 - the same reasoning as the
+ * sig_atomic_t in bin/hak.c, which is about range rather than atomicity. *)
+var
+	termreq_caught: System.LongInt = 0;
+
+function TermreqCaught(): Boolean;
+begin
+	exit(termreq_caught <> 0);
 end;
 
 constructor ErrorException.Create (const msg: string);
@@ -851,6 +870,10 @@ begin
 	(* same order as bin/hak.c: install the ticker, then let this instance
 	 * receive from it, and unwind in reverse *)
 	hak_catch_termreq();
+	(* set after the catch and cleared before the uncatch, as in bin/hak.c.
+	 * the other order would leave a window in which a signal is handled by
+	 * neither the vm nor the application handler. *)
+	termreq_caught := 1;
 	hak_start_ticker();
 	hak_rcvtick(self.handle, 1);
 
@@ -858,6 +881,7 @@ begin
 		excpt := self.FetchException(''); (* no header message used to make the error format the same as bin/hak *)
 		hak_rcvtick(self.handle, 0);
 		hak_stop_ticker();
+		termreq_caught := 0;
 		hak_uncatch_termreq();
 		hak_detachudio(self.handle);
 		raise excpt;
@@ -865,8 +889,16 @@ begin
 
 	hak_rcvtick(self.handle, 0);
 	hak_stop_ticker();
+	termreq_caught := 0;
 	hak_uncatch_termreq();
 	hak_detachudio(self.handle);
+end;
+
+(* Abort() mirrors hak_abort(). it only stores into a field that the vm polls,
+ * so it is safe to call from a signal handler. *)
+procedure Interp.Abort();
+begin
+	hak_abort(self.handle);
 end;
 
 end. (* unit *)

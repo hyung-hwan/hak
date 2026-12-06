@@ -490,6 +490,24 @@ func (hak *Hak) RaiseTick() {
 	C.hak_raisetick(hak.c)
 }
 
+/* Abort mirrors hak_abort(). it only stores into a field of the vm, so it is
+ * safe to call from an asynchronous context such as a signal-watching
+ * goroutine. */
+func (hak *Hak) Abort() {
+	C.hak_abort(hak.c)
+}
+
+/* CatchTermreq and UncatchTermreq mirror hak_catch_termreq() and
+ * hak_uncatch_termreq(). they act on process-wide signal dispositions rather
+ * than on one hak instance, which is why they are plain functions. */
+func CatchTermreq() {
+	C.hak_catch_termreq()
+}
+
+func UncatchTermreq() {
+	C.hak_uncatch_termreq()
+}
+
 func (hak *Hak) get_errmsg() string {
 	return C.GoString(C.hak_geterrbmsg(hak.c))
 }
