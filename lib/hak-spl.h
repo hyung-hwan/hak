@@ -106,12 +106,19 @@ typedef volatile hak_uint32_t hak_spl_t;
 /* __sync_lock_test_and_set()/__sync_lock_release() are the pair gcc documents
  * for building a spinlock: the first is an acquire-barrier exchange, the second
  * a release-barrier store. hak-cmn.h probes them with __has_builtin, which is
- * itself newer than the builtins are, so accept any gcc from 4.1 as well. That
- * covers every architecture gcc targets, leaving the hand-written arms below
- * for compilers older than that. */
+ * itself newer than the builtins are, so accept any gcc from 4.1 as well,
+ * leaving the hand-written arms below for compilers older than that.
+ *
+ * That version test is a guess about the compiler, and the question is really
+ * about the target: gcc accepts both builtins everywhere and falls back to an
+ * out-of-line call - __sync_lock_test_and_set_4 - wherever the target has no
+ * instruction for the job. hp-ux/pa-risc carries no such call in its runtime,
+ * so there the guess compiles and then fails to link. Where hak-cfg.h is in
+ * play configure has already settled it by linking a test program, so take
+ * that answer rather than guessing over the top of it. */
 #if defined(HAK_HAVE_SYNC_LOCK_TEST_AND_SET) && defined(HAK_HAVE_SYNC_LOCK_RELEASE)
 #	define HAK_SPL_USE_SYNC_BUILTINS
-#elif defined(__GNUC__) && ((__GNUC__ > 4) || (__GNUC__ == 4 && __GNUC_MINOR__ >= 1))
+#elif !defined(HAK_HAVE_CFG_H) && defined(__GNUC__) && ((__GNUC__ > 4) || (__GNUC__ == 4 && __GNUC_MINOR__ >= 1))
 #	define HAK_SPL_USE_SYNC_BUILTINS
 #endif
 
@@ -285,8 +292,9 @@ asm void hak_spl_unlock (hak_spl_t* spl)
 
 #else
 	/* no implementation fits. leave HAK_SUPPORT_SPL undefined so the caller
-	 * can choose something else - hak's own targets that land here, __DOS__
-	 * and EMSCRIPTEN, cannot run a second thread and need no lock at all. */
+	 * can choose something else - hak's own targets that land here cannot run
+	 * a second thread and need no lock at all: __DOS__, EMSCRIPTEN, and gcc on
+	 * hp-ux/pa-risc, which has neither the sync builtins nor pthreads. */
 #	undef HAK_SUPPORT_SPL
 #	if defined(HAK_SPL_UNSUPPORTED_ERROR)
 #		error UNSUPPORTED

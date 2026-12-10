@@ -478,6 +478,48 @@
 /* Define to 1 if you have the '_vsnwprintf' function. */
 #undef HAVE__VSNWPRINTF
 
+/* __atomic_add_fetch */
+#undef HAVE___ATOMIC_ADD_FETCH
+
+/* __atomic_and_fetch */
+#undef HAVE___ATOMIC_AND_FETCH
+
+/* __atomic_compare_exchange_n */
+#undef HAVE___ATOMIC_COMPARE_EXCHANGE_N
+
+/* __atomic_exchange_n */
+#undef HAVE___ATOMIC_EXCHANGE_N
+
+/* __atomic_fetch_add */
+#undef HAVE___ATOMIC_FETCH_ADD
+
+/* __atomic_fetch_and */
+#undef HAVE___ATOMIC_FETCH_AND
+
+/* __atomic_fetch_or */
+#undef HAVE___ATOMIC_FETCH_OR
+
+/* __atomic_fetch_sub */
+#undef HAVE___ATOMIC_FETCH_SUB
+
+/* __atomic_fetch_xor */
+#undef HAVE___ATOMIC_FETCH_XOR
+
+/* __atomic_load_n */
+#undef HAVE___ATOMIC_LOAD_N
+
+/* __atomic_or_fetch */
+#undef HAVE___ATOMIC_OR_FETCH
+
+/* __atomic_store_n */
+#undef HAVE___ATOMIC_STORE_N
+
+/* __atomic_sub_fetch */
+#undef HAVE___ATOMIC_SUB_FETCH
+
+/* __atomic_xor_fetch */
+#undef HAVE___ATOMIC_XOR_FETCH
+
 /* __builtin_memcmp */
 #undef HAVE___BUILTIN_MEMCMP
 
@@ -489,6 +531,51 @@
 
 /* __builtin_memset */
 #undef HAVE___BUILTIN_MEMSET
+
+/* __sync_add_and_fetch */
+#undef HAVE___SYNC_ADD_AND_FETCH
+
+/* __sync_and_and_fetch */
+#undef HAVE___SYNC_AND_AND_FETCH
+
+/* __sync_bool_compare_and_swap */
+#undef HAVE___SYNC_BOOL_COMPARE_AND_SWAP
+
+/* __sync_fetch_and_add */
+#undef HAVE___SYNC_FETCH_AND_ADD
+
+/* __sync_fetch_and_and */
+#undef HAVE___SYNC_FETCH_AND_AND
+
+/* __sync_fetch_and_or */
+#undef HAVE___SYNC_FETCH_AND_OR
+
+/* __sync_fetch_and_sub */
+#undef HAVE___SYNC_FETCH_AND_SUB
+
+/* __sync_fetch_and_xor */
+#undef HAVE___SYNC_FETCH_AND_XOR
+
+/* __sync_lock_release */
+#undef HAVE___SYNC_LOCK_RELEASE
+
+/* __sync_lock_test_and_set */
+#undef HAVE___SYNC_LOCK_TEST_AND_SET
+
+/* __sync_or_and_fetch */
+#undef HAVE___SYNC_OR_AND_FETCH
+
+/* __sync_sub_and_fetch */
+#undef HAVE___SYNC_SUB_AND_FETCH
+
+/* __sync_synchronize */
+#undef HAVE___SYNC_SYNCHRONIZE
+
+/* __sync_val_compare_and_swap */
+#undef HAVE___SYNC_VAL_COMPARE_AND_SWAP
+
+/* __sync_xor_and_fetch */
+#undef HAVE___SYNC_XOR_AND_FETCH
 
 /* __va_copy is available */
 #undef HAVE___VA_COPY

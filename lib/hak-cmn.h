@@ -1322,6 +1322,107 @@ typedef struct hak_t hak_t;
 
 #endif
 
+#if defined(HAK_HAVE_CFG_H)
+/* The block above asks the compiler what it accepts. That is a different
+ * question from what will link. A compiler takes __sync_add_and_fetch() for
+ * every integer type it knows and emits a call to __sync_add_and_fetch_4()
+ * wherever the target has no instruction for the job, and __has_builtin()
+ * answers yes in that case just the same. Where the runtime carries no such
+ * call - gcc on hp-ux/pa-risc is the case in hand - the result is a clean
+ * compile and an unsatisfied symbol at link time. configure settles it by
+ * linking a test program, so drop here every claim made above that it
+ * disproved. The macros stay undefined rather than being redefined, because
+ * each use site below already has a path for a missing one. */
+#	if !defined(HAVE___SYNC_FETCH_AND_ADD)
+#		undef HAK_HAVE_SYNC_FETCH_AND_ADD
+#	endif
+#	if !defined(HAVE___SYNC_ADD_AND_FETCH)
+#		undef HAK_HAVE_SYNC_ADD_AND_FETCH
+#	endif
+#	if !defined(HAVE___SYNC_FETCH_AND_SUB)
+#		undef HAK_HAVE_SYNC_FETCH_AND_SUB
+#	endif
+#	if !defined(HAVE___SYNC_SUB_AND_FETCH)
+#		undef HAK_HAVE_SYNC_SUB_AND_FETCH
+#	endif
+#	if !defined(HAVE___SYNC_FETCH_AND_AND)
+#		undef HAK_HAVE_SYNC_FETCH_AND_AND
+#	endif
+#	if !defined(HAVE___SYNC_AND_AND_FETCH)
+#		undef HAK_HAVE_SYNC_AND_AND_FETCH
+#	endif
+#	if !defined(HAVE___SYNC_FETCH_AND_OR)
+#		undef HAK_HAVE_SYNC_FETCH_AND_OR
+#	endif
+#	if !defined(HAVE___SYNC_OR_AND_FETCH)
+#		undef HAK_HAVE_SYNC_OR_AND_FETCH
+#	endif
+#	if !defined(HAVE___SYNC_FETCH_AND_XOR)
+#		undef HAK_HAVE_SYNC_FETCH_AND_XOR
+#	endif
+#	if !defined(HAVE___SYNC_XOR_AND_FETCH)
+#		undef HAK_HAVE_SYNC_XOR_AND_FETCH
+#	endif
+#	if !defined(HAVE___SYNC_LOCK_TEST_AND_SET)
+#		undef HAK_HAVE_SYNC_LOCK_TEST_AND_SET
+#	endif
+#	if !defined(HAVE___SYNC_LOCK_RELEASE)
+#		undef HAK_HAVE_SYNC_LOCK_RELEASE
+#	endif
+#	if !defined(HAVE___SYNC_SYNCHRONIZE)
+#		undef HAK_HAVE_SYNC_SYNCHRONIZE
+#	endif
+#	if !defined(HAVE___SYNC_BOOL_COMPARE_AND_SWAP)
+#		undef HAK_HAVE_SYNC_BOOL_COMPARE_AND_SWAP
+#	endif
+#	if !defined(HAVE___SYNC_VAL_COMPARE_AND_SWAP)
+#		undef HAK_HAVE_SYNC_VAL_COMPARE_AND_SWAP
+#	endif
+
+#	if !defined(HAVE___ATOMIC_FETCH_ADD)
+#		undef HAK_HAVE_ATOMIC_FETCH_ADD
+#	endif
+#	if !defined(HAVE___ATOMIC_ADD_FETCH)
+#		undef HAK_HAVE_ATOMIC_ADD_FETCH
+#	endif
+#	if !defined(HAVE___ATOMIC_FETCH_SUB)
+#		undef HAK_HAVE_ATOMIC_FETCH_SUB
+#	endif
+#	if !defined(HAVE___ATOMIC_SUB_FETCH)
+#		undef HAK_HAVE_ATOMIC_SUB_FETCH
+#	endif
+#	if !defined(HAVE___ATOMIC_FETCH_AND)
+#		undef HAK_HAVE_ATOMIC_FETCH_AND
+#	endif
+#	if !defined(HAVE___ATOMIC_AND_FETCH)
+#		undef HAK_HAVE_ATOMIC_AND_FETCH
+#	endif
+#	if !defined(HAVE___ATOMIC_FETCH_OR)
+#		undef HAK_HAVE_ATOMIC_FETCH_OR
+#	endif
+#	if !defined(HAVE___ATOMIC_OR_FETCH)
+#		undef HAK_HAVE_ATOMIC_OR_FETCH
+#	endif
+#	if !defined(HAVE___ATOMIC_FETCH_XOR)
+#		undef HAK_HAVE_ATOMIC_FETCH_XOR
+#	endif
+#	if !defined(HAVE___ATOMIC_XOR_FETCH)
+#		undef HAK_HAVE_ATOMIC_XOR_FETCH
+#	endif
+#	if !defined(HAVE___ATOMIC_LOAD_N)
+#		undef HAK_HAVE_ATOMIC_LOAD_N
+#	endif
+#	if !defined(HAVE___ATOMIC_STORE_N)
+#		undef HAK_HAVE_ATOMIC_STORE_N
+#	endif
+#	if !defined(HAVE___ATOMIC_EXCHANGE_N)
+#		undef HAK_HAVE_ATOMIC_EXCHANGE_N
+#	endif
+#	if !defined(HAVE___ATOMIC_COMPARE_EXCHANGE_N)
+#		undef HAK_HAVE_ATOMIC_COMPARE_EXCHANGE_N
+#	endif
+#endif
+
 #if defined(__has_builtin)
 #	define HAK_HAS_BUILTIN(v) __has_builtin(v)
 #else

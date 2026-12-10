@@ -121,6 +121,57 @@ AC_LINK_IFELSE(
 	[AC_MSG_RESULT(no)]
 )
 
+dnl Probe the atomic builtins by linking, not merely by compiling. a compiler
+dnl accepts these for every integer type it knows and emits an out-of-line call
+dnl - __sync_add_and_fetch_4 and the like - wherever the target has no
+dnl instruction for the job. where the runtime does not carry those calls, gcc
+dnl on hp-ux/pa-risc being the case in hand, the code compiles cleanly and then
+dnl fails to link with an unsatisfied symbol. __has_builtin() answers yes there
+dnl just the same, so only a link test tells the truth. lib/hak-cmn.h drops any
+dnl claim of its own that this section disproves.
+m4_define([HAK_CHECK_ATOMIC_BUILTIN],
+	[AC_MSG_CHECKING([for $1])
+	 AC_LINK_IFELSE(
+		[AC_LANG_PROGRAM(
+			[[static volatile int hak_atomic_v = 0; static int hak_atomic_e = 0;]],
+			[[(void)hak_atomic_e; $2;]])],
+		[AC_MSG_RESULT(yes)
+		 AC_DEFINE(AS_TR_CPP([HAVE_$1]), [1], [$1])],
+		[AC_MSG_RESULT(no)]
+	)]
+)
+
+HAK_CHECK_ATOMIC_BUILTIN([__sync_fetch_and_add], [__sync_fetch_and_add(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_add_and_fetch], [__sync_add_and_fetch(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_fetch_and_sub], [__sync_fetch_and_sub(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_sub_and_fetch], [__sync_sub_and_fetch(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_fetch_and_and], [__sync_fetch_and_and(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_and_and_fetch], [__sync_and_and_fetch(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_fetch_and_or], [__sync_fetch_and_or(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_or_and_fetch], [__sync_or_and_fetch(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_fetch_and_xor], [__sync_fetch_and_xor(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_xor_and_fetch], [__sync_xor_and_fetch(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_lock_test_and_set], [__sync_lock_test_and_set(&hak_atomic_v, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_lock_release], [__sync_lock_release(&hak_atomic_v)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_synchronize], [__sync_synchronize()])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_bool_compare_and_swap], [__sync_bool_compare_and_swap(&hak_atomic_v, 0, 1)])
+HAK_CHECK_ATOMIC_BUILTIN([__sync_val_compare_and_swap], [__sync_val_compare_and_swap(&hak_atomic_v, 0, 1)])
+
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_fetch_add], [__atomic_fetch_add(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_add_fetch], [__atomic_add_fetch(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_fetch_sub], [__atomic_fetch_sub(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_sub_fetch], [__atomic_sub_fetch(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_fetch_and], [__atomic_fetch_and(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_and_fetch], [__atomic_and_fetch(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_fetch_or], [__atomic_fetch_or(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_or_fetch], [__atomic_or_fetch(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_fetch_xor], [__atomic_fetch_xor(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_xor_fetch], [__atomic_xor_fetch(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_load_n], [__atomic_load_n(&hak_atomic_v, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_store_n], [__atomic_store_n(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_exchange_n], [__atomic_exchange_n(&hak_atomic_v, 1, __ATOMIC_RELAXED)])
+HAK_CHECK_ATOMIC_BUILTIN([__atomic_compare_exchange_n], [__atomic_compare_exchange_n(&hak_atomic_v, &hak_atomic_e, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)])
+
 dnl check header files.
 AC_CHECK_INCLUDES_DEFAULT
 AC_PROG_EGREP
