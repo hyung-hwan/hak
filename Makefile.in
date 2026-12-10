@@ -936,8 +936,8 @@ distclean-local:
 	@rm -rf $(top_srcdir)/autom4te.cache
 
 clean-local:
-	rm -rf $(builddir)/go.mod $(builddir)/go.sum
-	go clean -C $(srcdir) -x -modfile $(abs_builddir)/go.mod -cache
+@ENABLE_HAKGO_TRUE@	rm -rf $(builddir)/go.mod $(builddir)/go.sum
+@ENABLE_HAKGO_TRUE@	go clean -C $(srcdir) -x -modfile $(abs_builddir)/go.mod -cache
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

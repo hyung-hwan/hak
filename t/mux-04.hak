@@ -50,9 +50,9 @@ chk (= written TOTAL) "the pipe took the whole write"
 ## --- read it back, one small bufferful per wakeup ---
 iosem := (core.sem-new)
 tmo   := (core.sem-new)
-sg    := (core.semgr-new)
-core.semgr-add sg iosem
-core.semgr-add sg tmo
+sg    := (core.sem-group-new)
+core.sem-group-add sg iosem
+core.sem-group-add sg tmo
 core.sem-signal-on-input iosem r
 
 rbuf   := (core.basicNew ByteArray CHUNK)
@@ -63,7 +63,7 @@ bad    := 0
 while (and (< got TOTAL) (not stalled)) {
 	| s n j |
 	core.sem-signal tmo 5 0
-	s := (core.semgr-wait sg)
+	s := (core.sem-group-wait sg)
 	core.sem-unsignal tmo
 
 	if (eqv? s tmo) { stalled := true } \

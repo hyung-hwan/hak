@@ -40,9 +40,9 @@ sys.sig-catch sys.SIGCHLD
 h     := (sys.sig-getfd)
 s     := (core.sem-new)
 tmo   := (core.sem-new)
-sg    := (core.semgr-new)
-core.semgr-add sg s
-core.semgr-add sg tmo
+sg    := (core.sem-group-new)
+core.sem-group-add sg s
+core.sem-group-add sg tmo
 fin   := (core.sem-new)
 ticks := 0
 signo := -1
@@ -54,7 +54,7 @@ fun waiter() {
 	| w |
 	core.sem-signal tmo 20 0
 	core.sem-signal-on-input s h
-	w := (core.semgr-wait sg)
+	w := (core.sem-group-wait sg)
 	core.sem-unsignal s
 	core.sem-unsignal tmo
 	if (eqv? w tmo) { signo := -2 } \
@@ -104,16 +104,16 @@ sys.sig-catch sys.SIGTERM
 h2   := (sys.sig-getfd)
 s2   := (core.sem-new)
 tmo2 := (core.sem-new)
-sg2  := (core.semgr-new)
-core.semgr-add sg2 s2
-core.semgr-add sg2 tmo2
+sg2  := (core.sem-group-new)
+core.sem-group-add sg2 s2
+core.sem-group-add sg2 tmo2
 seen := -1
 
 fun termwaiter() {
 	| w |
 	core.sem-signal tmo2 20 0
 	core.sem-signal-on-input s2 h2
-	w := (core.semgr-wait sg2)
+	w := (core.sem-group-wait sg2)
 	core.sem-unsignal s2
 	core.sem-unsignal tmo2
 	if (eqv? w tmo2) { seen := -2 } \

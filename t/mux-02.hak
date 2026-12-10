@@ -15,15 +15,15 @@ fun chk(ok msg) {
 	else { printf "ERROR: %s\n" msg }
 }
 
-sg  := (core.semgr-new)
+sg  := (core.sem-group-new)
 sa  := (core.sem-new)
 sb  := (core.sem-new)
 sc  := (core.sem-new)
 tmo := (core.sem-new)
-core.semgr-add sg sa
-core.semgr-add sg sb
-core.semgr-add sg sc
-core.semgr-add sg tmo
+core.sem-group-add sg sa
+core.sem-group-add sg sb
+core.sem-group-add sg sc
+core.sem-group-add sg tmo
 
 ## staggered so the completion order is a, then b, then c. whole seconds only -
 ## a fractional argument is not portable, and sco openserver's sleep rejects it
@@ -48,7 +48,7 @@ core.sem-signal tmo 9 0
 
 fun expect(want h name) {
 	| s buf got |
-	s := (core.semgr-wait sg)
+	s := (core.sem-group-wait sg)
 	chk (eqv? s want) name
 	buf := (core.basicNew ByteArray 8)
 	got := (sys.read h buf)

@@ -18,16 +18,16 @@ fun chk(ok msg) {
 
 iosem := (core.sem-new)
 tmo   := (core.sem-new)
-sg    := (core.semgr-new)
-core.semgr-add sg iosem
-core.semgr-add sg tmo
+sg    := (core.sem-group-new)
+core.sem-group-add sg iosem
+core.sem-group-add sg tmo
 
 ## 1 when the handle became readable, 0 when the timer won instead
 fun waitin(h secs) {
 	| s |
 	core.sem-signal tmo secs 0
 	core.sem-signal-on-input iosem h
-	s := (core.semgr-wait sg)
+	s := (core.sem-group-wait sg)
 	core.sem-unsignal iosem
 	core.sem-unsignal tmo
 	if (eqv? s tmo) { return 0 } else { return 1 }

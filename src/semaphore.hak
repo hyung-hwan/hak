@@ -63,18 +63,18 @@ class[#uncopyable] SemaphoreGroup: Object(
 	_sem_count
 ) {
 	fun[#class] new() {
-		return (core.semgr-new)
+		return (core.sem-group-new)
 	}
 
 	fun add(sem) {
-		return (core.semgr-add self sem)
+		return (core.sem-group-add self sem)
 	}
 
 	fun remove(sem) {
-		return (core.semgr-remove self sem)
+		return (core.sem-group-remove self sem)
 	}
 
 	fun wait() {
-		return (core.semgr-wait self)
+		return (core.sem-group-wait self)
 	}
 }

@@ -1262,9 +1262,47 @@ hak_pfbase_t* hak_querymod (hak_t* hak, const hak_ooch_t* pfid, hak_oow_t pfidle
 	return pfbase;
 }
 
+#if defined(HAK_BUILD_DEBUG)
+static void assert_pfinfo_sorted (hak_t* hak, hak_pfinfo_t* pfinfo, hak_oow_t pfcount)
+{
+	/* hak_findpfbase() below is a binary search, so the table it walks must be
+	 * in ascending order by mthname. nothing enforces that: the table is a
+	 * plain array of string literals, and a name edited in place keeps the slot
+	 * the old name sorted into. one inversion is enough to send the search down
+	 * the wrong half, and not only for the name that moved - entries nowhere
+	 * near it stop resolving too, which makes the fault look like anything but
+	 * a sorting mistake. so state the invariant where it is relied upon, and
+	 * let a mis-sorted table fail at the first lookup instead.
+	 *
+	 * hak_comp_bcstr() orders by unsigned byte with the shorter prefix first,
+	 * which is what hak_comp_oochars_bcstr() does to an ASCII mthname in the
+	 * search itself, so the two agree on what sorted means.
+	 *
+	 * this walks the whole table on every lookup. that is affordable only
+	 * because it is a debug build, and it is worth it there: the check also
+	 * covers a table belonging to a module loaded from outside this tree. */
+	hak_oow_t i;
+
+	for (i = 1; i < pfcount; i++)
+	{
+		if (hak_comp_bcstr(pfinfo[i - 1].mthname, pfinfo[i].mthname) >= 0)
+		{
+			HAK_LOG2(hak, HAK_LOG_WARN,
+				"Warning - primitive function table out of order - [%hs] must not precede [%hs]\n",
+				pfinfo[i - 1].mthname, pfinfo[i].mthname);
+			HAK_ASSERT(hak, !"primitive function table must be sorted by mthname");
+		}
+	}
+}
+#endif
+
 hak_pfbase_t* hak_findpfbase (hak_t* hak, hak_pfinfo_t* pfinfo, hak_oow_t pfcount, const hak_ooch_t* name, hak_oow_t namelen)
 {
 	int n;
+
+#if defined(HAK_BUILD_DEBUG)
+	assert_pfinfo_sorted(hak, pfinfo, pfcount);
+#endif
 
 	/* binary search */
 #if 0

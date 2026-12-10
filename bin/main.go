@@ -302,11 +302,15 @@ func start_signal_handler(x *hak.Hak) {
 
 	go func() {
 		for s := range ch {
-			/* past sig_phase_before the vm owns the signal. either
-			 * post_sig_to_all_haks() has already asked it to stop, or a
-			 * script claimed the signal with sys.sig-catch and must be left
-			 * to handle it - the same reason handle_sigint() in bin/hak.c
-			 * skips hak_abort(). */
+			/* A signal a script claimed with sys.sig-catch never reaches this
+			 * channel at all: dispatch_siginfo() does not chain to the go
+			 * runtime's handler while the claim stands, and that handler is
+			 * what forwards to signal.Notify(). So everything arriving here is
+			 * unclaimed, and the only question left is whether the vm has it.
+			 *
+			 * Past sig_phase_before these three belong to hak_catch_termreq(),
+			 * and post_sig_to_all_haks() has already asked the vm to stop -
+			 * the same reason handle_sigint() in bin/hak.c skips hak_abort(). */
 			if g_sig_phase.Load() != sig_phase_before { continue }
 
 			if s == syscall.SIGINT {

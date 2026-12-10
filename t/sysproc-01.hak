@@ -7,15 +7,15 @@ fun chk(ok msg) {
 
 iosem := (core.sem-new)
 tmo   := (core.sem-new)
-sg    := (core.semgr-new)
-core.semgr-add sg iosem
-core.semgr-add sg tmo
+sg    := (core.sem-group-new)
+core.sem-group-add sg iosem
+core.sem-group-add sg tmo
 
 fun waitin(h secs) {
 	| s |
 	core.sem-signal tmo secs 0
 	core.sem-signal-on-input iosem h
-	s := (core.semgr-wait sg)
+	s := (core.sem-group-wait sg)
 	core.sem-unsignal iosem
 	core.sem-unsignal tmo
 	if (eqv? s tmo) { return 0 } else { return 1 }
@@ -39,7 +39,7 @@ fun reap(proc) {
 		n := (sys.pwait proc)
 		if (not (= n 256)) { return n }
 		core.sem-signal tmo 0 20000000
-		core.semgr-wait sg
+		core.sem-group-wait sg
 		core.sem-unsignal tmo
 		k := (+ k 1)
 	}

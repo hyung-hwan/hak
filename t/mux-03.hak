@@ -16,13 +16,13 @@ fun chk(ok msg) {
 	else { printf "ERROR: %s\n" msg }
 }
 
-sg   := (core.semgr-new)
+sg   := (core.sem-group-new)
 isem := (core.sem-new)
 osem := (core.sem-new)
 tmo  := (core.sem-new)
-core.semgr-add sg isem
-core.semgr-add sg osem
-core.semgr-add sg tmo
+core.sem-group-add sg isem
+core.sem-group-add sg osem
+core.sem-group-add sg tmo
 
 p := (sys.pipe)
 r := (core.basicAt p 0)
@@ -37,7 +37,7 @@ core.sem-signal-on-output osem w
 core.sem-unsignal isem
 
 core.sem-signal tmo 5 0
-s := (core.semgr-wait sg)
+s := (core.sem-group-wait sg)
 chk (eqv? s osem) "the surviving direction still reports after a partial unbind"
 core.sem-unsignal tmo
 
@@ -52,14 +52,14 @@ core.sem-signal-on-input isem w
 ## would be reported here and the timer would lose.
 core.sem-unsignal osem
 core.sem-signal tmo 0 300000000
-s := (core.semgr-wait sg)
+s := (core.sem-group-wait sg)
 chk (eqv? s tmo) "the dropped direction stops reporting after a partial unbind"
 core.sem-unsignal tmo
 
 ## and the full unbind from that state really removes the registration
 core.sem-unsignal isem
 core.sem-signal tmo 0 300000000
-s := (core.semgr-wait sg)
+s := (core.sem-group-wait sg)
 chk (eqv? s tmo) "nothing reports once both directions are unbound"
 core.sem-unsignal tmo
 

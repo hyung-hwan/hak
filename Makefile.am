@@ -35,6 +35,8 @@ distclean-local:
 	@rm -rf $(top_srcdir)/autom4te.cache
 
 clean-local:
+if ENABLE_HAKGO
 	rm -rf $(builddir)/go.mod $(builddir)/go.sum
 	go clean -C $(srcdir) -x -modfile $(abs_builddir)/go.mod -cache
+endif
 

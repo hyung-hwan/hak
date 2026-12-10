@@ -957,6 +957,10 @@ static hak_pfinfo_t pfinfos[] =
 	{ "resume",             { HAK_PFBASE_FUNC, hak_pf_process_resume,         1,  1 } },
 
 	{ "scanf",              { HAK_PFBASE_FUNC, hak_pf_scanf,                  1,  1 } },
+	{ "sem-group-add",      { HAK_PFBASE_FUNC, hak_pf_semaphore_group_add_semaphore,    1,  2 } },
+	{ "sem-group-new",      { HAK_PFBASE_FUNC, hak_pf_semaphore_group_new,              0,  0 } },
+	{ "sem-group-remove",   { HAK_PFBASE_FUNC, hak_pf_semaphore_group_remove_semaphore, 1,  2 } },
+	{ "sem-group-wait",     { HAK_PFBASE_FUNC, hak_pf_semaphore_group_wait,             1,  1 } },
 	{ "sem-new",            { HAK_PFBASE_FUNC, hak_pf_semaphore_new,          0,  1 } },
 	{ "sem-signal",         { HAK_PFBASE_FUNC, hak_pf_semaphore_signal,       1,  3 } },
 	{ "sem-signal-on-input",  { HAK_PFBASE_FUNC, hak_pf_semaphore_signal_on_input,  2,  2 } },
@@ -964,10 +968,6 @@ static hak_pfinfo_t pfinfos[] =
 	{ "sem-trywait",        { HAK_PFBASE_FUNC, hak_pf_semaphore_trywait,      1,  1 } },
 	{ "sem-unsignal",       { HAK_PFBASE_FUNC, hak_pf_semaphore_unsignal,     1,  1 } },
 	{ "sem-wait",           { HAK_PFBASE_FUNC, hak_pf_semaphore_wait,         1,  1 } },
-	{ "semgr-add",          { HAK_PFBASE_FUNC, hak_pf_semaphore_group_add_semaphore,    1,  2 } },
-	{ "semgr-new",          { HAK_PFBASE_FUNC, hak_pf_semaphore_group_new,              0,  0 } },
-	{ "semgr-remove",       { HAK_PFBASE_FUNC, hak_pf_semaphore_group_remove_semaphore, 1,  2 } },
-	{ "semgr-wait",         { HAK_PFBASE_FUNC, hak_pf_semaphore_group_wait,             1,  1 } },
 
 	{ "slice",              { HAK_PFBASE_FUNC, pf_core_slice,                 3,  3 } },
 	{ "smooi-to-char",      { HAK_PFBASE_FUNC, pf_core_smooi_to_char,         1,  1 } },

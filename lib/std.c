@@ -438,8 +438,11 @@ static hak_spl_t g_mtx = HAK_SPL_INIT;
 #	define GLOBAL_LOCK()   hak_spl_lock(&g_mtx)
 #	define GLOBAL_UNLOCK() hak_spl_unlock(&g_mtx)
 #else
-	/* __DOS__ and EMSCRIPTEN only. anything else reaching this arm runs
-	 * threads with an unguarded g_hak, so it wants an arm in hak-spl.h. */
+	/* targets that cannot run a second thread: __DOS__, EMSCRIPTEN, and a
+	 * build with neither pthreads nor a spinlock arm in hak-spl.h - gcc on
+	 * hp-ux/pa-risc is one of those. anything that does run threads and
+	 * reaches this arm leaves g_hak unguarded, so it wants an arm in
+	 * hak-spl.h. */
 #	define GLOBAL_LOCK()
 #	define GLOBAL_UNLOCK()
 #endif
@@ -3034,13 +3037,17 @@ static void dispatch_siginfo (int sig, siginfo_t* si, void* ctx)
 		((sig_handler_t)g_sig_state[sig].handler)(sig);
 	}
 
-	if (g_sig_state[sig].old_handler &&
+	/* Skip the chain when hak code holds a claim on this signal. The claim is
+	 * an explicit request to handle the signal, and the handler that was there
+	 * before may well terminate the process - that is what the host runtime's
+	 * handler does for SIGINT or SIGQUIT in a go or java program, and it would
+	 * run before the script ever got a turn. Without a claim the chain stands,
+	 * so a host that installed a handler of its own still sees the signal. */
+	if (g_sig_state[sig].old_handler && !g_sig_state[sig].script_caught &&
 	    g_sig_state[sig].old_handler != (hak_uintptr_t)SIG_IGN &&
 	    g_sig_state[sig].old_handler != (hak_uintptr_t)SIG_DFL)
 	{
 		/* execute the original remembered handler */
-/* TODO: if the runtime has installed its own signal handler, proably this one must not be called.
- *       when the runtime registers a single handler, it may optionally request that the previous one should also be invoked? */
 		((void(*)(int, siginfo_t*, void*))g_sig_state[sig].old_handler)(sig, si, ctx);
 	}
 }
@@ -3054,8 +3061,9 @@ static void dispatch_signal (int sig)
 		((sig_handler_t)g_sig_state[sig].handler)(sig);
 	}
 
-	/* run the previous handler remembered */
-	if (g_sig_state[sig].old_handler &&
+	/* run the previous handler remembered, unless a script claimed the signal
+	 * - see the note in dispatch_siginfo() */
+	if (g_sig_state[sig].old_handler && !g_sig_state[sig].script_caught &&
 	    g_sig_state[sig].old_handler != (hak_uintptr_t)SIG_IGN &&
 	    g_sig_state[sig].old_handler != (hak_uintptr_t)SIG_DFL)
 	{
@@ -3325,8 +3333,9 @@ static void dispatch_signal (int sig)
 		((sig_handler_t)g_sig_state[sig].handler)(sig);
 	}
 
-	/* run the previous handler remembered */
-	if (g_sig_state[sig].old_handler &&
+	/* run the previous handler remembered, unless a script claimed the signal
+	 * - see the note in dispatch_siginfo() */
+	if (g_sig_state[sig].old_handler && !g_sig_state[sig].script_caught &&
 	    g_sig_state[sig].old_handler != (hak_uintptr_t)SIG_IGN &&
 	    g_sig_state[sig].old_handler != (hak_uintptr_t)SIG_DFL)
 	{
