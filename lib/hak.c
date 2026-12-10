@@ -1300,14 +1300,14 @@ hak_pfbase_t* hak_findpfbase (hak_t* hak, hak_pfinfo_t* pfinfo, hak_oow_t pfcoun
 {
 	int n;
 
-#if defined(HAK_BUILD_DEBUG)
-	assert_pfinfo_sorted(hak, pfinfo, pfcount);
-#endif
-
 	/* binary search */
 #if 0
 	/* [NOTE] this algorithm is NOT underflow safe with hak_oow_t types */
 	int left, right, mid;
+
+#if defined(HAK_BUILD_DEBUG)
+	assert_pfinfo_sorted(hak, pfinfo, pfcount);
+#endif
 
 	for (left = 0, right = pfcount - 1; left <= right; )
 	{
@@ -1322,6 +1322,10 @@ hak_pfbase_t* hak_findpfbase (hak_t* hak, hak_pfinfo_t* pfinfo, hak_oow_t pfcoun
 #else
 	/* [NOTE] this algorithm is underflow safe with hak_oow_t types */
 	hak_oow_t base, mid, lim;
+
+#if defined(HAK_BUILD_DEBUG)
+	assert_pfinfo_sorted(hak, pfinfo, pfcount);
+#endif
 
 	for (base = 0, lim = pfcount; lim > 0; lim >>= 1)
 	{
