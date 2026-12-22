@@ -81,3 +81,14 @@ class Maker {
 }
 
 (Maker:make(4))(9) ##ERROR: wrong number of argument passed to function block - 1 expected, 0 passed
+
+---
+
+## a receiver with nothing after its colon. these two parts used to live in
+## mlist-5001.err, named after the old MLIST concode.
+
+(1:) ##ERROR: syntax error - missing message for '1'
+
+---
+
+a +  ##ERROR: syntax error - no operand after binary selector '+'

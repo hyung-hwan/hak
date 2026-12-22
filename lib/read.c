@@ -95,7 +95,6 @@ static struct voca_t
 
 	{  3, { '(',' ',')'      /* XLIST */                                  } },
 	{  4, { '$','(',' ',')'  /* DLIST */                                  } },
-	{  4, { '(',':',' ',')'  /* MLIST */                                  } },
 	{  4, { '(',':','=',')'  /* ALIST - x := y */                         } },
 	{  4, { '(','B','O',')'  /* BLIST - x binop y */                      } },
 	{  5, { '(','.','.','<',')' /* RANGE - from ..< to */                 } },
@@ -170,7 +169,6 @@ enum voca_id_t
 
 	VOCA_XLIST,
 	VOCA_DLIST,
-	VOCA_MLIST,
 	VOCA_ALIST, /* assignment list */
 	VOCA_BLIST, /* just fake entry */
 	VOCA_RANGE, /* range list */
@@ -236,7 +234,6 @@ static struct
 {
 	HAK_AID(HAK_CONCODE_XLIST)     { HAK_TOK_RPAREN, HAK_SYNERR_RPAREN, VOCA_XLIST }, /* XLIST     ( )  */
 	HAK_AID(HAK_CONCODE_DLIST)     { HAK_TOK_RPAREN, HAK_SYNERR_RPAREN, VOCA_DLIST }, /* DLIST     $( )  */
-	HAK_AID(HAK_CONCODE_MLIST)     { HAK_TOK_RPAREN, HAK_SYNERR_RPAREN, VOCA_MLIST }, /* MLIST     (obj:message) */
 	HAK_AID(HAK_CONCODE_ALIST)     { HAK_TOK_RPAREN, HAK_SYNERR_RPAREN, VOCA_ALIST }, /* ALIST     (var:=value) */
 	HAK_AID(HAK_CONCODE_BLIST)     { HAK_TOK_RPAREN, HAK_SYNERR_RPAREN, VOCA_BLIST }, /* BLIST     (x + y) */
 	HAK_AID(HAK_CONCODE_RANGE)     { HAK_TOK_RPAREN, HAK_SYNERR_RPAREN, VOCA_RANGE }, /* RANGE     (x ..< y) */
@@ -974,7 +971,7 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 	if (fv & (COMMAED | COLONED | COLONEQED | BINOPED | RANGED | PIPOPED))
 	{
 		/* no item after , : := or various binary operators */
-		if (concode == HAK_CONCODE_MLIST || ((fv & COLONED) && concode != HAK_CONCODE_DIC))
+		if ((fv & COLONED) && concode != HAK_CONCODE_DIC)
 		{
 			/* a receiver with nothing after its colon - '(1:)' or '(a b:)'.
 			 * the colon of a dictionary separates a key from its value and
@@ -2109,9 +2106,8 @@ static int auto_forge_xlist_if_at_block_beginning (hak_t* hak, hak_frd_t* frd)
 	{
 		int forged_flagv;
 
-		/* both MLIST and ALIST begin as XLIST and get converted to MLIST
-		 * or ALIST after more tokens are processed. so handling of MLIST
-		 * or ALIST is needed at this phase */
+		/* ALIST begins as XLIST and get converted to ALIST after more
+		 * tokens are processed. so handling of ALIST is needed at this phase */
 		forged_flagv = AUTO_FORGED;
 		LIST_FLAG_SET_CONCODE(forged_flagv, HAK_CONCODE_XLIST);
 
@@ -2715,7 +2711,7 @@ static int feed_process_token (hak_t* hak)
 			}
 
 			/* if auto-forged */
-			HAK_ASSERT(hak, concode == HAK_CONCODE_XLIST || concode == HAK_CONCODE_MLIST ||
+			HAK_ASSERT(hak, concode == HAK_CONCODE_XLIST ||
 			                concode == HAK_CONCODE_ALIST || concode == HAK_CONCODE_BLIST ||
 			                concode == HAK_CONCODE_RANGE || concode == HAK_CONCODE_PLIST);
 

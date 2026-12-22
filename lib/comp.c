@@ -5692,7 +5692,7 @@ out := (sys.run_noret "ls -laF")
 }
 
 static int compile_cons_xlist_expression (hak_t* hak, hak_cnode_t* obj, int nrets);
-static int compile_cons_mlist_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_t nrets);
+static int compile_cons_send_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_t nrets);
 
 /* an argument list may end with '...', which relays the arguments this function
  * itself received beyond its fixed parameters - see HAK_CODE_SPREAD.
@@ -5845,7 +5845,7 @@ static int compile_cons_xlist_expression (hak_t* hak, hak_cnode_t* obj, int nret
 		 * list is a send and everything after the head is an argument. The
 		 * reader folded 'a:b' into one item, which is what let the ordinary
 		 * glued-call rule produce this shape from a:b(arg). */
-		return compile_cons_mlist_expression(hak, obj, nrets);
+		return compile_cons_send_expression(hak, obj, nrets);
 	}
 
 	/* check if the first element inside () is a special word */
@@ -5959,7 +5959,6 @@ static int compile_cons_xlist_expression (hak_t* hak, hak_cnode_t* obj, int nret
 	    HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_DLIST) || /* $() is nested */
 	    HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_RANGE) ||
 	    HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_PLIST) ||
-	    HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_MLIST) ||
 	    HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_BLIST) ||
 	    HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_ALIST))
 	{
@@ -6098,7 +6097,7 @@ done:
 	return 0;
 }
 
-static int compile_cons_mlist_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_t nrets)
+static int compile_cons_send_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_t nrets)
 {
 	hak_cnode_t* car, * cdr, * rcv;
 	hak_ooi_t nargs;
@@ -6108,12 +6107,11 @@ static int compile_cons_mlist_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_
 	int va;
 
 	/* message sending
-	 *  (:<receiver> <operator> <operand1> ...)
-	 *  (<receiver>:<operator> <operand1> ...)
-	 *  (<receiver> <binop> <operand>
+	 *  (<receiver>:<operator> <operand1> ...) - XLIST whose head is a BOUNDMSG.
+	 *                                           <receiver>:<operator>(<operand1> ...) is read the same way
+	 *  (<receiver> <binop> <operand>)         - BLIST
 	 */
 	HAK_ASSERT(hak, HAK_CNODE_IS_CONS_CONCODED(obj, HAK_CONCODE_BLIST) || /* binary operator */
-	                HAK_CNODE_IS_CONS_CONCODED(obj, HAK_CONCODE_MLIST) ||
 	                HAK_CNODE_IS_CONS_CONCODED(obj, HAK_CONCODE_XLIST));  /* the head must be BOUNDMSG */
 
 	car = HAK_CNODE_CONS_CAR(obj);
@@ -6183,7 +6181,7 @@ static int compile_cons_mlist_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_
 	{
 		PUSH_CFRAME(hak, COP_COMPILE_OBJECT, car);
 	}
-	else if (HAK_CNODE_IS_CONS(car) && (HAK_CNODE_CONS_CONCODE(car) == HAK_CONCODE_XLIST || HAK_CNODE_CONS_CONCODE(car) == HAK_CONCODE_MLIST || HAK_CNODE_CONS_CONCODE(car) == HAK_CONCODE_BLIST))
+	else if (HAK_CNODE_IS_CONS(car) && (HAK_CNODE_CONS_CONCODE(car) == HAK_CONCODE_XLIST || HAK_CNODE_CONS_CONCODE(car) == HAK_CONCODE_BLIST))
 	{
 		/*
 		 * class XX {
@@ -6194,7 +6192,7 @@ static int compile_cons_mlist_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_
 		 * fun xx() { return XX }
 		 * fun zz() { return #new }
 		 * (xx):(zz)     ## car's concode is XLIST for (zz)
-		 * (xx):(XX:zz)  ## car's concode is MLIST for (XX:zz)
+		 * (xx):(XX:zz)  ## car's concode is XLIST with BOUNDMSG for (XX:zz)
 		 * (xx):(1 + 2)  ## car's concode is BLIST for (1 + 2). for + to work, SmallInteger is needed. actual send will fail anyways
 		 */
 		PUSH_CFRAME(hak, COP_COMPILE_OBJECT, car);
@@ -6756,8 +6754,7 @@ redo:
 					break;
 
 				case HAK_CONCODE_BLIST: /* message send with binop */
-				case HAK_CONCODE_MLIST: /* message send expression */
-					if (compile_cons_mlist_expression(hak, oprnd, 0) <= -1) return -1;
+					if (compile_cons_send_expression(hak, oprnd, 0) <= -1) return -1;
 					break;
 
 				case HAK_CONCODE_RANGE:
@@ -6822,10 +6819,6 @@ redo:
 				case HAK_CONCODE_BLIST:
 					/* this must not happen as the reader prevents it */
 					hak_setsynerrbfmt(hak, HAK_SYNERR_BANNED, HAK_CNODE_GET_LOC(oprnd), "empty binop list");
-					return -1;
-
-				case HAK_CONCODE_MLIST:
-					hak_setsynerrbfmt(hak, HAK_SYNERR_BANNED, HAK_CNODE_GET_LOC(oprnd), "empty message send list");
 					return -1;
 
 				case HAK_CONCODE_RANGE:
@@ -6954,8 +6947,7 @@ static int compile_object_r (hak_t* hak)
 				return compile_cons_plist_expression(hak, oprnd, cf->u.obj_r.nrets);
 
 			case HAK_CONCODE_BLIST:
-			case HAK_CONCODE_MLIST:
-				return compile_cons_mlist_expression(hak, oprnd, cf->u.obj_r.nrets);
+				return compile_cons_send_expression(hak, oprnd, cf->u.obj_r.nrets);
 
 #if 0
 			case HAK_CONCODE_ALIST:

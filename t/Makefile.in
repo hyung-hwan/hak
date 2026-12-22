@@ -634,7 +634,6 @@ check_ERRORS = \
 	for-5001.err \
 	loop-5001.err \
 	range-5001.err \
-	mlist-5001.err \
 	send-5001.err \
 	sig-5001.err \
 	until-5001.err \

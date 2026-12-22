@@ -285,15 +285,19 @@ int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
 	 *   When a qlist is compiled, make_cons is used during run-time. the data list(QLIST)
 	 *   is in the same format as XLIST. since the actual excutable list is never printable,
 	 *   treat QLIST like XLIST for printing. The HAK_CONCODE_QLIST entry in the table
-	 *   will never be used */
+	 *   will never be used
+	 *
+	 *   The entries in both tables must be in the order of enum hak_concode_t, with
+	 *   none missing. HAK_AID() is empty on a pre-C99 compiler and the tables are
+	 *   then indexed by position. */
 	static const hak_bch_t *opening_parens[][2] =
 	{
 		                            /* navtive   json */
 		HAK_AID(HAK_CONCODE_XLIST)     { "#(",    "(" },
 		HAK_AID(HAK_CONCODE_DLIST)     { "$(",    "(" },
-		HAK_AID(HAK_CONCODE_MLIST)     { "(",     "(" },
 		HAK_AID(HAK_CONCODE_ALIST)     { "(",     "(" },
 		HAK_AID(HAK_CONCODE_BLIST)     { "(",     "(" },
+		HAK_AID(HAK_CONCODE_RANGE)     { "(",     "(" },
 		HAK_AID(HAK_CONCODE_PLIST)     { "(",     "(" },
 		HAK_AID(HAK_CONCODE_BLOCK)     { "{",     "{" },
 		HAK_AID(HAK_CONCODE_ARRAY)     { "#[",    "[" },
@@ -301,24 +305,26 @@ int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
 		HAK_AID(HAK_CONCODE_CHARARRAY) { "#c[",   "[" },
 		HAK_AID(HAK_CONCODE_DIC)       { "#{",    "{" },
 		HAK_AID(HAK_CONCODE_QLIST)     { "#(",    "[" },
-		HAK_AID(HAK_CONCODE_TUPLE)     { "[",     "[" }
+		HAK_AID(HAK_CONCODE_TUPLE)     { "[",     "[" },
+		HAK_AID(HAK_CONCODE_VLIST)     { "|",     "[" }
 	};
 
 	static const hak_bch_t *closing_parens[][2] =
 	{
 		HAK_AID(HAK_CONCODE_XLIST)     { ")",     ")" },
 		HAK_AID(HAK_CONCODE_DLIST)     { ")",     ")" },
-		HAK_AID(HAK_CONCODE_MLIST)     { ")",     ")" },
 		HAK_AID(HAK_CONCODE_ALIST)     { ")",     ")" },
-		HAK_AID(HAK_CONCODE_PLIST)     { ")",     ")" },
 		HAK_AID(HAK_CONCODE_BLIST)     { ")",     ")" },
+		HAK_AID(HAK_CONCODE_RANGE)     { ")",     ")" },
+		HAK_AID(HAK_CONCODE_PLIST)     { ")",     ")" },
 		HAK_AID(HAK_CONCODE_BLOCK)     { "}",     "}" },
 		HAK_AID(HAK_CONCODE_ARRAY)     { "]",     "]" },
 		HAK_AID(HAK_CONCODE_BYTEARRAY) { "]",     "]" },
 		HAK_AID(HAK_CONCODE_CHARARRAY) { "]",     "]" },
 		HAK_AID(HAK_CONCODE_DIC)       { "}",     "}" },
 		HAK_AID(HAK_CONCODE_QLIST)     { ")",     "]" },
-		HAK_AID(HAK_CONCODE_TUPLE)     { "]",     "]" }
+		HAK_AID(HAK_CONCODE_TUPLE)     { "]",     "]" },
+		HAK_AID(HAK_CONCODE_VLIST)     { "|",     "]" }
 	};
 
 	static const hak_bch_t* breakers[][2] =
@@ -549,8 +555,7 @@ next:
 			if (hak_bfmt_out(hak, fmtout, opening_parens[concode][0]) <= -1) return -1;
 			cur = obj;
 
-			/* TODO: for MLIST, print : after the first element.
-			 *       for ALIST, print := after the first element */
+			/* TODO: for ALIST, print := after the first element */
 			do
 			{
 				int x;
@@ -1067,7 +1072,6 @@ void hak_dumpcnode (hak_t* hak, hak_cnode_t* cnode, int newline)
 						hak_logbfmt(hak, HAK_LOG_FATAL, " := ");
 						break;
 					case HAK_CONCODE_BLIST:
-					case HAK_CONCODE_MLIST:
 						hak_logbfmt(hak, HAK_LOG_FATAL, ":");
 						break;
 
