@@ -500,3 +500,37 @@ class Fc { ##ERROR: syntax error - duplicate name 'Fc' for class
 
 class[#reopen] printf { ##ERROR: syntax error - prohibited redefinition of primitive 'printf'
 }
+
+---
+
+## a method name may be defined only once on each side in one class body.
+## the second one would silently replace the first at runtime.
+
+class A {
+	fun f() { return 1 }
+	fun f() { return 2 } ##ERROR: syntax error - duplicate instance method name 'f' in class body
+}
+
+---
+
+class A {
+	fun[#c] f() { return 1 }
+	fun[#c] f() { return 2 } ##ERROR: syntax error - duplicate class method name 'f' in class body
+}
+
+---
+
+## #ci is stored on both sides, so it clashes with a plain method of the
+## same name. this one replaced the instance '+' used by 'a + b'.
+
+class Money {
+	fun +(other) { return other }
+	fun[#ci] +(a) { return a } ##ERROR: syntax error - duplicate instance method name '+' in class body
+}
+
+---
+
+class A {
+	fun[#ci] f() { return 1 }
+	fun[#c] f() { return 2 } ##ERROR: syntax error - duplicate class method name 'f' in class body
+}

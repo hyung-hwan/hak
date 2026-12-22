@@ -157,9 +157,33 @@ fun X:- (a b) {} ##ERROR: syntax error - only one argument expected for 'X:-'
 ---
 
 class X {
-     fun[#ci] +(a b c) { printf "jjj\n" } ## the one argument rule applies to binary instance methods only.
      fun +(c d) { printf "jjj\n" } ##ERROR: syntax error - only one argument expected for '+'
 }
+
+---
+
+## the one argument rule applies to class methods and class instantiation
+## methods too. 'X + 1' sends '+' with one argument whichever side it is on.
+## a #ci method is also stored on the instance side.
+class X {
+     fun[#ci] +(a b c) { printf "jjj\n" } ##ERROR: syntax error - only one argument expected for '+'
+}
+
+---
+
+class X {
+     fun[#c] +(a b) { printf "jjj\n" } ##ERROR: syntax error - only one argument expected for '+'
+}
+
+---
+
+class X {
+     fun[#c] -() { printf "jjj\n" } ##ERROR: syntax error - only one argument expected for '-'
+}
+
+---
+
+fun[#c] X:* (a b) {} ##ERROR: syntax error - only one argument expected for 'X:*'
 
 
 ---

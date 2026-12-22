@@ -1054,6 +1054,12 @@ struct hak_clsblk_info_t
 	hak_oocsc_t ivars;
 	hak_oocsc_t cvars;
 
+	/* names of the methods defined in the class body so far, separated by
+	 * a space. used to reject a second definition of the same name in the
+	 * same class body. a class instantiation method(#ci) goes to both. */
+	hak_oocsc_t cmnames; /* class side - #c and #ci */
+	hak_oocsc_t imnames; /* instance side - plain and #ci */
+
 	hak_oow_t nivars;
 	hak_oow_t ncvars;
 	hak_oow_t spec; /* TODO: byte indexed, word indexed? */

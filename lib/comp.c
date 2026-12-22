@@ -324,6 +324,42 @@ static int add_class_level_variable (hak_t* hak, hak_oocsc_t* dst, hak_oocsc_t* 
 	return hak_copy_string_to(hak, name, (hak_oocs_t*)dst, &dst->capa, 1, ' ');
 }
 
+static int check_dup_method_in_class_body (hak_t* hak, const hak_cnode_t* fun_name, int fun_kind)
+{
+	/* record the method name in the current class block and fail if the
+	 * name is already recorded on the same side. a class method(#c) takes
+	 * the class side, an instance method takes the instance side, and a
+	 * class instantiation method(#ci) takes both. this matches how the
+	 * method is stored at runtime - see find_or_upsert() in dic.c */
+	hak_clsblk_info_t* cbi;
+	const hak_oocs_t* name;
+	int on_cm, on_im;
+
+	HAK_ASSERT(hak, hak->c->clsblk.depth >= 0);
+	cbi = &hak->c->clsblk.info[hak->c->clsblk.depth];
+	name = HAK_CNODE_GET_TOK(fun_name);
+
+	on_cm = (fun_kind == FUN_CM || fun_kind == FUN_CIM);
+	on_im = (fun_kind == FUN_IM || fun_kind == FUN_CIM);
+
+	if (on_cm && __find_word_in_string((hak_oocs_t*)&cbi->cmnames, name, 0, HAK_NULL) >= 0)
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAMEDUP, HAK_CNODE_GET_LOC(fun_name),
+			"duplicate class method name '%.*js' in class body", name->len, name->ptr);
+		return -1;
+	}
+	if (on_im && __find_word_in_string((hak_oocs_t*)&cbi->imnames, name, 0, HAK_NULL) >= 0)
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAMEDUP, HAK_CNODE_GET_LOC(fun_name),
+			"duplicate instance method name '%.*js' in class body", name->len, name->ptr);
+		return -1;
+	}
+
+	if (on_cm && hak_copy_string_to(hak, name, (hak_oocs_t*)&cbi->cmnames, &cbi->cmnames.capa, 1, ' ') <= -1) return -1;
+	if (on_im && hak_copy_string_to(hak, name, (hak_oocs_t*)&cbi->imnames, &cbi->imnames.capa, 1, ' ') <= -1) return -1;
+	return 0;
+}
+
 
 /* is the current position the outermost code of the compilation unit?
  * that is, not inside a 'fun' body and not inside a class body. */
@@ -1260,6 +1296,8 @@ static int push_clsblk (
 
 	if (init_class_level_variable_buffer(hak, &ci->ivars, ivars_str, ivars_strlen) <= -1) return -1;
 	if (init_class_level_variable_buffer(hak, &ci->cvars, cvars_str, cvars_strlen) <= -1) return -1;
+	if (init_class_level_variable_buffer(hak, &ci->cmnames, HAK_NULL, 0) <= -1) return -1;
+	if (init_class_level_variable_buffer(hak, &ci->imnames, HAK_NULL, 0) <= -1) return -1;
 
 	/* remember the function block depth before the class block is entered */
 	ci->funblk_base = hak->c->funblk.depth;
@@ -1298,6 +1336,8 @@ static void pop_clsblk (hak_t* hak)
 	cbi = &hak->c->clsblk.info[hak->c->clsblk.depth];
 	fini_class_level_variable_buffer(hak, &cbi->ivars);
 	fini_class_level_variable_buffer(hak, &cbi->cvars);
+	fini_class_level_variable_buffer(hak, &cbi->cmnames);
+	fini_class_level_variable_buffer(hak, &cbi->imnames);
 	hak->c->clsblk.depth--;
 }
 
@@ -3987,7 +4027,9 @@ static int compile_fun (hak_t* hak, hak_cnode_t* src)
 		while (1);
 	}
 
-	if ((fun_type & FUN_KIND_MASK) == FUN_IM && fun_name && HAK_CNODE_IS_BINOP(fun_name) && (is_in_class_init_scope(hak) || class_name) && nargs != 1)
+	if (/*(fun_type & FUN_KIND_MASK) != FUN_CM &&*/ /* instancd method or ci method */
+	    fun_name && HAK_CNODE_IS_BINOP(fun_name) && /* function name is a binop */
+	    (is_in_class_init_scope(hak) || class_name) && nargs != 1)
 	{
 		hak_setsynerrbfmt(hak, HAK_SYNERR_ARGCOUNT, HAK_CNODE_GET_LOC(arg_list),
 			"only one argument expected for '%.*js%hs%.*js'",
@@ -6130,7 +6172,7 @@ static int compile_cons_mlist_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_
 		 * X:new is equivalent to X:#new
 		 *
 		 * If the method is a binop selector,
-		 *  class X { fun[#ci] +(a) {} } ## one argument is guaranteed by the reader
+		 *  class X { fun[#ci] +(a) {} } ## one argument is guaranteed by compile_fun() for any method kind
 		 * the followings are equivalent.
 		 *   X + 20
 		 *   X:#+ 20
@@ -8089,6 +8131,18 @@ static HAK_INLINE int post_fun (hak_t* hak)
 			if (x <= -1) return -1;
 			if (x == 0)
 			{
+				/* reject a second method of the same name on the same side
+				 * in one class body. for example,
+				 *   class X {
+				 *     fun +(a) { ... }
+				 *     fun[#ci] +(a b) { ... }  ## error. #ci is on both sides
+				 *   }
+				 * a plain method and a #c method of the same name are fine
+				 * because they go to different sides.
+				 * replacing a method defined earlier, outside this class
+				 * body, is a different matter. it can't be checked here. */
+				if (check_dup_method_in_class_body(hak, fun_name, cf->u.fun.fun_type & FUN_KIND_MASK) <= -1) return -1;
+
 				/* arrange to save to the method slot */
 				switch (cf->u.fun.fun_type & FUN_KIND_MASK)
 				{
