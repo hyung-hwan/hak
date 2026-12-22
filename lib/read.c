@@ -2445,11 +2445,20 @@ static int feed_process_token (hak_t* hak)
 			 *     token test below already covers these, since an operator
 			 *     does not end a value; the flag is checked too because it
 			 *     states the same thing about the list rather than the token.
+			 *
+			 * a symbol literal is not a callable value, so tok_ends_a_value()
+			 * says no for it. but it can be the message of a send, as in
+			 * a:#b(1). in that case the last item is the BOUNDMSG made from
+			 * a:#b, and the '(' holds the send's arguments. so a symbol literal
+			 * is allowed here only when it is the message part of a BOUNDMSG.
+			 * '#b(1)' alone is still not a call.
 			 */
 			if (TOKEN_TYPE(hak) == HAK_TOK_LPAREN && /* the current token is ( */
 			    hak->c->r.st && hak->c->r.st->count >= 1 && /* it read at least one item in the current list */
 			    hak->c->feed.lx.gap == 0 && /* no gap */
-			    tok_ends_a_value(hak->c->ptok.type) && /* the previous token was a proper callable item */
+			    (tok_ends_a_value(hak->c->ptok.type) || /* the previous token was a proper callable item */
+			     (hak->c->ptok.type == HAK_TOK_SYMLIT && /* or a symbol literal as the message of a:#b */
+			      HAK_CNODE_IS_BOUNDMSG(HAK_CNODE_CONS_CAR(hak->c->r.st->tail)))) &&
 			    !(hak->c->r.st->flagv & (COMMAED | COLONED | COLONEQED | BINOPED | RANGED | PIPOPED)) &&
 			    !HAK_CNODE_IS_TYPED(hak->c->r.st->head->u.cons.car, HAK_CNODE_FUN) &&
 			    !HAK_CNODE_IS_TYPED(hak->c->r.st->head->u.cons.car, HAK_CNODE_CLASS))

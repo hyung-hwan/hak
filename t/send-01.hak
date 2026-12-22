@@ -109,6 +109,26 @@ chk (= b:plus(7) 12) "...and carries an argument"
 chk (= b:plus(3) 8) "...and a different one"
 chk (= (+ b:twice() 1) 11) "...and the send's answer is an ordinary value"
 
+## the selector may be a symbol literal. b:#plus(7) sends plus with 7.
+chk (= b:#twice() 10) "a symbol literal selector sends with no arguments"
+chk (= b:#plus(7) 12) "...and carries an argument"
+chk (= (b:#plus 7) 12) "...the same as the parenthesised form"
+
+## a binary operator method. a:+(b) is a syntax error because '+' is not
+## allowed right after a colon, so the symbol literal #+ names it instead.
+## this is the Money sample in README.md.
+class Money: Object (_amt) {
+	fun[#ci] new(a) { self._amt := a; return self }
+	fun +(other) { return Money:new(core.+ self._amt other:amt()) }
+	fun amt() { return self._amt }
+}
+
+m1 := Money:new(10)
+m2 := Money:new(5)
+chk (= (m1 + m2):amt() 15) "a binary operator method is sent by the operator"
+chk (= m1:#+(m2):amt() 15) "...and by its symbol literal with a glued '('"
+chk (= (m1:#+ m2):amt() 15) "...and by its symbol literal in the parenthesised form"
+
 ## the spaced form still means what it always did
 chk (= (b:plus 7) 12) "the spaced send is unchanged"
 

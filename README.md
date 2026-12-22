@@ -176,7 +176,7 @@ class Money: Object(_amt) {
 
 a := Money:new(10)
 b := Money:new(5)
-printf("%O\n", (a + b):amt())      ## 15, the same as ((a:#+ b):amt)
+printf("%O %O\n", (a + b):amt(), a:#+(b):amt())      ## 15, 15
 ```
 
 ## Builtin functions
