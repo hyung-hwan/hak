@@ -23,7 +23,7 @@
  */
 
 #include "hak-prv.h"
-#include <stdio.h>
+
 #define HAK_LANG_ENABLE_WIDE_DELIM
 #define HAK_LANG_AUTO_FORGE_XLIST_ALWAYS
 
@@ -108,7 +108,7 @@ static struct voca_t
 	{  4, { '#','(',' ',')' /* QLIST */                                   } },
 	{  3, { '[',' ',']' /* TUPLE */                                       } },
 	{  3, { '|',' ','|' /* VLIST */                                       } },
-	{  3, { 'a',':','b' /* BOUNDMSG - a folded receiver:message pair */  } },
+	{  3, { 'a',':','b' /* BOUNDMSG - folded receiver:message pair. method call */  } },
 
 	{  7, { 'l','i','b','e','r','a','l'                                   } },
 	{  8, { 'e','x','p','l','i','c','i','t'                               } },
@@ -974,8 +974,7 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 	if (fv & (COMMAED | COLONED | COLONEQED | BINOPED | RANGED | PIPOPED))
 	{
 		/* no item after , : := or various binary operators */
-		if (concode == HAK_CONCODE_MLIST ||
-		    ((fv & COLONED) && concode != HAK_CONCODE_DIC))
+		if (concode == HAK_CONCODE_MLIST || ((fv & COLONED) && concode != HAK_CONCODE_DIC))
 		{
 			/* a receiver with nothing after its colon - '(1:)' or '(a b:)'.
 			 * the colon of a dictionary separates a key from its value and
@@ -1690,10 +1689,14 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 		/* a colon is pending outside a dictionary, so this item is the message
 		 * and the one already at the tail is its receiver. fold the two into a
 		 * single HAK_CNODE_BOUNDMSG in place, rather than appending. 'a:b' is
-		 * one boundmsg item.
+		 * one boundmsg item for a method call.
 		 *
-		 * that is what lets a glued '(' afterwards mean the send's arguments
-		 * with no rule of its own - a(1) and a:b(1) take the same path. */
+		 * using the BOUNDMSG node, the XLIST has only one node at its head even
+		 * for a method call. the reader can take the same path for, say, a(1)
+		 * and a:b(1), since a glued '(' moves just the last item into the call
+		 * list. my earlier implementation used to have a node of the MLIST type
+		 * where a:b was split into two cnode items. in this scheme, it's one
+		 * BOUNDMSG cnode item containing the two child nodes. */
 		hak_cnode_t* rcv;
 		hak_cnode_t* bm;
 
@@ -2408,13 +2411,6 @@ static int feed_process_token (hak_t* hak)
 			LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_QLIST);
 			goto start_list;
 
-		#if defined(HAK_TOK_LPARCOLON)
-		case HAK_TOK_LPARCOLON: /* (: */
-			frd->flagv = 0;
-			LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_MLIST);
-			goto start_list;
-		#endif
-
 		case HAK_TOK_DPAREN: /* $( */
 		case HAK_TOK_LPAREN: /* ( */
 			/* a '(' glued to whatever precedes it is a call:
@@ -2423,7 +2419,7 @@ static int feed_process_token (hak_t* hak)
 			 *   a(1 2 3)(9)  -> ((a 1 2 3) 9)   the ')' is an item like any other
 			 *   f()          -> (f)
 			 *
-			 * "Glued" is feed.lx.gap == 0, which counts the separators since
+			 * "glued" is feed.lx.gap == 0, which counts the separators since
 			 * the last token ended - see feed_continue_with_gap().
 			 *
 			 * it takes the preceding ITEM rather than the preceding token, so
@@ -2443,7 +2439,7 @@ static int feed_process_token (hak_t* hak)
 			 *     as a C parser distinguishes 'int f(int a)' from 'f(a)'.
 			 *
 			 *   - an operator is pending. after ':=', ':', ',' or a binary
-			 *     selector the parenthesis is that operator's right operand,
+			 *     selector, the parenthesis is that operator's right operand.
 			 *     so 'self.b:=(a + 10)' must not become a call of self.b and
 			 *     'b:(pick)' must stay the computed-selector send it is. the
 			 *     token test below already covers these, since an operator
@@ -2490,7 +2486,7 @@ static int feed_process_token (hak_t* hak)
 				{
 					/* there is more than 1 item in the old list */
 					/* TODO:
-					 *   switchng to a doubly linked list for faster lookup could
+					 *   switching to a doubly linked list for faster lookup could
 					 *   be too heavy for this purpose? simply remember one item
 					 *   before the last */
 					hak_cnode_t* node;
@@ -2516,8 +2512,7 @@ static int feed_process_token (hak_t* hak)
 				new_rstl->head = old_tail;
 				new_rstl->tail = old_tail;
 				new_rstl->count++;
-				/* note on the cell itself that it left this list this way.
-				 * leave_list() answers with the head cell, so this very cnode
+				/* leave_list() returns the head cell, so this very cnode
 				 * comes back to chain_to_list() when the call is complete,
 				 * carrying both this mark and, if a comma preceded the callee,
 				 * its HAK_CNODE_COMMA_BEFORE. fold_comma_runs() leaves the head
@@ -3099,9 +3094,6 @@ static delim_token_t delim_token_tab[] =
 	 */
 
 	{ "(",        1, HAK_TOK_LPAREN },
-#if defined(HAK_TOK_LPARCOLON)
-	{ "(:",       2, HAK_TOK_LPARCOLON },
-#endif
 	{ ")",        1, HAK_TOK_RPAREN },
 
 	{ "[",        1, HAK_TOK_LBRACK },
@@ -5379,10 +5371,11 @@ hak_lxc_t* hak_readbasesrchar (hak_t* hak)
 
 const hak_ooch_t* hak_getcnodedesc (hak_t* hak, hak_cnode_t* cn, hak_oow_t* len)
 {
-	if (HAK_CNODE_IS_BOUNDMSG(cn))
+	if (HAK_CNODE_IS_BOUNDMSG(cn)) /* xxx:bbb - the receiver:message part of a method call */
 	{
-		/* a folded receiver:message pair carries no token text of its own.
-		 * describing it by shape beats quoting nothing at all. */
+		/* a BOUNDMSG node has no token text of its own because it is built
+		 * from two tokens. return the fixed text "a:b" so that an error
+		 * message shows something instead of an empty string. */
 		struct voca_t* v = &vocas[VOCA_BOUNDMSG];
 		if (len) *len = v->len;
 		return v->str;

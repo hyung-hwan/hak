@@ -559,11 +559,6 @@ enum hak_tok_type_t
 	HAK_TOK_RPAREN,    /* ) */
 	HAK_TOK_DPAREN,    /* $( - dollared parenthesis */
 
-#if 0 /* use the (obj:message ... ) syntax instad. no more mlist by (: */
-	HAK_TOK_LPARCOLON, /* (: */
-#define HAK_TOK_LPARCOLON HAK_TOK_LPARCOLON
-#endif
-
 	HAK_TOK_APAREN,    /* #[ - array parenthesis */
 	HAK_TOK_BAPAREN,   /* #b[ - byte array parenthesis */
 	HAK_TOK_CAPAREN,   /* #c[ - character array parenthesis */

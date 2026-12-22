@@ -168,15 +168,15 @@ A binary operator between two operands is a message send, so it works for a
 receiver whose class defines that selector:
 
 ```
-class Money: Object (_amt) {
-    fun[#ci] new(a) { self._amt := a ; return self }
-    fun +(other) { return (Money:new (core.+ self._amt other:amt())) }
+class Money: Object(_amt) {
+    fun[#ci] new(a) { self._amt := a; return self }
+    fun +(other) { return Money:new(core.+ self._amt other:amt()) }
     fun amt() { return self._amt }
 }
 
-a := (Money:new 10)
-b := (Money:new 5)
-printf "%O\n" ((a + b):amt)      ## 15, the same as ((a:#+ b):amt)
+a := Money:new(10)
+b := Money:new(5)
+printf("%O\n", (a + b):amt())      ## 15, the same as ((a:#+ b):amt)
 ```
 
 ## Builtin functions
