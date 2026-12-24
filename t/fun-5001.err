@@ -219,3 +219,22 @@ fun[] ##ERROR: syntax error - no function name or arguments after attribute list
 ---
 
 fun[#ci] ##ERROR: syntax error - no function name or arguments after attribute list for 'fun'
+
+---
+
+## a call to a primitive is checked against the primitive's parameter count
+## at compile time. sprintf needs one argument or more. the expected text stops
+## before the upper limit, which is the largest word and differs by platform.
+
+k := sprintf() ##ERROR: syntax error - parameters count(0) mismatch in function call - sprintf - expecting 1-
+
+---
+
+## once '#rebind' takes the name over, the compile-time check no longer uses
+## the primitive's count (see t/fun-01.hak). a wrong count for the new function
+## is still caught, by the run-time check instead.
+
+fun[#rebind] sprintf() {
+	return 5
+}
+k := sprintf(1, 2) ##ERROR: wrong number of argument passed to function block - 0 expected, 2 passed

@@ -6034,8 +6034,21 @@ static int compile_cons_xlist_expression (hak_t* hak, hak_cnode_t* obj, int nret
 			if (sdc)
 			{
 				sdv = (hak_oop_word_t)HAK_CONS_CDR(sdc);
-				if (HAK_IS_PRIM(hak, sdv))
+				if (HAK_IS_PRIM(hak, sdv) && HAK_OBJ_GET_FLAGS_VARKIND(sdc) != HAK_OBJ_FLAGS_VARKIND_FUN)
 				{
+					/* a 'fun' compiled earlier may have claimed this name with #rebind.
+					 * the value is still the primitive because DEFINE_FUN hasn't run
+					 * yet, so the primitive's limits don't apply to the call any more.
+					 * leave minargs/maxargs open and let the run-time check decide.
+					 * e.g. fun[#rebind] sprintf() { return 5 }; k := sprintf()
+					 *
+					 * HAK_OBJ_GET_FLAGS_VARKIND(sdc) is HAK_OBJ_FLAGS_VARKIND_FUN for
+					 * a function redefined using #rebind. it's set in emit_define_global()
+					 * called by emit_define_fun().
+					 * if not redefined, it's HAK_OBJ_FLAGS_VARKIND_UNKNOWN.
+					 * the VARKIND flag is set on the containing cons cell.
+					 */
+
 					minargs = sdv->slot[1];
 					maxargs = sdv->slot[2];
 				}

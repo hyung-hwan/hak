@@ -172,3 +172,21 @@ fun[#rebind] rb(x) {
 }
 v := (rb 10)
 if (== v 110) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 110\n" v }
+
+
+## ----------------------------------------
+## a primitive taken over by '#rebind' is called with the new function's
+## arity in the same file. the compiler checks a call to a primitive against
+## the primitive's parameter count, and the name still holds the primitive
+## while the file is compiled - DEFINE_FUN does not run until then. the 'fun'
+## marks the name as its own (HAK_OBJ_FLAGS_VARKIND_FUN), and the check
+## leaves such a name to the run-time check. sprintf needs one argument or
+## more, so these calls with none used to be compile errors.
+## [NOTE] keep this case last. sprintf stays rebound to the end of the file.
+fun[#rebind] sprintf() {
+	return 5
+}
+v := sprintf()
+if (== v 5) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 5\n" v }
+v := (sprintf)
+if (== v 5) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 5\n" v }
