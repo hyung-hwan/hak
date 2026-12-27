@@ -12,9 +12,10 @@ x :==1;  ##ERROR: syntax error - illegal identifier '==1'
 
 ---
 
-## '|' opens a variable declaration once it is a token of its own
+## '|' is a token of its own here. a variable declaration is valid only at
+## the beginning of a block, so the reader rejects it after 'x :='.
 
-x :=|1;  ##ERROR: syntax error - invalid variable name '1'
+x :=|1;  ##ERROR: syntax error - variable declaration disallowed
 
 ---
 

@@ -250,10 +250,10 @@ do 1; ## this is ok
 k := (do 1 2 3); ## ok too
 ## do doesn't allow variable declaration
 do { | k | set k 10 };
-do | k | {set k 10;}; ##ERROR: syntax error - variable declaration disallowed in 'do' context
+do | k | {set k 10;}; ##ERROR: syntax error - variable declaration disallowed
 
 ---
-k := (do | k | {set k 10;}) ##ERROR: syntax error - variable declaration disallowed in 'do' context
+k := (do | k | {set k 10;}) ##ERROR: syntax error - variable declaration disallowed
 
 ---
 

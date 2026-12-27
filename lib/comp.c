@@ -24,10 +24,6 @@
 
 #include "hak-prv.h"
 
-/* limit the `do` expression to have not more than 1 expression and
- * no variable declaration if not enclosed in parentheses */
-#define LANG_LIMIT_DO
-
 #define FOR_NONE  (0)
 #define FOR_IF    (1)
 #define FOR_TRY   (2)
@@ -2481,25 +2477,6 @@ static int compile_expression_block (hak_t* hak, hak_cnode_t* src, const hak_bch
 				"variable declaration disallowed in class init scope");
 			return -1;
 		}
-
-#if defined(LANG_LIMIT_DO) /* this limitation doesn't seem really useful? or make it #pragma based? */
-		if (!(flags & CEB_IS_BLOCK) /*&& (flags & CEB_AUTO_FORGED)*/)
-		{
-			/*
-			 * e.g. do | x | { set x 20; };
-			 *         ^
-			 *         this is not allowed
-			 *
-			 *      k := (do | x | { set x 20; })
-			 *               ^
-			 *               not allowed either
-			 */
-			hak_setsynerrbfmt(
-				hak, HAK_SYNERR_VARDCLBANNED, HAK_CNODE_GET_LOC(obj),
-				"variable declaration disallowed in '%hs' context", ctxname);
-			return -1;
-		}
-#endif
 	}
 
 	tvslen = hak->c->tv.s.len;

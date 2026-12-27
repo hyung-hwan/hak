@@ -814,7 +814,8 @@ static HAK_INLINE int folds_comma_runs (int flagv)
 static HAK_INLINE int takes_comma (int flagv)
 {
 	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
-	return folds_comma_runs(flagv) || cc == HAK_CONCODE_TUPLE ||
+	return folds_comma_runs(flagv) ||
+	       cc == HAK_CONCODE_TUPLE ||
 	       /* argument list for fun or variable list for class:
 	        *  fun f(a, b) and class X(a, b) - names, not folded */
 	       (cc == HAK_CONCODE_XLIST && (flagv & DECL_LIST));
@@ -2264,8 +2265,28 @@ static int check_decl_token (hak_t* hak)
 	 * 'a:b', or a nested list for '(' */
 
 	hak_rstl_t* rstl = hak->c->r.st;
-	int is_fun = (rstl->decl_kind == DECL_LIST_FOR_FUN);
-	int seen_dblcolons = (rstl->decl_state &DECL_LIST_SEEN_DBLCOLONS);
+	int is_fun;
+	int seen_dblcolons;
+
+	if (LIST_FLAG_GET_CONCODE(rstl->flagv) == HAK_CONCODE_VLIST)
+	{
+		switch (TOKEN_TYPE(hak))
+		{
+			case HAK_TOK_IDENT:
+			case HAK_TOK_VBAR: /* the closer */
+			case HAK_TOK_EOL:  /* ignored by the EOL case - a vlist is not auto-forged */
+				return 0;
+
+			default:
+				/* | 1 |, | $a |, | a; b |, | a, b |, | a :: b |, | (a) | */
+				hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
+					"invalid variable name '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				return -1;
+		}
+	}
+
+	is_fun = (rstl->decl_kind == DECL_LIST_FOR_FUN);
+	seen_dblcolons = (rstl->decl_state &DECL_LIST_SEEN_DBLCOLONS);
 
 	switch (TOKEN_TYPE(hak))
 	{
@@ -2491,19 +2512,13 @@ static int feed_process_token (hak_t* hak)
 		goto ok;
 	}
 
-	if (hak->c->r.st && (hak->c->r.st->flagv & DECL_LIST))
+	if (hak->c->r.st)
 	{
-		if (check_decl_token(hak) <= -1) goto oops;
-	}
-
-	if (frd->expect_vlist_item && TOKEN_TYPE(hak) != HAK_TOK_IDENT && TOKEN_TYPE(hak) != HAK_TOK_VBAR)
-	{
-		if (TOKEN_TYPE(hak) == HAK_TOK_EOL) goto ok; /* ignore EOL inside vlist */
-
-		/* vlist also has special requirement that it can only contain variable names. */
-		hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
-			"invalid variable name '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
-		goto oops;
+		hak_rstl_t* cur_rstl = hak->c->r.st;
+		if ((cur_rstl->flagv & DECL_LIST) || LIST_FLAG_GET_CONCODE(cur_rstl->flagv) == HAK_CONCODE_VLIST)
+		{
+			if (check_decl_token(hak) <= -1) goto oops;
+		}
 	}
 
 	switch (TOKEN_TYPE(hak))
@@ -2542,11 +2557,11 @@ static int feed_process_token (hak_t* hak)
 			goto ok;
 
 		case HAK_TOK_VBAR:
-			if (frd->expect_vlist_item)
+			if (hak->c->r.st && LIST_FLAG_GET_CONCODE(hak->c->r.st->flagv) == HAK_CONCODE_VLIST)
 			{
-				/* closer */
+				/* closer - a vlist cannot hold another list, so the current
+				 * list is the vlist whenever one is open */
 				int oldflagv;
-				frd->expect_vlist_item = 0;
 				frd->obj = leave_list(hak, &frd->list_loc, &frd->flagv, &oldflagv);
 				frd->level--;
 				frd->flagv |= AT_BEGINNING;
@@ -2570,11 +2585,38 @@ static int feed_process_token (hak_t* hak)
 					goto oops;
 				}
 
+				/* a vlist is valid only at the beginning of a block, before
+				 * any statement. more than one may sit there in a row:
+				 *   fun f() { | a b | | c | ... }
+				 * the opener is not auto-forged into a statement list, so such
+				 * a vlist is chained straight into the block. the block must
+				 * then be empty or hold vlists only, and since this rule holds
+				 * for every vlist added, checking the last item is enough.
+				 *
+				 * anywhere else - the top level, the middle of an expression,
+				 * after a statement - the '|' is refused here, before the reader
+				 * builds an expression around it:
+				 *   | a |            at the top level
+				 *   k := 1 | a |     x := (| q | 1)     { a := 1; | b | }
+				 *
+				 * the class body is a block too, so a vlist there passes this
+				 * test. the compiler rejects it - "variable declaration
+				 * disallowed in class init scope". */
+				if (!hak->c->r.st ||
+				    LIST_FLAG_GET_CONCODE(hak->c->r.st->flagv) != HAK_CONCODE_BLOCK ||
+				    (hak->c->r.st->count > 0 &&
+				     !HAK_CNODE_IS_CONS_CONCODED(HAK_CNODE_CONS_CAR(hak->c->r.st->tail), HAK_CONCODE_VLIST) &&
+				     !HAK_CNODE_IS_ELIST_CONCODED(HAK_CNODE_CONS_CAR(hak->c->r.st->tail), HAK_CONCODE_VLIST)))
+				{
+					hak_setsynerrbfmt(hak, HAK_SYNERR_VARDCLBANNED, TOKEN_LOC(hak),
+						"variable declaration disallowed");
+					goto oops;
+				}
+
 				/* neither a data list nor an executable list. handle this specially using
-				 * a dedicated frd->expect_vlist_item variable */
+				 * the list type */
 				frd->flagv = 0;
 				LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_VLIST);
-				frd->expect_vlist_item = 1;
 				goto start_list;
 			}
 

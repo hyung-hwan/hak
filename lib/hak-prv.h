@@ -1233,7 +1233,6 @@ struct hak_frd_t
 	hak_bitmask_t pragma_trait;
 
 	int expect_include_file;
-	int expect_vlist_item;
 	int do_include_file;
 	hak_cnode_t* obj;
 	hak_loc_t list_loc;
