@@ -63,7 +63,7 @@ chk (= (f 5 6) 11) "...and it is callable once held elsewhere"
 
 fun tenTimes(n) { return (* n 10) }
 
-class CVHolder: Object ((handler)) {
+class CVHolder: Object (:: handler) {
 	handler := tenTimes
 	fun[#c] run(n) { return handler(n) }
 	fun[#c] setIt(f) { handler := f ; return handler }

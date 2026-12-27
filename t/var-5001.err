@@ -41,7 +41,7 @@ class A ( a := 20 ) { ##ERROR: syntax error - block expression expected as 'clas
 
 ---
 
-class A ( ( (a) ) ) { ##ERROR: syntax error - not variable name
+class A ( ( (a) ) ) { ##ERROR: syntax error - nested list not allowed in class variable declaration
 }
 
 ---

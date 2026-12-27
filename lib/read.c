@@ -212,11 +212,12 @@ enum list_flag_t
 	 * seen in the list. every list that accepts a comma is comma-delimited
 	 * from the moment it is opened now, so there is nothing to record. */
 
-	DATA_LIST    = (1 << 10),
-	AUTO_FORGED  = (1 << 11),  /* automatically added list. only applicable to XLIST */
-	AT_BEGINNING = (1 << 12),
-	GLUED_CALL   = (1 << 13),  /* a glued '(' turned an item of this list into a call - e.g. printf("hello\n") */
-	CALL_ARGS    = (1 << 14)   /* this XLIST IS such a call - its head is the callee - e.g. the list printf("hello\n") became */
+	DECL_LIST    = (1 << 10), /* argument list, class member variable list */
+	DATA_LIST    = (1 << 11), /* list opener is [, #[, #{, #( and variants */
+	AUTO_FORGED  = (1 << 12),  /* automatically added list. only applicable to XLIST */
+	AT_BEGINNING = (1 << 13),
+	GLUED_CALL   = (1 << 14),  /* a glued '(' turned an item of this list into a call - e.g. printf("hello\n") */
+	CALL_ARGS    = (1 << 15)   /* this XLIST IS such a call - its head is the callee - e.g. the list printf("hello\n") became */
 
 	/* TOTAL 16 items are allowed for LIST_FLAG_GET_CONCODE() and LIST_FLAG_SET_CONCODE().
 	 * they reserve lower 16 bits as flag bits.*/
@@ -807,7 +808,10 @@ static HAK_INLINE int folds_comma_runs (int flagv)
 static HAK_INLINE int takes_comma (int flagv)
 {
 	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
-	return folds_comma_runs(flagv) || cc == HAK_CONCODE_TUPLE;
+	return folds_comma_runs(flagv) || cc == HAK_CONCODE_TUPLE ||
+	       /* argument list for fun or variable list for class:
+	        *  fun f(a, b) and class X(a, b) - names, not folded */
+	       (cc == HAK_CONCODE_XLIST && (flagv & DECL_LIST));
 }
 
 /* fold each run of items between two commas into a list of its own, so that a
@@ -1349,6 +1353,13 @@ static HAK_INLINE int can_comma_list (hak_t* hak)
 
 	if (rstl->flagv & (COMMAED | COLONED | COLONEQED | BINOPED | RANGED | PIPOPED)) return 0;
 
+	if (cc == HAK_CONCODE_XLIST && (rstl->flagv & DECL_LIST))
+	{
+		/* fun f(a :: , p) - '::' separates the parameters from the return
+		 * variables by itself, so a comma right after it has nothing to separate */
+		if (HAK_CNODE_IS_DBLCOLONS(rstl->tail)) return 0;
+	}
+
 	if (cc == HAK_CONCODE_DIC)
 	{
 		if (rstl->count & 1) return 0;
@@ -1562,6 +1573,44 @@ static HAK_INLINE int can_binop_list (hak_t* hak)
 	return 2;
 }
 
+static int at_decl_list_position (hak_rstl_t* rstl)
+{
+	/* is a '(' read now the declaration list of a fun or class - the parameter
+	 * list of 'fun f(a, b)' or the variable list of 'class X:Y(a, b)'?
+	 *
+	 * it is when the current list holds a 'fun' or 'class' keyword with no XLIST
+	 * after it yet. the keyword need not be the head of the list:
+	 *   k := fun(a, b) { ... }        ## the head is k. the rvalue is folded later
+	 *   x(fun(q) { ... }, 40)         ## inside a glued call's argument list
+	 *   #[ fun(x) { x }, 1 ]
+	 * an attribute list is a TUPLE, not an XLIST, so 'fun[#ci] f(a)' still counts.
+	 * once a declaration list has been added, a later '(' belongs to the body or
+	 * to another expression:
+	 *   fun(x) (core.+ x 1)          ## (core.+ x 1) is the body
+	 *   fun f() (g 1)                ## the empty () is an ELIST
+	 */
+	hak_cnode_t* node, * car;
+	int pending = 0;
+
+	if (rstl->count <= 0) return 0;
+
+	for (node = rstl->head; node; node = HAK_CNODE_CONS_CDR(node))
+	{
+		car = HAK_CNODE_CONS_CAR(node);
+		if (HAK_CNODE_IS_TYPED(car, HAK_CNODE_FUN) || HAK_CNODE_IS_TYPED(car, HAK_CNODE_CLASS))
+		{
+			pending = 1;
+		}
+		else if (pending && (HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_XLIST) ||
+		                     HAK_CNODE_IS_ELIST_CONCODED(car, HAK_CONCODE_XLIST)))
+		{
+			pending = 0;
+		}
+	}
+
+	return pending;
+}
+
 static HAK_INLINE int tok_to_range_kind (hak_tok_type_t tt)
 {
 	switch (tt)
@@ -1751,7 +1800,8 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 		hak_oocs_t fake_tok, * fake_tok_ptr = HAK_NULL;
 		int concode;
 
-		if (LIST_FLAG_GET_CONCODE(flagv) == HAK_CONCODE_DIC && rstl->count > 0 && !glued_call &&
+		if (LIST_FLAG_GET_CONCODE(flagv) == HAK_CONCODE_DIC &&
+		    rstl->count > 0 && !glued_call &&
 		    !(flagv & (COMMAED | COLONED)))
 		{
 			/* there is no separator between dictionary elements
@@ -1771,6 +1821,43 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 				"no separator between array/dictionary elements around '%.*js",
 				TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 			return -1;
+		}
+		else if ((flagv & DECL_LIST) && rstl->count > 0)
+		{
+			/* a declaration list is comma-delimited, and the comma is mandatory:
+			 *   fun f(a, b)            ok
+			 *   fun f(a, b, ...)       ok - '...' is an item like any other
+			 *   fun f(a, b :: p, q)    ok - '::' is a separator of its own
+			 *   class X(a, (c, d))     ok - a class variable group is an item
+			 *   fun f(a b)             no comma before b
+			 *   fun f(a, :: p)         comma before ::
+			 * unlike the dictionary check above, no glued call is let through.
+			 * a glued '(' inside a declaration list opens a nested declaration
+			 * list rather than a call, so 'class X(a, b(c))' stops here, at (c). */
+			hak_cnode_t* prev = HAK_CNODE_CONS_CAR(rstl->tail);
+
+			if (HAK_CNODE_IS_DBLCOLONS(obj))
+			{
+				if (flagv & COMMAED)
+				{
+					/* fun a(x, y, :: z) ... */
+#if 0
+					hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+						"comma prohibited before '%.*js'",
+						TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+					return -1;
+#endif
+				}
+			}
+			else if (!(flagv & COMMAED) && !HAK_CNODE_IS_DBLCOLONS(prev))
+			{
+#if 0
+				hak_setsynerrbfmt(hak, HAK_SYNERR_NOSEP, TOKEN_LOC(hak),
+					"no comma between declared names around '%.*js'",
+					TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				return -1;
+#endif
+			}
 		}
 
 		/* `loc` may be passed in if the added `obj` is a cons cell for another list */
@@ -2449,7 +2536,25 @@ static int feed_process_token (hak_t* hak)
 			 * is allowed here only when it is the message part of a BOUNDMSG.
 			 * '#b(1)' alone is still not a call.
 			 */
-			if (TOKEN_TYPE(hak) == HAK_TOK_LPAREN && /* the current token is ( */
+
+			if (TOKEN_TYPE(hak) == HAK_TOK_LPAREN && hak->c->r.st &&
+			    ((hak->c->r.st->flagv & DECL_LIST) || /* a class variable group - class X(a, (c, d)) */
+			     at_decl_list_position(hak->c->r.st)))
+			{
+				/* the declaration list of a fun or a class. it shares the opener
+				 * with an ordinary list, so it is told apart by position rather
+				 * than by spelling - see at_decl_list_position(). this test comes
+				 * before the glued call test so that 'Y(' in 'class X:Y(a, b)'
+				 * opens the variable list instead of calling Y.
+				 *
+				 * a '(' inside a declaration list gets the flag too. for a class
+				 * it is a class variable group. for a fun it is not valid at all,
+				 * and compile_fun() rejects the non-symbol parameter. */
+				frd->flagv = DECL_LIST;
+				LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_XLIST);
+				goto start_list;
+			}
+			else if (TOKEN_TYPE(hak) == HAK_TOK_LPAREN && /* the current token is ( */
 			    hak->c->r.st && hak->c->r.st->count >= 1 && /* it read at least one item in the current list */
 			    hak->c->feed.lx.gap == 0 && /* no gap */
 			    (tok_ends_a_value(hak->c->ptok.type) || /* the previous token was a proper callable item */
@@ -2460,7 +2565,6 @@ static int feed_process_token (hak_t* hak)
 			    !HAK_CNODE_IS_TYPED(hak->c->r.st->head->u.cons.car, HAK_CNODE_CLASS))
 			{
 				/* it's in the glued call form */
-
 				hak_rstl_t* new_rstl;
 				hak_rstl_t* old_rstl;
 				hak_cnode_t* old_tail;

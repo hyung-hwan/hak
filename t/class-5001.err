@@ -350,14 +350,14 @@ class Kuduro (a b c) {
 
 ---
 
-class Kuduro (a (b) c) {
+class Kuduro (a c :: b) {
 	var d e
 	var b ##ERROR: syntax error - duplicate instance variable name 'b'
 }
 
 ---
 
-class Kuduro (a (b) c) {
+class Kuduro (a c :: b) {
 	var d e
 	var(#class) b ##ERROR: syntax error - duplicate class variable name 'b'
 }

@@ -1615,8 +1615,8 @@ typedef struct class_vardcl_t class_vardcl_t;
 static int collect_vardcl_for_class (hak_t* hak, hak_cnode_t* obj, hak_cnode_t** nextobj, class_vardcl_t* vardcl)
 {
 	hak_oow_t tv_wcount_saved, tv_slen_saved;
-	hak_cnode_t* dcl, * dcl_saved;
-	int enclosed = 0;
+	hak_cnode_t* dcl;
+	int seen_dblcolons = 0;
 	static const hak_bch_t* desc[] = { "instance variable", "class variable" };
 
 	HAK_MEMSET(vardcl, 0, HAK_SIZEOF(*vardcl));
@@ -1634,43 +1634,50 @@ static int collect_vardcl_for_class (hak_t* hak, hak_cnode_t* obj, hak_cnode_t**
 
 		var = HAK_CNODE_CONS_CAR(dcl);
 
-		if (HAK_CNODE_IS_CONS_CONCODED(var, HAK_CONCODE_XLIST)) /* ( ... ) */
+		if (HAK_CNODE_IS_DBLCOLONS(var))
 		{
-			if (enclosed)
+			if (seen_dblcolons)
 			{
-			synerr_varname:
 				hak_setsynerrbfmt(
-					hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(var),
-					"not variable name '%.*js'", HAK_CNODE_GET_TOKLEN(var), HAK_CNODE_GET_TOKPTR(var));
+					hak, HAK_SYNERR_CNODE, HAK_CNODE_GET_LOC(var),
+					"duplicate '%.*js' in class variable declaration",
+					HAK_CNODE_GET_TOKLEN(var), HAK_CNODE_GET_TOKPTR(var));
 				return -1;
 			}
-			enclosed = 1;
-			dcl_saved = dcl;
-			dcl = var;
-			continue; /* start over */
-		}
-		else if (HAK_CNODE_IS_ELIST_CONCODED(var, HAK_CONCODE_XLIST))
-		{
-			/* no variables inside () */
-			if (enclosed) goto synerr_varname; /* () inside () */
+
+			seen_dblcolons = 1;
 			goto next;
 		}
 
-		if (!HAK_CNODE_IS_SYMBOL(var) /*|| HAK_CNODE_IS_SYMBOL_BINOP(var)*/) goto synerr_varname;
+		if (!HAK_CNODE_IS_SYMBOL(var) /*|| HAK_CNODE_IS_SYMBOL_BINOP(var)*/)
+		{
+			if (HAK_CNODE_IS_CONS(var) || HAK_CNODE_IS_ELIST(var))
+			{
+				hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(var),
+					"nested list not allowed in class variable declaration");
+			}
+			else
+			{
+				hak_setsynerrbfmt(
+					hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(var),
+					"not variable name '%.*js'", HAK_CNODE_GET_TOKLEN(var), HAK_CNODE_GET_TOKPTR(var));
+			}
+			return -1;
+		}
 
 		checkpoint = hak->c->tv.s.len;
-		n = add_temporary_variable(hak, var, tv_slen_saved, desc[enclosed], HAK_NULL);
+		n = add_temporary_variable(hak, var, tv_slen_saved, desc[seen_dblcolons], HAK_NULL);
 		if (n <= -1) return -1;
 
-		if (enclosed)
+		if (seen_dblcolons)
 		{
 			/* class variable */
-			if (vardcl->nivars >= MAX_NCVARS)
+			if (vardcl->ncvars >= MAX_NCVARS)
 			{
 				hak_setsynerrbfmt(
 					hak, HAK_SYNERR_VARFLOOD, HAK_CNODE_GET_LOC(var),
 					"too many(%zu) class variables before '%.*js'",
-					vardcl->nivars, HAK_CNODE_GET_TOKLEN(var), HAK_CNODE_GET_TOKPTR(var));
+					vardcl->ncvars, HAK_CNODE_GET_TOKLEN(var), HAK_CNODE_GET_TOKPTR(var));
 				return -1;
 			}
 			/*if (cvar_len <= 0) cvar_start = prev_tv_len;
@@ -1690,38 +1697,21 @@ static int collect_vardcl_for_class (hak_t* hak, hak_cnode_t* obj, hak_cnode_t**
 					vardcl->nivars, HAK_CNODE_GET_TOKLEN(var), HAK_CNODE_GET_TOKPTR(var));
 				return -1;
 			}
-			if (vardcl->ivar_len <= 0) vardcl->ivar_start = (vardcl->cvar_len <= 0)? checkpoint: vardcl->cvar_start;
+
+			if (vardcl->ivar_len <= 0) vardcl->ivar_start = checkpoint;
 			vardcl->ivar_len += hak->c->tv.s.len - checkpoint;
-			if (vardcl->cvar_len > 0)
-			{
-				/* place the instance variables before the class variables
-				 * if class variables "a b" has been collected before instance variables "cc dd ee"
-				 * the rotation below manipulates the buffer to contain "cc dd ee a b".
-				 */
-				hak_rotate_oochars (&hak->c->tv.s.ptr[vardcl->cvar_start], hak->c->tv.s.len - vardcl->cvar_start, -1, vardcl->cvar_len);
-				vardcl->cvar_start += hak->c->tv.s.len - checkpoint;
-			}
 			vardcl->nivars++;
 		}
 
 	next:
 		dcl = HAK_CNODE_CONS_CDR(dcl);
-		if (!dcl)
-		{
-			if (enclosed)
-			{
-				enclosed = 0;
-				dcl = dcl_saved;
-				goto next;
-			}
-			break;
-		}
+		if (!dcl) break;
 
 		if (!HAK_CNODE_IS_CONS(dcl))
 		{
 			hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, HAK_CNODE_GET_LOC(dcl),
 				"redundant cdr in %hs declaration around '%.*js'",
-				desc[enclosed], HAK_CNODE_GET_TOKLEN(dcl), HAK_CNODE_GET_TOKPTR(dcl));
+				desc[seen_dblcolons], HAK_CNODE_GET_TOKLEN(dcl), HAK_CNODE_GET_TOKPTR(dcl));
 			return -1;
 		}
 	}
@@ -3346,9 +3336,9 @@ static HAK_INLINE int compile_class_p1 (hak_t* hak)
 	if (obj && HAK_CNODE_IS_CONS(obj))
 	{
 		/* class-level variables - instance variables and class variable
-		 *  - class X ( a b c (d e) x ) { ... }
-		 *  - a b c are instance variables.
-		 *  - d e, enclsoed in another [], are class variables.
+		 *  - class X (a, b, c, x :: d, e) { ... }
+		 *  - a b c x are instance variables.
+		 *  - d e, placed after ::, are class variables.
 		 * */
 		hak_cnode_t* tmp;
 		tmp = HAK_CNODE_CONS_CAR(obj);
@@ -3960,10 +3950,18 @@ static int compile_fun (hak_t* hak, hak_cnode_t* src)
 				{
 					/* in 'fun x (x :: 20) { }', '20' is not a valid return variable name.
 					 * in 'fun x (x :: if) { }', 'if' is not a valid return variable name. */
-					hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(arg),
-						"invalid return variable '%.*js' for '%.*js'",
-						HAK_CNODE_GET_TOKLEN(arg), HAK_CNODE_GET_TOKPTR(arg),
-						HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					if (HAK_CNODE_IS_CONS(arg) || HAK_CNODE_IS_ELIST(arg))
+					{
+						hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(arg),
+							"nested list not allowed in return variable declaration");
+					}
+					else
+					{
+						hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(arg),
+							"invalid return variable '%.*js' for '%.*js'",
+							HAK_CNODE_GET_TOKLEN(arg), HAK_CNODE_GET_TOKPTR(arg),
+							HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					}
 					return -1;
 				}
 
@@ -3999,10 +3997,18 @@ static int compile_fun (hak_t* hak, hak_cnode_t* src)
 				}
 				else if (!HAK_CNODE_IS_SYMBOL(arg))
 				{
-					hak_setsynerrbfmt(hak, HAK_SYNERR_ARGNAME, HAK_CNODE_GET_LOC(arg),
-						"invalid argument name '%.*js' for '%.*js'",
-						HAK_CNODE_GET_TOKLEN(arg), HAK_CNODE_GET_TOKPTR(arg),
-						HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					if (HAK_CNODE_IS_CONS(arg) || HAK_CNODE_IS_ELIST(arg))
+					{
+						hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(arg),
+							"nested list not allowed in argument declaration");
+					}
+					else
+					{
+						hak_setsynerrbfmt(hak, HAK_SYNERR_ARGNAME, HAK_CNODE_GET_LOC(arg),
+							"invalid argument name '%.*js' for '%.*js'",
+							HAK_CNODE_GET_TOKLEN(arg), HAK_CNODE_GET_TOKPTR(arg),
+							HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					}
 					return -1;
 				}
 				else
