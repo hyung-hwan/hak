@@ -229,7 +229,6 @@ enum list_flag_t
 #define DECL_LIST_FOR_FUN   (1)
 #define DECL_LIST_FOR_CLASS (2)
 
-
 #define DECL_LIST_SEEN_DBLCOLONS (1 << 0)
 #define DECL_LIST_SEEN_ELLIPSIS  (1 << 1)
 /* vlist only - the separator chosen between the first two names */
@@ -2314,7 +2313,7 @@ static int check_decl_token (hak_t* hak)
 				return 0;
 
 			default:
-				/* | 1 |, | $a |, | a; b |, | a, b |, | a :: b |, | (a) | */
+				/* | 1 |, | $a |, | a; b |, | a :: b |, | (a) | */
 				hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
 					"invalid variable name '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 				return -1;
