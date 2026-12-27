@@ -2304,10 +2304,19 @@ static int check_decl_token (hak_t* hak)
 		case HAK_TOK_SEMICOLON:
 			return 0; /* the usual handling reports what is wrong with these */
 
-		case HAK_TOK_LPAREN:
-		case HAK_TOK_LBRACK:
-		case HAK_TOK_LBRACE:
-		/* TODO: every other list opener */
+		case HAK_TOK_LPAREN:   /* (   */
+		case HAK_TOK_LBRACK:   /* [   */
+		case HAK_TOK_LBRACE:   /* {   */
+		case HAK_TOK_DPAREN:   /* $(  */
+		case HAK_TOK_APAREN:   /* #[  */
+		case HAK_TOK_BAPAREN:  /* #b[ */
+#if 0
+		case HAK_TOK_WAPAREN:  /* #w[ */
+		case HAK_TOK_HWAPAREN:  /* #hw[ */
+#endif
+		case HAK_TOK_CAPAREN:  /* #c[ */
+		case HAK_TOK_QLPAREN:  /* #(  */
+		case HAK_TOK_DLPAREN:  /* #{  */
 			hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
 				"nested list not allowed in %hs declaration", decl_desc(rstl));
 			return -1;
@@ -3583,7 +3592,7 @@ static int _flx_start (hak_t* hak, hak_ooci_t c)
 
 		case '$':
 			init_flx_di(FLX_DI(hak));
-			FEED_CONTINUE_WITH_CHAR(hak, c, HAK_FLX_DOLLARED_IDENT);
+			FEED_CONTINUE_WITH_CHAR(hak, c, HAK_FLX_DOLLARED_IDENT); /* adds '$' */
 			goto consumed;
 
 		case '#':
@@ -3827,9 +3836,9 @@ static int flx_dollared_ident (hak_t* hak, hak_ooci_t c)
 		{
 			if (c == '(') /* $( */
 			{
-				ADD_TOKEN_CHAR(hak, '$');
+				/* the '$' is already in the token - added by _flx_start() */
 				ADD_TOKEN_CHAR(hak, c);
-				di->char_count += 2;
+				di->char_count++;
 				FEED_WRAP_UP(hak, HAK_TOK_DPAREN);
 				goto consumed;
 			}
