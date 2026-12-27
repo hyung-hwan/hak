@@ -36,19 +36,43 @@ class A ( 10 ) { ##ERROR: syntax error - not variable name '10'
 
 ---
 
-class A ( a := 20 ) { ##ERROR: syntax error - block expression expected as 'class' body
+class A ( a := 20 ) { ##ERROR: syntax error - not variable name ':='
 }
 
 ---
 
-class A ( ( (a) ) ) { ##ERROR: syntax error - nested list not allowed in class variable declaration
+class A ( ( (a) ) ) { ##ERROR: syntax error - nested list not allowed in instance variable declaration
 }
 
 ---
 
-## TODO: improve the reader to be aware that it's in the class definition context
-##       while reading '(a + )' and to flag + as an invalid variable name...
-class A ( a + ) { ##ERROR: syntax error - no operand after binary selector '+'
+## class variables follow '::' now. the old group form is gone.
+class A (a, (b)) { ##ERROR: syntax error - nested list not allowed in instance variable declaration
+}
+
+---
+
+## a glued '(' inside a declaration list is not a call. it opens a nested list.
+class A (a, b(c)) { ##ERROR: syntax error - nested list not allowed in instance variable declaration
+}
+
+---
+
+## '::' separates the instance variables from the class variables by itself.
+## a comma right after it has nothing to separate.
+class A (a :: , b) { ##ERROR: syntax error - prohibited comma around ','
+}
+
+---
+
+class A (a :: b :: c) { ##ERROR: syntax error - duplicate '::' in class variable declaration
+}
+
+---
+
+## the reader knows it is in a class variable list, so it flags '+' as an
+## invalid variable name at the token, before any binary operator handling.
+class A ( a + ) { ##ERROR: syntax error - not variable name '+'
 }
 
 ---

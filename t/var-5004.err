@@ -62,7 +62,36 @@ fun x (... a) { ##ERROR: syntax error - unexpected token 'a' after '...' for 'fu
 
 ---
 
-fun x (... : a) { ##ERROR: syntax error - prohibited colon around ':'
+fun x (... : a) { ##ERROR: syntax error - unexpected token ':' after '...' for 'fun'
+}
+
+---
+
+## a declaration list holds names only. a nested list is not a name.
+fun x (a, (b)) { ##ERROR: syntax error - nested list not allowed in argument declaration
+}
+
+---
+
+## a glued '(' inside a declaration list is not a call. it opens a nested list.
+fun x (a, b(c)) { ##ERROR: syntax error - nested list not allowed in argument declaration
+}
+
+---
+
+fun x (a :: (r)) { ##ERROR: syntax error - nested list not allowed in return variable declaration
+}
+
+---
+
+fun x (a, ..., (b)) { ##ERROR: syntax error - nested list not allowed in argument declaration
+}
+
+---
+
+## '::' separates the parameters from the return variables by itself.
+## a comma right after it has nothing to separate.
+fun x (a :: , r) { ##ERROR: syntax error - prohibited comma around ','
 }
 
 ---

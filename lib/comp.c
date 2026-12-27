@@ -3953,7 +3953,8 @@ static int compile_fun (hak_t* hak, hak_cnode_t* src)
 					if (HAK_CNODE_IS_CONS(arg) || HAK_CNODE_IS_ELIST(arg))
 					{
 						hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(arg),
-							"nested list not allowed in return variable declaration");
+							"nested list not allowed in return variable declaration for '%.*js'",
+							HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
 					}
 					else
 					{
@@ -3978,10 +3979,20 @@ static int compile_fun (hak_t* hak, hak_cnode_t* src)
 				{
 					/* in 'fun x (... a) {}', 'a' is an unexpected token.
 					 * only ')' or '::' can follow ... */
-					hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, HAK_CNODE_GET_LOC(arg),
-						"unexpected token '%.*js' after '...' for '%.*js'",
-						HAK_CNODE_GET_TOKLEN(arg), HAK_CNODE_GET_TOKPTR(arg),
-						HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					if (HAK_CNODE_IS_CONS(arg) || HAK_CNODE_IS_ELIST(arg))
+					{
+						/* a list has no token text of its own to show */
+						hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, HAK_CNODE_GET_LOC(arg),
+							"unexpected list after '...' for '%.*js'",
+							HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					}
+					else
+					{
+						hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, HAK_CNODE_GET_LOC(arg),
+							"unexpected token '%.*js' after '...' for '%.*js'",
+							HAK_CNODE_GET_TOKLEN(arg), HAK_CNODE_GET_TOKPTR(arg),
+							HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
+					}
 					return -1;
 				}
 			}
@@ -3999,8 +4010,9 @@ static int compile_fun (hak_t* hak, hak_cnode_t* src)
 				{
 					if (HAK_CNODE_IS_CONS(arg) || HAK_CNODE_IS_ELIST(arg))
 					{
-						hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, HAK_CNODE_GET_LOC(arg),
-							"nested list not allowed in argument declaration");
+						hak_setsynerrbfmt(hak, HAK_SYNERR_ARGNAME, HAK_CNODE_GET_LOC(arg),
+							"nested list not allowed in argument declaration for '%.*js'",
+							HAK_CNODE_GET_TOKLEN(cmd), HAK_CNODE_GET_TOKPTR(cmd));
 					}
 					else
 					{

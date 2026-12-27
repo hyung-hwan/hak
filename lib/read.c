@@ -207,13 +207,13 @@ enum list_flag_t
 
 	CLOSED       = (1 << 8),
 
-	/*JSON        = (1 << 9),*/
-	/* (1 << 9) is free - it was JSON, which recorded that a comma had been
-	 * seen in the list. every list that accepts a comma is comma-delimited
-	 * from the moment it is opened now, so there is nothing to record. */
+	/* (1 << 9) was JSON, which recorded that a comma had been seen in the
+	 * list. every list that accepts a comma is comma-delimited from the
+	 * moment it is opened now, so there is nothing to record. */
+	/*JSON = (1 << 9),*/
 
-	DECL_LIST    = (1 << 10), /* argument list, class member variable list */
-	DATA_LIST    = (1 << 11), /* list opener is [, #[, #{, #( and variants */
+	DECL_LIST    = (1 << 10),  /* argument list, class member variable list */
+	DATA_LIST    = (1 << 11),  /* list opener is [, #[, #{, #( and variants */
 	AUTO_FORGED  = (1 << 12),  /* automatically added list. only applicable to XLIST */
 	AT_BEGINNING = (1 << 13),
 	GLUED_CALL   = (1 << 14),  /* a glued '(' turned an item of this list into a call - e.g. printf("hello\n") */
@@ -225,6 +225,12 @@ enum list_flag_t
 
 #define LIST_FLAG_GET_CONCODE(x) (((x) >> 16) & 0xFFFF)
 #define LIST_FLAG_SET_CONCODE(x,type) ((x) = ((x) & ~0xFF0000) | ((type) << 16))
+
+#define DECL_LIST_FOR_FUN   (1)
+#define DECL_LIST_FOR_CLASS (2)
+
+#define DECL_LIST_SEEN_DBLCOLONS (1 << 0)
+#define DECL_LIST_SEEN_ELLIPSIS  (1 << 1)
 
 static struct
 {
@@ -1357,7 +1363,7 @@ static HAK_INLINE int can_comma_list (hak_t* hak)
 	{
 		/* fun f(a :: , p) - '::' separates the parameters from the return
 		 * variables by itself, so a comma right after it has nothing to separate */
-		if (HAK_CNODE_IS_DBLCOLONS(rstl->tail)) return 0;
+		if (HAK_CNODE_IS_DBLCOLONS(HAK_CNODE_CONS_CAR(rstl->tail))) return 0;
 	}
 
 	if (cc == HAK_CONCODE_DIC)
@@ -1571,44 +1577,6 @@ static HAK_INLINE int can_binop_list (hak_t* hak)
 	rstl->flagv |= BINOPED;
 /* TODO: must remember the actual binop operator token */
 	return 2;
-}
-
-static int at_decl_list_position (hak_rstl_t* rstl)
-{
-	/* is a '(' read now the declaration list of a fun or class - the parameter
-	 * list of 'fun f(a, b)' or the variable list of 'class X:Y(a, b)'?
-	 *
-	 * it is when the current list holds a 'fun' or 'class' keyword with no XLIST
-	 * after it yet. the keyword need not be the head of the list:
-	 *   k := fun(a, b) { ... }        ## the head is k. the rvalue is folded later
-	 *   x(fun(q) { ... }, 40)         ## inside a glued call's argument list
-	 *   #[ fun(x) { x }, 1 ]
-	 * an attribute list is a TUPLE, not an XLIST, so 'fun[#ci] f(a)' still counts.
-	 * once a declaration list has been added, a later '(' belongs to the body or
-	 * to another expression:
-	 *   fun(x) (core.+ x 1)          ## (core.+ x 1) is the body
-	 *   fun f() (g 1)                ## the empty () is an ELIST
-	 */
-	hak_cnode_t* node, * car;
-	int pending = 0;
-
-	if (rstl->count <= 0) return 0;
-
-	for (node = rstl->head; node; node = HAK_CNODE_CONS_CDR(node))
-	{
-		car = HAK_CNODE_CONS_CAR(node);
-		if (HAK_CNODE_IS_TYPED(car, HAK_CNODE_FUN) || HAK_CNODE_IS_TYPED(car, HAK_CNODE_CLASS))
-		{
-			pending = 1;
-		}
-		else if (pending && (HAK_CNODE_IS_CONS_CONCODED(car, HAK_CONCODE_XLIST) ||
-		                     HAK_CNODE_IS_ELIST_CONCODED(car, HAK_CONCODE_XLIST)))
-		{
-			pending = 0;
-		}
-	}
-
-	return pending;
 }
 
 static HAK_INLINE int tok_to_range_kind (hak_tok_type_t tt)
@@ -1828,12 +1796,13 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 			 *   fun f(a, b)            ok
 			 *   fun f(a, b, ...)       ok - '...' is an item like any other
 			 *   fun f(a, b :: p, q)    ok - '::' is a separator of its own
-			 *   class X(a, (c, d))     ok - a class variable group is an item
+			 *   class X(a, b :: c, d)  ok - c and d are class variables
 			 *   fun f(a b)             no comma before b
 			 *   fun f(a, :: p)         comma before ::
 			 * unlike the dictionary check above, no glued call is let through.
 			 * a glued '(' inside a declaration list opens a nested declaration
-			 * list rather than a call, so 'class X(a, b(c))' stops here, at (c). */
+			 * list rather than a call, so 'class X(a, b(c))' stops here, at (c).
+			 * the nested list itself is rejected by the compiler. */
 			hak_cnode_t* prev = HAK_CNODE_CONS_CAR(rstl->tail);
 
 			if (HAK_CNODE_IS_DBLCOLONS(obj))
@@ -1912,6 +1881,41 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 			HAK_ASSERT(hak, HAK_CNODE_IS_CONS(tail));
 			tail->u.cons.cdr = cons;
 			rstl->tail = cons;
+		}
+
+		/* is the next '(' the declaration list of a fun or class - the parameter
+		 * list of 'fun f(a, b)' or the variable list of 'class X:Y(a, b)'?
+		 *
+		 * it is when this list holds a 'fun' or 'class' keyword with no XLIST
+		 * or block after it yet. the keyword need not be the head of the list:
+		 *   k := fun(a, b) { ... }        ## the head is k. the rvalue is folded later
+		 *   x(fun(q) { ... }, 40)         ## inside a glued call's argument list
+		 *   #[ fun(x) { x }, 1 ]
+		 * an attribute list is a TUPLE, so 'fun[#ci] f(a)' still waits. the
+		 * message part of 'fun X:f(a)' is folded into a BOUNDMSG by the COLONED
+		 * branch above, which leaves the flag alone.
+		 *
+		 * once a declaration list or a body has been added, a later '(' belongs
+		 * to the body or to another expression:
+		 *   fun(x) (core.+ x 1)          ## (core.+ x 1) is the body
+		 *   fun f() (g 1)                ## the empty () is an ELIST
+		 *   class X { } (a)              ## no variable list. the block ends the wait
+		 * the flag is kept on the list rather than found by scanning the list
+		 * at every '(', which would be quadratic in a long list. */
+		if (HAK_CNODE_IS_TYPED(obj, HAK_CNODE_FUN))
+		{
+			rstl->decl_kind = DECL_LIST_FOR_FUN;
+			rstl->decl_pending = DECL_LIST_FOR_FUN;
+		}
+		else if (HAK_CNODE_IS_TYPED(obj, HAK_CNODE_CLASS))
+		{
+			rstl->decl_kind = DECL_LIST_FOR_CLASS;
+			rstl->decl_pending = DECL_LIST_FOR_CLASS;
+		}
+		else if (concode == HAK_CONCODE_XLIST || concode == HAK_CONCODE_BLOCK)
+		{
+			/* it's chaining () or {}. it doesn't need to wait for a DECL_LIST. */
+			rstl->decl_pending = 0;
 		}
 
 /* TODO: check overflow on count??? */
@@ -2235,6 +2239,120 @@ static HAK_INLINE int cnode_flags_of_curinp (hak_t* hak)
 	return flags;
 }
 
+static const hak_bch_t* decl_desc (hak_rstl_t* rstl)
+{
+	/* what a name at this point of a declaration list declares. '::' splits
+	 * both kinds of list in two:
+	 *   fun f(a, b :: p, q)      a b - argument,          p q - return variable
+	 *   class X(a, b :: c, d)    a b - instance variable, c d - class variable */
+	int seen_dblcolons = (rstl->decl_state & DECL_LIST_SEEN_DBLCOLONS);
+
+	if (rstl->decl_kind == DECL_LIST_FOR_FUN)
+		return seen_dblcolons? "return variable": "argument";
+
+	/* DECL_LIST_FOR_CLASS */
+	return seen_dblcolons? "class variable": "instance variable";
+}
+
+static int check_decl_token (hak_t* hak)
+{
+	/* a declaration list holds names, '::' once, and '...' once in a fun:
+	 *   fun f(a, b, ... :: p, q)
+	 *   class X(a, b :: c, d)
+	 * anything else is refused at the token, before the reader folds it into
+	 * something - a BLIST for 'a + b', an ALIST for 'a := 1', a BOUNDMSG for
+	 * 'a:b', or a nested list for '(' */
+
+	hak_rstl_t* rstl = hak->c->r.st;
+	int is_fun = (rstl->decl_kind == DECL_LIST_FOR_FUN);
+	int seen_dblcolons = (rstl->decl_state &DECL_LIST_SEEN_DBLCOLONS);
+
+	switch (TOKEN_TYPE(hak))
+	{
+		case HAK_TOK_IDENT:
+			if ((rstl->decl_state & DECL_LIST_SEEN_ELLIPSIS) && !seen_dblcolons)
+			{
+				/* fun f(... a) - only ')' or '::' can follow '...' */
+				hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, TOKEN_LOC(hak),
+					"unexpected token '%.*js' after '...' for 'fun'",
+					TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				return -1;
+			}
+			return 0;
+
+		case HAK_TOK_DBLCOLONS:
+			if (seen_dblcolons)
+			{
+				hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, TOKEN_LOC(hak),
+					"duplicate '%.*js' in %hs declaration",
+					TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak),
+					(is_fun? "argument": "class variable"));
+				return -1;
+			}
+			rstl->decl_state |= DECL_LIST_SEEN_DBLCOLONS;
+			return 0;
+
+		case HAK_TOK_ELLIPSIS:
+			if (!is_fun || seen_dblcolons || (rstl->decl_state & DECL_LIST_SEEN_ELLIPSIS))
+				goto bad_name; /* class X(...), fun f(:: ...), fun f(... ...) */
+			rstl->decl_state |= DECL_LIST_SEEN_ELLIPSIS;
+			return 0;
+
+		case HAK_TOK_COMMA:
+		case HAK_TOK_RPAREN:
+		case HAK_TOK_EOL:
+		case HAK_TOK_SEMICOLON:
+			return 0; /* the usual handling reports what is wrong with these */
+
+		case HAK_TOK_LPAREN:
+		case HAK_TOK_LBRACK:
+		case HAK_TOK_LBRACE:
+		/* TODO: every other list opener */
+			hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
+				"nested list not allowed in %hs declaration", decl_desc(rstl));
+			return -1;
+
+		default:
+		bad_name:
+			/* literals, keywords (if, self, ...), binops, ':', ':=', '..', '->',
+			 * dotted identifiers like self.y.
+			 * the messages are the ones the compiler used to give for these, so
+			 * that an error reads the same whichever side catches it. */
+			if (is_fun)
+			{
+				if (seen_dblcolons)
+				{
+					/* fun f(a :: 20), fun f(a :: if), fun f(:: ...) */
+					hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
+						"invalid return variable '%.*js' for 'fun'",
+						TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				}
+				else if (rstl->decl_state & DECL_LIST_SEEN_ELLIPSIS)
+				{
+					/* fun f(... 20), fun f(... ...) - only ')' or '::' can follow '...' */
+					hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, TOKEN_LOC(hak),
+						"unexpected token '%.*js' after '...' for 'fun'",
+						TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				}
+				else
+				{
+					/* fun f(a 20), fun f(a + b) */
+					hak_setsynerrbfmt(hak, HAK_SYNERR_ARGNAME, TOKEN_LOC(hak),
+						"invalid argument name '%.*js' for 'fun'",
+						TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				}
+			}
+			else
+			{
+				/* class X(a 20), class X(a := 20), class X(...) */
+				hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
+					"not variable name '%.*js'",
+					TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+			}
+			return -1;
+	}
+}
+
 static int feed_process_token (hak_t* hak)
 {
 	hak_frd_t* frd = &hak->c->feed.rd;
@@ -2362,6 +2480,11 @@ static int feed_process_token (hak_t* hak)
 		frd->expect_include_file = INCLUDE_FILE_NONE;
 
 		goto ok;
+	}
+
+	if (hak->c->r.st && (hak->c->r.st->flagv & DECL_LIST))
+	{
+		if (check_decl_token(hak) <= -1) goto oops;
 	}
 
 	if (frd->expect_vlist_item && TOKEN_TYPE(hak) != HAK_TOK_IDENT && TOKEN_TYPE(hak) != HAK_TOK_VBAR)
@@ -2538,18 +2661,18 @@ static int feed_process_token (hak_t* hak)
 			 */
 
 			if (TOKEN_TYPE(hak) == HAK_TOK_LPAREN && hak->c->r.st &&
-			    ((hak->c->r.st->flagv & DECL_LIST) || /* a class variable group - class X(a, (c, d)) */
-			     at_decl_list_position(hak->c->r.st)))
+			    /*(hak->c->r.st->flagv & DECL_LIST) &&*/hak->c->r.st->decl_pending)
 			{
 				/* the declaration list of a fun or a class. it shares the opener
 				 * with an ordinary list, so it is told apart by position rather
-				 * than by spelling - see at_decl_list_position(). this test comes
-				 * before the glued call test so that 'Y(' in 'class X:Y(a, b)'
-				 * opens the variable list instead of calling Y.
+				 * than by spelling - see DECL_PENDING set in chain_to_list().
+				 * this test comes before the glued call test so that 'Y(' in
+				 * 'class X:Y(a, b)' opens the variable list instead of calling Y.
 				 *
-				 * a '(' inside a declaration list gets the flag too. for a class
-				 * it is a class variable group. for a fun it is not valid at all,
-				 * and compile_fun() rejects the non-symbol parameter. */
+				 * a '(' inside a declaration list gets the flag too, so that a
+				 * glued 'b(c)' in 'class X(a, b(c))' is not read as a call. a
+				 * nested list is not valid in either kind of declaration list.
+				 * compile_fun() and collect_vardcl_for_class() reject it. */
 				frd->flagv = DECL_LIST;
 				LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_XLIST);
 				goto start_list;
@@ -2677,6 +2800,7 @@ static int feed_process_token (hak_t* hak)
 			/* push some data to simulate recursion into
 			 * a list literal or an array literal */
 			if (enter_list(hak, TOKEN_LOC(hak), frd->flagv) <= -1) goto oops;
+			if (frd->flagv & DECL_LIST) hak->c->r.st->decl_kind = hak->c->r.st->prev->decl_pending;
 			frd->level++;
 			frd->flagv |= AT_BEGINNING; /* the reader is now at the beginning of a list */
 

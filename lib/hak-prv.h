@@ -1081,6 +1081,9 @@ struct hak_rstl_t
 	int flagv;
 	hak_oow_t count;
 	hak_oow_t opcount; /* used for PIPOP only */
+	hak_uint8_t decl_pending; /* fun or class is waitint for argument/variable declaration */
+	hak_uint8_t decl_kind; /* on a DECL_LIST - whose list it is - fun or class */
+	hak_uint8_t decl_state; /* on a DECL_LIST - HAK_DECL_SEEN_DBLCOLONS | HAK_DECL_SEEN_ELLIPSIS */
 	hak_rstl_t* prev;
 };
 
