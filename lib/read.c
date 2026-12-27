@@ -816,6 +816,7 @@ static HAK_INLINE int takes_comma (int flagv)
 	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
 	return folds_comma_runs(flagv) ||
 	       cc == HAK_CONCODE_TUPLE ||
+	       cc == HAK_CONCODE_VLIST ||
 	       /* argument list for fun or variable list for class:
 	        *  fun f(a, b) and class X(a, b) - names, not folded */
 	       (cc == HAK_CONCODE_XLIST && (flagv & DECL_LIST));
@@ -2275,6 +2276,7 @@ static int check_decl_token (hak_t* hak)
 			case HAK_TOK_IDENT:
 			case HAK_TOK_VBAR: /* the closer */
 			case HAK_TOK_EOL:  /* ignored by the EOL case - a vlist is not auto-forged */
+			case HAK_TOK_COMMA:
 				return 0;
 
 			default:
