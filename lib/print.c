@@ -330,7 +330,9 @@ int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
 	static const hak_bch_t* breakers[][2] =
 	{
 		{ " ",       "," }, /* item breaker */
-		{ " ",       ":" }  /* key value breaker */
+		{ " ",       ":" }, /* key value breaker */
+		{ ", ",      "," }, /* data list item breaker - #[1, 2], #b[1, 2], #c['a', 'b'], #{1: 2, 3: 4} */
+		{ ": ",      ":" }  /* dictionary key value breaker - #{1: 2} */
 	};
 
 	json = !!(fmtout->mask & HAK_LOG_PREFER_JSON);
@@ -649,7 +651,7 @@ next:
 				obj = ((hak_oop_oop_t)obj)->slot[arridx];
 				if (arridx > 0)
 				{
-					if (hak_bfmt_out(hak, fmtout, breakers[0][json]) <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, breakers[2][json]) <= -1) return -1;
 				}
 				/* Jump to the 'next' label so that the object
 				 * pointed to by 'obj' is printed. Once it
@@ -727,7 +729,7 @@ next:
 				if (hak_bfmt_out(hak, fmtout, "%d", ((hak_oop_byte_t)obj)->slot[0]) <= -1) return -1;
 				for (i = 1; i < HAK_OBJ_GET_SIZE(obj); i++)
 				{
-					if (hak_bfmt_out(hak, fmtout, "%hs%d", breakers[0][json], ((hak_oop_byte_t)obj)->slot[i]) <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, "%hs%d", breakers[2][json], ((hak_oop_byte_t)obj)->slot[i]) <= -1) return -1;
 				}
 			}
 			if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_BYTEARRAY][json]) <= -1) return -1;
@@ -743,7 +745,7 @@ next:
 				if (hak_bfmt_out(hak, fmtout, "'%jc'", ((hak_oop_char_t)obj)->slot[0]) <= -1) return -1;
 				for (i = 1; i < HAK_OBJ_GET_SIZE(obj); i++)
 				{
-					if (hak_bfmt_out(hak, fmtout, "%hs'%jc'", breakers[0][json], ((hak_oop_char_t)obj)->slot[i]) <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, "%hs'%jc'", breakers[2][json], ((hak_oop_char_t)obj)->slot[i]) <= -1) return -1;
 				}
 			}
 			if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_CHARARRAY][json]) <= -1) return -1;
@@ -828,7 +830,7 @@ next:
 
 				if (buctally > 0)
 				{
-					if (hak_bfmt_out(hak, fmtout, breakers[buctally & 1][json]) <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, breakers[(buctally & 1)? 3: 2][json]) <= -1) return -1;
 				}
 
 				/* Jump to the 'next' label so that the object

@@ -343,6 +343,15 @@ class[#byte #bytes] Kuduro { ##ERROR: syntax error - unrecognized class attribut
 }
 
 ---
+## an attribute list is a tuple. the first two attributes fix the separator style.
+class[#final, #limited #immutable] Kuduro { ##ERROR: syntax error - no comma before 'immutable' in comma-separated tuple
+}
+
+---
+class[#final #limited, #immutable] Kuduro { ##ERROR: syntax error - comma prohibited in space-separated tuple
+}
+
+---
 class Kuduro (a b c) {
 	var d e
 	var a  ##ERROR: syntax error - duplicate instance variable name 'a'

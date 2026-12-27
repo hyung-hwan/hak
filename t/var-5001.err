@@ -87,6 +87,34 @@ printf "%d %d\n" a b
 
 ---
 
+## the first two items of a tuple fix the separator style.
+fun xxx(:: p q r) { p := 1; q := 2; r := 3 }
+[a, b c] := (xxx) ##ERROR: syntax error - no comma before 'c' in comma-separated tuple
+
+---
+
+fun xxx(:: p q r) { p := 1; q := 2; r := 3 }
+[a, b
+ c] := (xxx) ##ERROR: syntax error - no comma before 'c' in comma-separated tuple
+
+---
+
+fun xxx(:: p q r) { p := 1; q := 2; r := 3 }
+[a, b (c)] := (xxx) ##ERROR: syntax error - no comma before '( )' in comma-separated tuple
+
+---
+
+fun xxx(:: p q r) { p := 1; q := 2; r := 3 }
+[a b, c] := (xxx) ##ERROR: syntax error - comma prohibited in space-separated tuple
+
+---
+
+## a trailing comma is part of the comma style, so the space style refuses it.
+fun xxx(:: p q) { p := 1; q := 2 }
+[a b,] := (xxx) ##ERROR: syntax error - comma prohibited in space-separated tuple
+
+---
+
 20 := 90 ##ERROR: syntax error - bad lvalue - invalid identifier '20'
 
 ---

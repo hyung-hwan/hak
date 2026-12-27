@@ -106,6 +106,25 @@ chk (eqv? q 12) "a tuple lvalue takes commas"
 [r s] := (two 20)
 chk (eqv? s 22) "...and the same without them"
 
+## the comma is still optional, but the first two items fix the style. the
+## rest of the tuple follows it - see var-5001.err for the mixed forms.
+
+fun three(:: x y z) { x := 1; y := 2; z := 3 }
+[t u v] := (three)
+chk (eqv? v 3) "a space-separated tuple keeps the space style"
+[t, u, v] := (three)
+chk (eqv? v 3) "a comma-separated tuple keeps the comma style"
+[t, u, v,] := (three)
+chk (eqv? v 3) "...and may end with a comma"
+[t,
+ u,
+ v] := (three)
+chk (eqv? v 3) "...and may span lines"
+
+class[#final #limited] Sp { }
+class[#final, #limited] Cm { }
+chk true "an attribute list takes either style too"
+
 ## a comma is taken in the glued call form only. '(f a, b)' is still an error,
 ## which is what keeps the change additive.
 
