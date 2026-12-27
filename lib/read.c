@@ -229,8 +229,12 @@ enum list_flag_t
 #define DECL_LIST_FOR_FUN   (1)
 #define DECL_LIST_FOR_CLASS (2)
 
+
 #define DECL_LIST_SEEN_DBLCOLONS (1 << 0)
 #define DECL_LIST_SEEN_ELLIPSIS  (1 << 1)
+/* vlist only - the separator chosen between the first two names */
+#define DECL_LIST_SEP_COMMA (1 << 2)
+#define DECL_LIST_SEP_SPACE (1 << 3)
 
 static struct
 {
@@ -2271,12 +2275,42 @@ static int check_decl_token (hak_t* hak)
 
 	if (LIST_FLAG_GET_CONCODE(rstl->flagv) == HAK_CONCODE_VLIST)
 	{
+		/* the comma is optional, but the first two names fix the style:
+		 *   | a b c |      ok
+		 *   | a, b, c |    ok
+		 *   | a, b c |     no - comma style, space before c
+		 *   | a b, c |     no - space style, comma after b
+		 * a single name may still end with a comma - | a, | - which
+		 * leave_list() drops as it does in other lists. */
+
 		switch (TOKEN_TYPE(hak))
 		{
 			case HAK_TOK_IDENT:
+				if (rstl->count == 1)
+				{
+					/* the second name chooses the style */
+					rstl->decl_state |= (rstl->flagv & COMMAED)? DECL_LIST_SEP_COMMA: DECL_LIST_SEP_SPACE;
+				}
+				else if (rstl->count >= 2 && (rstl->decl_state & DECL_LIST_SEP_COMMA) && !(rstl->flagv & COMMAED))
+				{
+					hak_setsynerrbfmt(hak, HAK_SYNERR_NOSEP, TOKEN_LOC(hak),
+						"no comma before '%.*js' in comma-separated variable declaration",
+						TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+					return -1;
+				}
+				return 0;
+
+			case HAK_TOK_COMMA:
+				if (rstl->decl_state & DECL_LIST_SEP_SPACE)
+				{
+					hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+						"comma prohibited in space-separated variable declaration");
+					return -1;
+				}
+				return 0;
+
 			case HAK_TOK_VBAR: /* the closer */
 			case HAK_TOK_EOL:  /* ignored by the EOL case - a vlist is not auto-forged */
-			case HAK_TOK_COMMA:
 				return 0;
 
 			default:
