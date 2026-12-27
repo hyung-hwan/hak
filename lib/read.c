@@ -231,7 +231,7 @@ enum list_flag_t
 
 #define DECL_LIST_SEEN_DBLCOLONS (1 << 0)
 #define DECL_LIST_SEEN_ELLIPSIS  (1 << 1)
-/* vlist only - the separator chosen between the first two names */
+/* vlist and tuple only - the separator chosen between the first two items */
 #define DECL_LIST_SEP_COMMA (1 << 2)
 #define DECL_LIST_SEP_SPACE (1 << 3)
 
@@ -1795,6 +1795,38 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 				TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 			return -1;
 		}
+		else if (LIST_FLAG_GET_CONCODE(flagv) == HAK_CONCODE_TUPLE && rstl->count > 0 && !glued_call)
+		{
+			/* the comma is optional in a tuple, but the first two items fix
+			 * the style, as in a vlist:
+			 *   [a b c] := (f)                ok
+			 *   [a, b, c] := (f)              ok
+			 *   [a, b c] := (f)               no - comma style, space before c
+			 *   class[#final #limited] X {}   ok
+			 *   class[#final, #limited] X {}  ok
+			 * a comma in the space style is refused at the comma itself - see
+			 * HAK_TOK_COMMA in feed_process_token().
+			 *
+			 * a glued call is let through for the same reason as in the
+			 * dictionary above. it replaces an item already counted. */
+			if (rstl->count == 1)
+			{
+				/* the second item chooses the style */
+				rstl->decl_state |= (flagv & COMMAED)? DECL_LIST_SEP_COMMA: DECL_LIST_SEP_SPACE;
+			}
+			else if ((rstl->decl_state & DECL_LIST_SEP_COMMA) && !(flagv & COMMAED))
+			{
+				const hak_ooch_t* ptr;
+				hak_oow_t len;
+				/* the item may be a list - [a, b (c)] - so it is described
+				 * rather than taken from the current token, which would be
+				 * the closer */
+				ptr = hak_getcnodedesc(hak, obj, &len);
+				hak_setsynerrbfmt(hak, HAK_SYNERR_NOSEP, HAK_CNODE_GET_LOC(obj),
+					"no comma before '%.*js' in comma-separated tuple", len, ptr);
+				return -1;
+			}
+		}
 		else if ((flagv & DECL_LIST) && rstl->count > 0)
 		{
 			/* a declaration list is comma-delimited, and the comma is mandatory:
@@ -2992,6 +3024,16 @@ static int feed_process_token (hak_t* hak)
 		}
 
 		case HAK_TOK_COMMA:
+			if (hak->c->r.st &&
+			    LIST_FLAG_GET_CONCODE(hak->c->r.st->flagv) == HAK_CONCODE_TUPLE &&
+			    (hak->c->r.st->decl_state & DECL_LIST_SEP_SPACE))
+			{
+				/* [a b, c] - the first two items chose the space style.
+				 * see the TUPLE check in chain_to_list() */
+				hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+					"comma prohibited in space-separated tuple");
+				goto oops;
+			}
 			if (frd->level <= 0 || !can_comma_list(hak))
 			{
 				hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
