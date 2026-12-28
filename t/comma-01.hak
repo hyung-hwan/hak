@@ -86,6 +86,25 @@ chk (eqv? (core.basicAt k 0) 3) "...the call that its items make"
 d := #b[ 1, 2, 3 ]
 chk (eqv? (core.basicSize d) 3) "a byte array takes commas"
 
+## a data list is printed with commas, so the output reads back as the same
+## value. a quoted list takes no commas and still prints with spaces.
+## 'eql?' compares the printed string by its contents. 'eqv?' would compare
+## identity, and sprintf answers a fresh string every time.
+
+chk (eql? (sprintf "%O" #[1, 2, 3]) "#[1, 2, 3]") "an array prints with commas"
+chk (eql? (sprintf "%O" #b[1, 2, 3]) "#b[1, 2, 3]") "a byte array prints with commas"
+chk (eql? (sprintf "%O" #c['a', 'b']) "#c['a', 'b']") "a character array prints with commas"
+chk (eql? (sprintf "%O" #{1: 2}) "#{1: 2}") "a dictionary prints ': ' between a key and its value"
+dp := (sprintf "%O" #{1: 2, 3: 4})
+chk (or (eql? dp "#{1: 2, 3: 4}") (eql? dp "#{3: 4, 1: 2}")) "...and ', ' between pairs"
+chk (eql? (sprintf "%O" #[1]) "#[1]") "a single item has no comma"
+chk (eql? (sprintf "%O" #[]) "#[]") "...and neither has an empty list"
+chk (eql? (sprintf "%O" #b[]) "#b[]") "...of any kind"
+chk (eql? (sprintf "%O" #{}) "#{}") "...including a dictionary"
+chk (eql? (sprintf "%O" #[#[1, 2], #b[3], #(4 5)]) "#[#[1, 2], #b[3], #(4 5)]") "a nested list keeps its own separator"
+chk (eql? (sprintf "%O" #(1 2 3)) "#(1 2 3)") "a quoted list still prints with spaces"
+chk (eql? (sprintf "%J" #[1, 2]) "[1,2]") "JSON output keeps its own commas"
+
 ## --- what stays as it was ---------------------------------------------------
 ##
 ## the dictionary is left out of the run model. its items alternate between

@@ -27,25 +27,14 @@ fun chk(ok msg) {
 	}
 }
 
-## 'eqv?' on a string is identity, and the printed form is a fresh object every
-## time, so the characters have to be walked.
-fun streq(a b) {
-	| i n |
-	n := (core.basicSize a)
-	if (!= n (core.basicSize b)) { return false }
-	i := 0
-	while (< i n) {
-		if (not (eqv? (core.basicAt a i) (core.basicAt b i))) { return false }
-		i := (+ i 1)
-	}
-	return true
-}
+## 'eqv?' on a string is identity and sprintf answers a fresh object every
+## time, so strings are compared with 'eql?', which compares the contents.
 
 ## a scale is not a value, so == cannot see it. compare the printed form to
 ## check that one was kept.
 fun chks(v want msg) {
 	checks := (+ checks 1)
-	if (not (streq (sprintf "%O" v) want)) {
+	if (not (eql? (sprintf "%O" v) want)) {
 		fails := (+ fails 1)
 		printf "ERROR: %s - wanted %s, got %O\n" msg want v
 	}

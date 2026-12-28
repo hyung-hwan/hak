@@ -19,21 +19,10 @@ fun chk(ok msg) {
 }
 
 ## 'eqv?' on a string is identity and sprintf answers a fresh object every
-## time, so the characters have to be walked.
-fun streq(a b) {
-	| i n |
-	n := (core.basicSize a)
-	if (!= n (core.basicSize b)) { return false }
-	i := 0
-	while (< i n) {
-		if (not (eqv? (core.basicAt a i) (core.basicAt b i))) { return false }
-		i := (+ i 1)
-	}
-	return true
-}
+## time, so strings are compared with 'eql?', which compares the contents.
 
 fun chks(got want msg) {
-	if (streq got want) { printf "OK: %s\n" msg } \
+	if (eql? got want) { printf "OK: %s\n" msg } \
 	else { printf "ERROR: %s - wanted <%s>, got <%s>\n" msg want got }
 }
 
@@ -114,4 +103,4 @@ chk (= (flen (sprintf "%20hk" "ab!")) 20) "%k pads by the same rule"
 ## --- malformed specifiers ----------------------------------------------------
 
 chks (sprintf "%*d" -20 42) "%*d" "a negative '*' width is not a specifier hak accepts"
-chk (not (streq (sprintf "%10d" 42) (sprintf "%10d" 43))) "distinct values do not format alike"
+chk (not (eql? (sprintf "%10d" 42) (sprintf "%10d" 43))) "distinct values do not format alike"
