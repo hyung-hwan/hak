@@ -5402,7 +5402,10 @@ hak_logbfmt(hak, HAK_LOG_STDERR, ">>>%O c->sc=%O sc=%O b2=%d b3=%d nivars=%d ncv
 					if (send_message(hak, rcv, op, ((bcode >> 2) & 1) /* to_super */, b1 /* nargs */, b2 /* nrvars */) <= -1)
 					{
 						const hak_ooch_t* msg = hak_backuperrmsg(hak);
-						hak_seterrbfmt(hak, HAK_ECALL, "unable to send %O to %O - %js", op, rcv, msg); /* TODO: change to HAK_ESEND?? */
+						/* the selector is a name here, not a value, so it is printed
+						 * without the # that %O gives a symbol */
+						hak_seterrbfmt(hak, HAK_ECALL, "unable to send %.*js to %O - %js",
+							HAK_OBJ_GET_SIZE(op), HAK_OBJ_GET_CHAR_SLOT(op), rcv, msg); /* TODO: change to HAK_ESEND?? */
 						goto cannot_send;
 					}
 				}
@@ -5793,7 +5796,8 @@ hak_logbfmt(hak, HAK_LOG_STDERR, ">>>%O c->sc=%O sc=%O b2=%d b3=%d nivars=%d ncv
 				if (send_message(hak, t3, sel, 0, 2, 0) <= -1)
 				{
 					const hak_ooch_t* msg = hak_backuperrmsg(hak);
-					hak_seterrbfmt(hak, HAK_ECALL, "unable to send %O to %O - %js", sel, t3, msg);
+					hak_seterrbfmt(hak, HAK_ECALL, "unable to send %.*js to %O - %js",
+						HAK_OBJ_GET_SIZE(sel), HAK_OBJ_GET_CHAR_SLOT(sel), t3, msg);
 					if (do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
 					goto oops_with_errmsg_supplement;
 				}

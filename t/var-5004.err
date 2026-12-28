@@ -127,3 +127,38 @@ class X {
 	fun[] y() { ##ERROR: syntax error - empty attribute list on 'y' for 'fun'
 	}
 }
+
+---
+
+## the first two names of an argument list fix the separator style.
+fun x(a, b c) { ##ERROR: syntax error - no comma before 'c' in comma-separated argument declaration
+}
+
+---
+
+fun x(a b, c) { ##ERROR: syntax error - comma prohibited in space-separated argument declaration
+}
+
+---
+
+## '...' is an item like a name
+fun x(a, b ...) { ##ERROR: syntax error - no comma before '...' in comma-separated argument declaration
+}
+
+---
+
+## '::' starts the count over. each side picks its own style.
+fun x(a b :: p, q r) { ##ERROR: syntax error - no comma before 'r' in comma-separated return variable declaration
+}
+
+---
+
+fun x(a, b :: p q, r) { ##ERROR: syntax error - comma prohibited in space-separated return variable declaration
+}
+
+---
+
+## a comma before '::' is still allowed in the comma style, but the space
+## style takes no comma at all
+fun x(a b, :: p) { ##ERROR: syntax error - comma prohibited in space-separated argument declaration
+}

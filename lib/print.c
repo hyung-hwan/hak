@@ -207,6 +207,67 @@ static HAK_INLINE int print_single_char (hak_t* hak, hak_fmtout_t* fmtout, hak_o
 	return 0;
 }
 
+/* print a character so that it reads back as the same character - 'a', '\n',
+ * '\''. print_single_char() escapes a double quote but not a single one,
+ * which is the quote that ends a character literal. JSON has no character
+ * type, so a character is a one-character string there - "a". */
+static int print_char_literal (hak_t* hak, hak_fmtout_t* fmtout, hak_ooch_t ch, int json)
+{
+	const hak_bch_t* q = json? "\"": "\'";
+	if (hak_bfmt_out(hak, fmtout, q) <= -1) return -1;
+	if (!json && ch == '\'')
+	{
+		if (hak_bfmt_out(hak, fmtout, "\\'") <= -1) return -1;
+	}
+	else
+	{
+		if (print_single_char(hak, fmtout, ch) <= -1) return -1;
+	}
+	return hak_bfmt_out(hak, fmtout, q);
+}
+
+/* the characters of a bare symbol literal - #abc, #a-b?, #+. these mirror
+ * is_lead_ident_char() and is_ident_char() in read.c */
+static HAK_INLINE int is_symbol_binop_char (hak_ooch_t c)
+{
+	return c == '&' || c == '*' || c == '+' || c == '-' || c == '/' || c == '%' ||
+	       c == '<' || c == '>' || c == '=' || c == '@' || c == '|' || c == '~' || c == '!';
+}
+
+static HAK_INLINE int is_symbol_lead_char (hak_ooch_t c)
+{
+	return hak_is_ooch_alpha(c) || c == '_' || c == '-' || c == '?' || is_symbol_binop_char(c);
+}
+
+static HAK_INLINE int is_symbol_char (hak_ooch_t c)
+{
+	return hak_is_ooch_alnum(c) || c == '_' || c == '-' || c == '?' || is_symbol_binop_char(c);
+}
+
+/* print a symbol so that it reads back as the same symbol. a name that the
+ * bare form can spell is printed as #abc. anything else is quoted - #"a b".
+ * JSON has no symbol type, so a symbol is a string there - "abc". */
+static int print_symbol (hak_t* hak, hak_fmtout_t* fmtout, const hak_ooch_t* ptr, hak_oow_t len, int json)
+{
+	hak_oow_t i;
+	int bare;
+
+	bare = !json && len > 0 && is_symbol_lead_char(ptr[0]);
+	for (i = 1; bare && i < len; i++)
+	{
+		if (!is_symbol_char(ptr[i])) bare = 0;
+	}
+
+	if (bare) return hak_bfmt_out(hak, fmtout, "#%.*js", len, ptr);
+
+	if (hak_bfmt_out(hak, fmtout, (json? "\"": "#\"")) <= -1) return -1;
+	for (i = 0; i < len; i++)
+	{
+		if (print_single_char(hak, fmtout, ptr[i]) <= -1) return -1;
+	}
+	return hak_bfmt_out(hak, fmtout, "\"");
+}
+
 static HAK_INLINE int print_single_byte_char (hak_t* hak, hak_fmtout_t* fmtout, hak_bch_t ch)
 {
 	hak_bchu_t chu = (hak_bchu_t)ch;
@@ -355,10 +416,7 @@ next:
 
 		case HAK_BRAND_CHARACTER:
 		{
-			hak_ooch_t ch = HAK_OOP_TO_CHAR(obj);
-			if (hak_bfmt_out(hak, fmtout, "\'") <= -1 ||
-			    print_single_char(hak, fmtout, ch) <= -1 ||
-			    hak_bfmt_out(hak, fmtout, "\'") <= -1) return -1;
+			if (print_char_literal(hak, fmtout, HAK_OOP_TO_CHAR(obj), json) <= -1) return -1;
 			goto done;
 		}
 
@@ -473,9 +531,7 @@ next:
 			/* Any needs for special action if SYNT(obj) is true?
 			 * I simply treat the syntax symbol as a normal symbol
 			 * for printing currently. */
-			/* TODO: escaping if needed */
-			/*if (hak_bfmt_out(hak, fmtout, "#\"%.*js\"", HAK_OBJ_GET_SIZE(obj), HAK_OBJ_GET_CHAR_SLOT(obj)) <= -1) return -1;*/
-			if (hak_bfmt_out(hak, fmtout, "%.*js", HAK_OBJ_GET_SIZE(obj), HAK_OBJ_GET_CHAR_SLOT(obj)) <= -1) return -1;
+			if (print_symbol(hak, fmtout, HAK_OBJ_GET_CHAR_SLOT(obj), HAK_OBJ_GET_SIZE(obj), json) <= -1) return -1;
 			break;
 
 		case HAK_BRAND_STRING:
@@ -741,10 +797,11 @@ next:
 			if (hak_bfmt_out(hak, fmtout, opening_parens[HAK_CONCODE_CHARARRAY][json]) <= -1) return -1;
 			if (HAK_OBJ_GET_SIZE(obj) > 0)
 			{
-				if (hak_bfmt_out(hak, fmtout, "'%jc'", ((hak_oop_char_t)obj)->slot[0]) <= -1) return -1;
+				if (print_char_literal(hak, fmtout, ((hak_oop_char_t)obj)->slot[0], json) <= -1) return -1;
 				for (i = 1; i < HAK_OBJ_GET_SIZE(obj); i++)
 				{
-					if (hak_bfmt_out(hak, fmtout, "%hs'%jc'", breakers[1][json], ((hak_oop_char_t)obj)->slot[i]) <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, breakers[1][json]) <= -1 ||
+					    print_char_literal(hak, fmtout, ((hak_oop_char_t)obj)->slot[i], json) <= -1) return -1;
 				}
 			}
 			if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_CHARARRAY][json]) <= -1) return -1;

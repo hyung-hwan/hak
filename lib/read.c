@@ -228,12 +228,16 @@ enum list_flag_t
 
 #define DECL_LIST_FOR_FUN   (1)
 #define DECL_LIST_FOR_CLASS (2)
+/* not a DECL_LIST. set on the XLIST that 'var' heads - var a, b */
+#define DECL_LIST_FOR_VAR   (3)
 
 #define DECL_LIST_SEEN_DBLCOLONS (1 << 0)
 #define DECL_LIST_SEEN_ELLIPSIS  (1 << 1)
-/* vlist and tuple only - the separator chosen between the first two items */
+/* the separator chosen between the first two items - see check_decl_sep() */
 #define DECL_LIST_SEP_COMMA (1 << 2)
 #define DECL_LIST_SEP_SPACE (1 << 3)
+/* a name has been seen since the list began or since '::' */
+#define DECL_LIST_SEEN_ITEM (1 << 4)
 
 static struct
 {
@@ -1376,6 +1380,12 @@ static HAK_INLINE int can_comma_list (hak_t* hak)
 	{
 		if (rstl->count & 1) return 0;
 	}
+	else if (cc == HAK_CONCODE_XLIST && rstl->decl_kind == DECL_LIST_FOR_VAR && !(rstl->flagv & DECL_LIST))
+	{
+		/* var a, b - a comma goes between names only. 'var, a' and
+		 * 'var(#class), a' have no name before the comma */
+		if (!(rstl->decl_state & DECL_LIST_SEEN_ITEM)) return 0;
+	}
 	else if (!takes_comma(rstl->flagv))
 	{
 		return 0;
@@ -1950,6 +1960,13 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 			rstl->decl_kind = DECL_LIST_FOR_CLASS;
 			rstl->decl_pending = DECL_LIST_FOR_CLASS;
 		}
+		else if (HAK_CNODE_IS_TYPED(obj, HAK_CNODE_VAR) && rstl->count == 0 &&
+		         LIST_FLAG_GET_CONCODE(flagv) == HAK_CONCODE_XLIST && !(flagv & CALL_ARGS))
+		{
+			/* 'var a b' or 'var a, b' - the names after 'var' take an optional
+			 * comma in one style. see check_decl_token() */
+			rstl->decl_kind = DECL_LIST_FOR_VAR;
+		}
 		else if (concode == HAK_CONCODE_XLIST || concode == HAK_CONCODE_BLOCK)
 		{
 			/* it's chaining () or {}. it doesn't need to wait for a DECL_LIST. */
@@ -2292,6 +2309,51 @@ static const hak_bch_t* decl_desc (hak_rstl_t* rstl)
 	return seen_dblcolons? "class variable": "instance variable";
 }
 
+/* the comma is optional in a list of names, but the first two names fix the
+ * style and the rest of the list must follow it:
+ *   | a b c |   | a, b, c |       ok
+ *   | a, b c |                    no - comma style, space before c
+ *   | a b, c |                    no - space style, comma after b
+ * '::' starts the count over, so each side picks its own style:
+ *   fun f(a, b :: p q)            ok
+ * a single name may still end with a comma - | a, | - which leave_list()
+ * drops as it does in other lists.
+ *
+ * check_decl_sep() is called at a name and check_decl_comma() at a comma.
+ * `desc` names what the list declares, for the error message. */
+static int check_decl_sep (hak_t* hak, hak_rstl_t* rstl, const hak_bch_t* desc)
+{
+	if (!(rstl->decl_state & DECL_LIST_SEEN_ITEM))
+	{
+		/* the first name */
+		rstl->decl_state |= DECL_LIST_SEEN_ITEM;
+	}
+	else if (!(rstl->decl_state & (DECL_LIST_SEP_COMMA | DECL_LIST_SEP_SPACE)))
+	{
+		/* the second name chooses the style */
+		rstl->decl_state |= (rstl->flagv & COMMAED)? DECL_LIST_SEP_COMMA: DECL_LIST_SEP_SPACE;
+	}
+	else if ((rstl->decl_state & DECL_LIST_SEP_COMMA) && !(rstl->flagv & COMMAED))
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_NOSEP, TOKEN_LOC(hak),
+			"no comma before '%.*js' in comma-separated %hs declaration",
+			TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak), desc);
+		return -1;
+	}
+	return 0;
+}
+
+static int check_decl_comma (hak_t* hak, hak_rstl_t* rstl, const hak_bch_t* desc)
+{
+	if (rstl->decl_state & DECL_LIST_SEP_SPACE)
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"comma prohibited in space-separated %hs declaration", desc);
+		return -1;
+	}
+	return 0;
+}
+
 static int check_decl_token (hak_t* hak)
 {
 	/* a declaration list holds names, '::' once, and '...' once in a fun:
@@ -2307,39 +2369,14 @@ static int check_decl_token (hak_t* hak)
 
 	if (LIST_FLAG_GET_CONCODE(rstl->flagv) == HAK_CONCODE_VLIST)
 	{
-		/* the comma is optional, but the first two names fix the style:
-		 *   | a b c |      ok
-		 *   | a, b, c |    ok
-		 *   | a, b c |     no - comma style, space before c
-		 *   | a b, c |     no - space style, comma after b
-		 * a single name may still end with a comma - | a, | - which
-		 * leave_list() drops as it does in other lists. */
-
+		/* | a b c | or | a, b, c | - see check_decl_sep() */
 		switch (TOKEN_TYPE(hak))
 		{
 			case HAK_TOK_IDENT:
-				if (rstl->count == 1)
-				{
-					/* the second name chooses the style */
-					rstl->decl_state |= (rstl->flagv & COMMAED)? DECL_LIST_SEP_COMMA: DECL_LIST_SEP_SPACE;
-				}
-				else if (rstl->count >= 2 && (rstl->decl_state & DECL_LIST_SEP_COMMA) && !(rstl->flagv & COMMAED))
-				{
-					hak_setsynerrbfmt(hak, HAK_SYNERR_NOSEP, TOKEN_LOC(hak),
-						"no comma before '%.*js' in comma-separated variable declaration",
-						TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
-					return -1;
-				}
-				return 0;
+				return check_decl_sep(hak, rstl, "variable");
 
 			case HAK_TOK_COMMA:
-				if (rstl->decl_state & DECL_LIST_SEP_SPACE)
-				{
-					hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
-						"comma prohibited in space-separated variable declaration");
-					return -1;
-				}
-				return 0;
+				return check_decl_comma(hak, rstl, "variable");
 
 			case HAK_TOK_VBAR: /* the closer */
 			case HAK_TOK_EOL:  /* ignored by the EOL case - a vlist is not auto-forged */
@@ -2350,6 +2387,25 @@ static int check_decl_token (hak_t* hak)
 				hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
 					"invalid variable name '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 				return -1;
+		}
+	}
+
+	if (!(rstl->flagv & DECL_LIST))
+	{
+		/* the XLIST headed by 'var' - var a b, var a, b, var(#class) a, b.
+		 * only the separator style is checked here. a bad name is left to
+		 * compile_var(), which knows whether 'var' is allowed at all. */
+		HAK_ASSERT(hak, rstl->decl_kind == DECL_LIST_FOR_VAR);
+		switch (TOKEN_TYPE(hak))
+		{
+			case HAK_TOK_IDENT:
+				return check_decl_sep(hak, rstl, "variable");
+
+			case HAK_TOK_COMMA:
+				return check_decl_comma(hak, rstl, "variable");
+
+			default:
+				return 0;
 		}
 	}
 
@@ -2367,7 +2423,7 @@ static int check_decl_token (hak_t* hak)
 					TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 				return -1;
 			}
-			return 0;
+			return check_decl_sep(hak, rstl, decl_desc(rstl));
 
 		case HAK_TOK_DBLCOLONS:
 			if (seen_dblcolons)
@@ -2378,6 +2434,9 @@ static int check_decl_token (hak_t* hak)
 					(is_fun? "argument": "class variable"));
 				return -1;
 			}
+			/* each side of '::' picks its own separator style.
+			 *   fun f(a, b :: p q) */
+			rstl->decl_state &= ~(DECL_LIST_SEEN_ITEM | DECL_LIST_SEP_COMMA | DECL_LIST_SEP_SPACE);
 			rstl->decl_state |= DECL_LIST_SEEN_DBLCOLONS;
 			return 0;
 
@@ -2385,9 +2444,12 @@ static int check_decl_token (hak_t* hak)
 			if (!is_fun || seen_dblcolons || (rstl->decl_state & DECL_LIST_SEEN_ELLIPSIS))
 				goto bad_name; /* class X(...), fun f(:: ...), fun f(... ...) */
 			rstl->decl_state |= DECL_LIST_SEEN_ELLIPSIS;
-			return 0;
+			/* '...' is an item like a name - fun f(a, b, ...) or fun f(a b ...) */
+			return check_decl_sep(hak, rstl, decl_desc(rstl));
 
 		case HAK_TOK_COMMA:
+			return check_decl_comma(hak, rstl, decl_desc(rstl));
+
 		case HAK_TOK_RPAREN:
 		case HAK_TOK_EOL:
 		case HAK_TOK_SEMICOLON:
@@ -2583,7 +2645,9 @@ static int feed_process_token (hak_t* hak)
 	if (hak->c->r.st)
 	{
 		hak_rstl_t* cur_rstl = hak->c->r.st;
-		if ((cur_rstl->flagv & DECL_LIST) || LIST_FLAG_GET_CONCODE(cur_rstl->flagv) == HAK_CONCODE_VLIST)
+		if ((cur_rstl->flagv & DECL_LIST) ||
+		    LIST_FLAG_GET_CONCODE(cur_rstl->flagv) == HAK_CONCODE_VLIST ||
+		    cur_rstl->decl_kind == DECL_LIST_FOR_VAR)
 		{
 			if (check_decl_token(hak) <= -1) goto oops;
 		}

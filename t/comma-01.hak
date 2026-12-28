@@ -105,6 +105,20 @@ chk (eql? (sprintf "%O" #[#[1, 2], #b[3], #(4 5)]) "#[#[1, 2], #b[3], #(4 5)]") 
 chk (eql? (sprintf "%O" #(1 2 3)) "#(1 2 3)") "a quoted list still prints with spaces"
 chk (eql? (sprintf "%J" #[1, 2]) "[1,2]") "JSON output keeps its own commas"
 
+## a symbol prints with its '#', so it reads back as a symbol rather than a
+## variable. a name the bare form cannot spell is quoted. a character prints
+## so that its own quote is escaped.
+chk (eql? (sprintf "%O" #abc) "#abc") "a symbol prints with its '#'"
+chk (eql? (sprintf "%O" #[#a, #a-b?, #+]) "#[#a, #a-b?, #+]") "...inside a data list too"
+chk (eql? (sprintf "%O" #[#"a b"]) "#[#\"a b\"]") "...quoted when the bare form cannot spell it"
+chk (eql? (sprintf "%O" #{#k: 1}) "#{#k: 1}") "...as a dictionary key too"
+chk (eql? (sprintf "%O" '\'') "'\\''") "a single quote character is escaped"
+chk (eql? (sprintf "%O" #c['a', '\n']) "#c['a', '\\n']") "a character array escapes its characters"
+
+## JSON has no symbol or character type, so both are strings there.
+chk (eql? (sprintf "%J" #c['a', 'b']) "[\"a\",\"b\"]") "a character array is a JSON array of strings"
+chk (eql? (sprintf "%J" #[#abc, 'a']) "[\"abc\",\"a\"]") "a symbol and a character are JSON strings"
+
 ## --- what stays as it was ---------------------------------------------------
 ##
 ## the dictionary is left out of the run model. its items alternate between
@@ -143,6 +157,26 @@ chk (eqv? v 3) "...and may span lines"
 class[#final #limited] Sp { }
 class[#final, #limited] Cm { }
 chk true "an attribute list takes either style too"
+
+## a declaration list follows the same rule, and '::' lets each side pick its
+## own style - see var-5001.err and var-5004.err for the mixed forms.
+
+fun dsp(a b :: p q) { p := (+ a b); q := (- a b) }
+fun dcm(a, b :: p, q) { p := (+ a b); q := (- a b) }
+fun dmx(a, b :: p q) { p := (+ a b); q := (- a b) }
+fun dva(a, b, ...) { return (+ a b) }
+[t u] := (dsp 5 3)
+chk (eqv? u 2) "a space-separated declaration list"
+[t u] := (dcm 5 3)
+chk (eqv? u 2) "a comma-separated declaration list"
+[t u] := (dmx 5 3)
+chk (eqv? u 2) "...with a different style on each side of '::'"
+chk (eqv? (dva 5 3 1) 8) "'...' is an item in the comma style"
+
+class DSp(a b :: c d) { }
+class DCm(a, b :: c, d) { }
+class DMx(a b :: c, d) { }
+chk true "a class variable list takes either style on either side"
 
 ## a comma is taken in the glued call form only. '(f a, b)' is still an error,
 ## which is what keeps the change additive.

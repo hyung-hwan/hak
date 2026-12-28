@@ -15,6 +15,22 @@ d := 3
 if (!= (+ b c d) 6) { printf "ERROR: b + c + d is not 6\n" } \
 else { printf "OK: %d\n" (+ b c d) };
 
+## the names may be comma-separated instead. the first two names fix the
+## style - see var-5005.err for the mixed forms.
+var b2, c2, d2
+b2 := 1
+c2 := 2
+d2 := 3
+if (!= (+ b2 c2 d2) 6) { printf "ERROR: b2 + c2 + d2 is not 6\n" } \
+else { printf "OK: %d\n" (+ b2 c2 d2) };
+
+## a trailing comma is allowed in the comma style
+var e2, f2,
+e2 := 4
+f2 := 5
+if (!= (+ e2 f2) 9) { printf "ERROR: e2 + f2 is not 9\n" } \
+else { printf "OK: %d\n" (+ e2 f2) };
+
 ## a function body may mention a global declared further down. the mention
 ## alone must not count as a declaration, or the 'var g' below would be
 ## rejected as a duplicate.

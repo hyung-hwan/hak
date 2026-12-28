@@ -128,3 +128,20 @@ fun xxx(:: p q) { p := 1; q := 2 }
 ---
 
 + + 100 ##ERROR: exception not handled - "unable to send + to #<PRIM> - '+' not found in Primitive"
+
+---
+
+## the first two names of a class variable list fix the separator style.
+class A (a b, c) { ##ERROR: syntax error - comma prohibited in space-separated instance variable declaration
+}
+
+---
+
+class A (a, b c) { ##ERROR: syntax error - no comma before 'c' in comma-separated instance variable declaration
+}
+
+---
+
+## '::' starts the count over. each side picks its own style.
+class A (a b :: c, d e) { ##ERROR: syntax error - no comma before 'e' in comma-separated class variable declaration
+}

@@ -68,3 +68,30 @@ printf "%O\n" zz ##ERROR: exception not handled - "zz is undeclared"
 ## symbol tells the two apart - see check_prim_redefinition() in comp.c.
 
 var printf ##ERROR: syntax error - prohibited redefinition of primitive 'printf'
+
+---
+
+## the names after 'var' take an optional comma, but the first two names fix
+## the style.
+var a, b c ##ERROR: syntax error - no comma before 'c' in comma-separated variable declaration
+
+---
+
+var a b, c ##ERROR: syntax error - comma prohibited in space-separated variable declaration
+
+---
+
+## a comma goes between names only
+var, a ##ERROR: syntax error - prohibited comma around ','
+
+---
+
+class X {
+	var(#class), a ##ERROR: syntax error - prohibited comma around ','
+}
+
+---
+
+class X {
+	var(#class) a b, c ##ERROR: syntax error - comma prohibited in space-separated variable declaration
+}
