@@ -4799,6 +4799,15 @@ static int flx_quoted_token (hak_t* hak, hak_ooci_t c) /* string, character */
 		 * hak_tok_type_t in hak-prv.h.
 		 * qt->is_byte is always 0 for HAK_TOK_SYMLIT. */
 		FEED_WRAP_UP(hak, (hak_tok_type_t)(qt->tok_type + qt->is_byte)); /* HAK_TOK_STRLIT or HAK_TOK_CHARLIT */
+		if (qt->tok_type == HAK_TOK_SYMLIT && TOKEN_NAME_LEN(hak) <= 0)
+		{
+			/* #"" - a symbol is a name, and the symbol table refuses an empty
+			 * one. see find_or_make_symbol() in sym.c. the bare form refuses
+			 * the same thing with "no valid character after hash sign" */
+			hak_setsynerrbfmt(hak, HAK_SYNERR_SYMLIT, &synerr_loc,
+				"no valid character in symbol literal");
+			return -1;
+		}
 		if (TOKEN_NAME_LEN(hak) < qt->min_len) goto invalid_token;
 		goto consumed;
 	}
