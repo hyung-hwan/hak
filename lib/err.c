@@ -129,7 +129,7 @@ static const char* synerrstr[] =
 	"no value after ,",
 	"no value after :",
 	"missing value",
-	"no separator between array/dictionary elements",
+	"no separator between elements",
 	"#include error",
 
 	"... disallowed",

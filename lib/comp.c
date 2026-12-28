@@ -5396,7 +5396,7 @@ static int compile_cons_array_expression (hak_t* hak, hak_cnode_t* obj)
 static int compile_cons_bytearray_expression (hak_t* hak, hak_cnode_t* obj, int concode)
 {
 	/* compile the singular-type array such as byte array or char array */
-	/* #b[ ] - e.g. #b[1, 2, 3] or #b[ 1 2 3 ] */
+	/* #b[ ] - e.g. #b[1, 2, 3]. #b[1 2 3] is one element, the call (1 2 3) */
 	hak_ooi_t nargs;
 	hak_cframe_t* cf;
 

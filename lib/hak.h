@@ -162,7 +162,7 @@ enum hak_synerrnum_t
 	HAK_SYNERR_COMMANOVALUE,  /* no value after , */
 	HAK_SYNERR_COLONNOVALUE,  /* no value after : */
 	HAK_SYNERR_NOVALUE,       /* missing value */
-	HAK_SYNERR_NOSEP,         /* no separator between array/dictionary elements */
+	HAK_SYNERR_NOSEP,         /* no separator between elements */
 	HAK_SYNERR_INCLUDE,       /* #include error */
 
 	HAK_SYNERR_ELLIPSISBANNED, /* ... disallowed */

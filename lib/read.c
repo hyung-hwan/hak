@@ -794,7 +794,8 @@ static HAK_INLINE int enter_list (hak_t* hak, const hak_loc_t* loc, int flagv)
  * the parameter list of 'fun f(a b)' and the instance variable list of
  * 'class X: Y (a b)' are NOT these lists. neither is identified by the opener
  * - 'fun f (a b)' and 'class X: Y(a b)' are the same declarations - so they
- * are positional, and they stay whitespace-separated.
+ * are positional. each is marked DECL_LIST and takes a comma without folding,
+ * like the TUPLE - 'fun f(a, b)' and 'fun f(a b)' declare the same two names.
  *
  * the TUPLE is not one either, though it does take a comma - see takes_comma().
  */
@@ -1791,7 +1792,7 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 			 * call. what comes back now replaces it, so the separator that
 			 * admitted it has already been seen and consumed. */
 			hak_setsynerrbfmt(hak, HAK_SYNERR_NOSEP, TOKEN_LOC(hak),
-				"no separator between array/dictionary elements around '%.*js",
+				"no separator between dictionary elements around '%.*js'",
 				TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 			return -1;
 		}
