@@ -818,7 +818,12 @@ static HAK_INLINE int folds_comma_runs (int flagv)
  * no second reading to fold into, so the comma there is optional punctuation
  * and '[a b]' and '[a, b]' are the same two names. the attribute list is also
  * a declaration decoration written after 'class' or 'fun', which is the same
- * ground on which the parameter list above is left alone. */
+ * ground on which the parameter list above is left alone.
+ *
+ * optional does not mean mixed. the separator between the first two items
+ * sets the style of the whole list, and the rest must follow it - '[a b, c]'
+ * and '[a, b c]' are errors. the VLIST and the declaration lists follow the
+ * same rule. see check_decl_sep() and the TUPLE check in chain_to_list(). */
 static HAK_INLINE int takes_comma (int flagv)
 {
 	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);

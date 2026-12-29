@@ -121,6 +121,10 @@ chk (eql? (sprintf "%O" #[0e0, 0e12]) "#[0e0, 0e12]") "an error value prints as 
 ## JSON has no symbol or character type, so both are strings there.
 chk (eql? (sprintf "%J" #c['a', 'b']) "[\"a\",\"b\"]") "a character array is a JSON array of strings"
 chk (eql? (sprintf "%J" #[#abc, 'a']) "[\"abc\",\"a\"]") "a symbol and a character are JSON strings"
+chk (eql? (sprintf "%J" #(1 2 3)) "[1,2,3]") "a quoted list is a JSON array"
+chk (eql? (sprintf "%J" #[#(1 2), 3]) "[[1,2],3]") "...nested in an array too"
+chk (eql? (sprintf "%J" #(1 2 . 3)) "[1,2,3]") "the tail of a dotted list is the last JSON item"
+chk (eql? (sprintf "%O" #(1 2 . 3)) "#(1 2 . 3)") "...while %O keeps the dot"
 
 ## --- what stays as it was ---------------------------------------------------
 ##

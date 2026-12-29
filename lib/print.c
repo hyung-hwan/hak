@@ -345,8 +345,8 @@ int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
 	 *   "#(" is for QLIST and is for notational purpose in the compiling source.
 	 *   When a qlist is compiled, make_cons is used during run-time. the data list(QLIST)
 	 *   is in the same format as XLIST. since the actual excutable list is never printable,
-	 *   treat QLIST like XLIST for printing. The HAK_CONCODE_QLIST entry in the table
-	 *   will never be used
+	 *   treat QLIST like XLIST for printing. The native column of the HAK_CONCODE_QLIST
+	 *   entry is never used. Its json column is used for every list in the json format.
 	 *
 	 *   The entries in both tables must be in the order of enum hak_concode_t, with
 	 *   none missing. HAK_AID() is empty on a pre-C99 compiler and the tables are
@@ -390,7 +390,7 @@ int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
 
 	static const hak_bch_t* breakers[][2] =
 	{
-		{ " ",       "," }, /* item breaker */
+		{ " ",       "," }, /* list item breaker - #(1 2), [1,2] in JSON */
 		{ ", ",      "," }, /* data list item breaker - #[1, 2], #b[1, 2], #c['a', 'b'], #{1: 2, 3: 4} */
 		{ ": ",      ":" }  /* dictionary key value breaker - #{1: 2} */
 	};
@@ -607,11 +607,15 @@ next:
 		{
 			int concode;
 
-			/* this part is to print a linked list of cells. ignore the
-			 * request to output in the json format */
+			/* this part is to print a linked list of cells. JSON has no list
+			 * other than the array, so a list prints as one - #(1 2 3) is
+			 * [1,2,3]. the QLIST entry of the tables holds the brackets.
+			 * JSON has no pair either. the tail of a dotted list prints as
+			 * the last item - #(1 2 . 3) is [1,2,3] too, and the two cannot
+			 * be told apart in JSON. */
 
 			concode = HAK_OBJ_GET_FLAGS_CONCODE(obj);
-			if (hak_bfmt_out(hak, fmtout, opening_parens[concode][0]) <= -1) return -1;
+			if (hak_bfmt_out(hak, fmtout, opening_parens[json? HAK_CONCODE_QLIST: concode][json]) <= -1) return -1;
 			cur = obj;
 
 			/* TODO: for ALIST, print := after the first element */
@@ -647,7 +651,7 @@ next:
 				if (!HAK_OOP_IS_POINTER(cur) || HAK_OBJ_GET_CLASS(cur) != (hak_oop_t)hak->c_cons)
 				{
 					/* The CDR part does not point to a pair. */
-					if (hak_bfmt_out(hak, fmtout, " . ") <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, (json? ",": " . ")) <= -1) return -1;
 
 					/* Push NIL so that the HAK_IS_NIL(hak,p) test in
 					 * the 'if' statement above breaks the loop
@@ -664,11 +668,11 @@ next:
 				}
 
 				/* The CDR part points to a pair. proceed to it */
-				if (hak_bfmt_out(hak, fmtout, breakers[0][0]) <= -1) return -1;
+				if (hak_bfmt_out(hak, fmtout, breakers[0][json]) <= -1) return -1;
 			}
 			while (1);
 
-			if (hak_bfmt_out(hak, fmtout, closing_parens[concode][0]) <= -1) return -1;
+			if (hak_bfmt_out(hak, fmtout, closing_parens[json? HAK_CONCODE_QLIST: concode][json]) <= -1) return -1;
 			break;
 		}
 
