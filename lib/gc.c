@@ -555,7 +555,7 @@ static kernel_class_info_t kernel_classes[__KCI_MAX__] =
 	KCI(KCI_ERROR) {
 		"Error",
 		KCI_OBJECT,
-		0,
+		HAK_BRAND_ERROR,
 		HAK_CLASS_SELFSPEC_FLAG_LIMITED,
 		0,
 		0,

@@ -407,11 +407,13 @@ next:
 			goto done;
 
 		case HAK_BRAND_SMPTR:
-			if (hak_bfmt_out(hak, fmtout, "#p%zX", (hak_oow_t)HAK_OOP_TO_SMPTR(obj)) <= -1) return -1;
+			/* 0pXXXX - the same form the reader takes. see HAK_TOK_SMPTRLIT in read.c */
+			if (hak_bfmt_out(hak, fmtout, "0p%zX", (hak_oow_t)HAK_OOP_TO_SMPTR(obj)) <= -1) return -1;
 			goto done;
 
 		case HAK_BRAND_ERROR:
-			if (hak_bfmt_out(hak, fmtout, "#e%zd", (hak_ooi_t)HAK_OOP_TO_ERROR(obj)) <= -1) return -1;
+			/* 0eNNNN - the same form the reader takes. see HAK_TOK_ERRLIT in read.c */
+			if (hak_bfmt_out(hak, fmtout, "0e%zd", (hak_ooi_t)HAK_OOP_TO_ERROR(obj)) <= -1) return -1;
 			goto done;
 
 		case HAK_BRAND_CHARACTER:

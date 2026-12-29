@@ -115,6 +115,8 @@ chk (eql? (sprintf "%O" #" ") "#\" \"") "...even when it is a single space"
 chk (eql? (sprintf "%O" #{#k: 1}) "#{#k: 1}") "...as a dictionary key too"
 chk (eql? (sprintf "%O" '\'') "'\\''") "a single quote character is escaped"
 chk (eql? (sprintf "%O" #c['a', '\n']) "#c['a', '\\n']") "a character array escapes its characters"
+chk (eql? (sprintf "%O" #[0p0, 0pFC]) "#[0p0, 0pFC]") "a pointer prints as the literal that reads it back"
+chk (eql? (sprintf "%O" #[0e0, 0e12]) "#[0e0, 0e12]") "an error value prints as the literal that reads it back"
 
 ## JSON has no symbol or character type, so both are strings there.
 chk (eql? (sprintf "%J" #c['a', 'b']) "[\"a\",\"b\"]") "a character array is a JSON array of strings"
