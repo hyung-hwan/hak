@@ -126,6 +126,40 @@ chk (eql? (sprintf "%J" #[#(1 2), 3]) "[[1,2],3]") "...nested in an array too"
 chk (eql? (sprintf "%J" #(1 2 . 3)) "[1,2,3]") "the tail of a dotted list is the last JSON item"
 chk (eql? (sprintf "%O" #(1 2 . 3)) "#(1 2 . 3)") "...while %O keeps the dot"
 
+## JSON spells nil as null. an empty list is nil, so it is null too.
+chk (eql? (sprintf "%J" #[nil, true, false]) "[null,true,false]") "nil is null in JSON"
+chk (eql? (sprintf "%J" #()) "null") "...and so is the empty list"
+chk (eql? (sprintf "%O" #[nil]) "#[nil]") "...while %O keeps nil"
+
+## a JSON object key must be a string. a key that is not one prints into a
+## string, with the quotes and backslashes of its JSON text escaped.
+chk (eql? (sprintf "%J" #{1: 2}) "{\"1\":2}") "a number key is a string in JSON"
+chk (eql? (sprintf "%J" #{nil: 1}) "{\"null\":1}") "...so is nil"
+chk (eql? (sprintf "%J" #{true: 1}) "{\"true\":1}") "...and true"
+chk (eql? (sprintf "%J" #{"a": 1}) "{\"a\":1}") "a string key is printed as it is"
+chk (eql? (sprintf "%J" #{#a: 1}) "{\"a\":1}") "...and so is a symbol key"
+chk (eql? (sprintf "%J" #{'a': 1}) "{\"a\":1}") "...and a character key"
+jd := #{}
+dic.put jd #c['a', '"'] 1
+chk (eql? (sprintf "%J" jd) "{\"[\\\"a\\\",\\\"\\\\\\\"\\\"]\":1}") "a key's JSON text is escaped inside the string"
+chk (eql? (sprintf "%J" #[#{1: #[#{2: 3}]}]) "[{\"1\":[{\"2\":3}]}]") "keys in nested dictionaries are strings too"
+chk (eql? (sprintf "%O" #{1: 2}) "#{1: 2}") "...while %O keeps a number key"
+
+## JSON has only \" \\ \b \f \n \r \t as short escapes. any other control
+## character is \u00XX there.
+chk (eql? (sprintf "%J" "a\vb") "\"a\\u000Bb\"") "a vertical tab is \\u000B in JSON"
+chk (eql? (sprintf "%J" "\x01\a\0") "\"\\u0001\\u0007\\u0000\"") "...and so are other control characters"
+chk (eql? (sprintf "%J" "t\tn\n\"\\") "\"t\\tn\\n\\\"\\\\\"") "the short JSON escapes stay short"
+chk (eql? (sprintf "%J" '\v') "\"\\u000B\"") "...in a character too"
+chk (eql? (sprintf "%J" #"a\vb") "\"a\\u000Bb\"") "...and in a symbol"
+chk (eql? (sprintf "%O" "a\vb") "\"a\\vb\"") "...while %O keeps the hak escape"
+
+## JSON has no byte string. it is a string there, and a byte of 0x80 and above
+## is \u00XX so that the output stays valid UTF-8.
+chk (eql? (sprintf "%J" b"xy") "\"xy\"") "a byte string is a JSON string"
+chk (eql? (sprintf "%J" b"\xEC\v") "\"\\u00EC\\u000B\"") "...with a high byte and a control byte as \\u00XX"
+chk (eql? (sprintf "%O" b"x\v") "b\"x\\v\"") "...while %O keeps the b prefix"
+
 ## --- what stays as it was ---------------------------------------------------
 ##
 ## the dictionary is left out of the run model. its items alternate between

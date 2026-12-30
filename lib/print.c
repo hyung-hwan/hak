@@ -126,9 +126,51 @@ static struct
 	{  11, { '#','<','I','N','S','T','A','N','C','E','>' } }
 };
 
-static HAK_INLINE int print_single_char (hak_t* hak, hak_fmtout_t* fmtout, hak_ooch_t ch)
+/* the letter of the short JSON escape for c - 'n' for a newline. JSON has
+ * only \" \\ \b \f \n \r and \t. 0 for any other character. JSON writes
+ * any other control character as \u00XX, such as \u000B for \v. */
+static HAK_INLINE int json_escape_letter (hak_oow_t c)
+{
+	switch (c)
+	{
+		case '\"': return '\"';
+		case '\\': return '\\';
+		case '\b': return 'b';
+		case '\f': return 'f';
+		case '\n': return 'n';
+		case '\r': return 'r';
+		case '\t': return 't';
+		default: return 0;
+	}
+}
+
+/* print a character inside a double-quoted string. without json, the escape
+ * reads back in a hak string literal - "\v", "\x01". with json, it is a JSON
+ * escape - "\u000B", "\u0001". any other character goes out as it is in
+ * JSON. that includes a character of 0x80 and above in a build whose ooch is
+ * a byte, where a string holds its text in an encoding such as UTF-8. */
+static HAK_INLINE int print_single_char (hak_t* hak, hak_fmtout_t* fmtout, hak_ooch_t ch, int json)
 {
 	hak_oochu_t chu = (hak_oochu_t)ch;
+
+	if (json)
+	{
+		int e = json_escape_letter(chu);
+		if (e)
+		{
+			if (hak_bfmt_out(hak, fmtout, "\\%hc", e) <= -1) return -1;
+		}
+		else if (chu < ' ')
+		{
+			if (hak_bfmt_out(hak, fmtout, "\\u%04X", (unsigned int)chu) <= -1) return -1;
+		}
+		else
+		{
+			if (hak_bfmt_out(hak, fmtout, "%jc", ch) <= -1) return -1;
+		}
+		return 0;
+	}
+
 	if (chu == '\\' || chu == '\"')
 	{
 		if (hak_bfmt_out(hak, fmtout, "\\%jc", chu) <= -1) return -1;
@@ -221,7 +263,7 @@ static int print_char_literal (hak_t* hak, hak_fmtout_t* fmtout, hak_ooch_t ch, 
 	}
 	else
 	{
-		if (print_single_char(hak, fmtout, ch) <= -1) return -1;
+		if (print_single_char(hak, fmtout, ch, json) <= -1) return -1;
 	}
 	return hak_bfmt_out(hak, fmtout, q);
 }
@@ -263,14 +305,38 @@ static int print_symbol (hak_t* hak, hak_fmtout_t* fmtout, const hak_ooch_t* ptr
 	if (hak_bfmt_out(hak, fmtout, (json? "\"": "#\"")) <= -1) return -1;
 	for (i = 0; i < len; i++)
 	{
-		if (print_single_char(hak, fmtout, ptr[i]) <= -1) return -1;
+		if (print_single_char(hak, fmtout, ptr[i], json) <= -1) return -1;
 	}
 	return hak_bfmt_out(hak, fmtout, "\"");
 }
 
-static HAK_INLINE int print_single_byte_char (hak_t* hak, hak_fmtout_t* fmtout, hak_bch_t ch)
+/* print a byte inside a double-quoted byte string. JSON has no byte string,
+ * so a byte string is a JSON string there, and each byte is the character of
+ * the same value. a byte of 0x80 and above is \u00XX. a byte string may hold
+ * any byte, and the bytes as they are could make the output invalid UTF-8.
+ * the \u00XX form keeps the output valid, and maps back to the one byte. */
+static HAK_INLINE int print_single_byte_char (hak_t* hak, hak_fmtout_t* fmtout, hak_bch_t ch, int json)
 {
 	hak_bchu_t chu = (hak_bchu_t)ch;
+
+	if (json)
+	{
+		int e = json_escape_letter(chu);
+		if (e)
+		{
+			if (hak_bfmt_out(hak, fmtout, "\\%hc", e) <= -1) return -1;
+		}
+		else if (chu < ' ' || chu >= 0x80)
+		{
+			if (hak_bfmt_out(hak, fmtout, "\\u%04X", (unsigned int)chu) <= -1) return -1;
+		}
+		else
+		{
+			if (hak_bfmt_out(hak, fmtout, "%hc", ch) <= -1) return -1;
+		}
+		return 0;
+	}
+
 	if (chu == '\\' || chu == '\"')
 	{
 		if (hak_bfmt_out(hak, fmtout, "\\%hc", chu) <= -1) return -1;
@@ -331,7 +397,13 @@ static HAK_INLINE int print_single_byte_char (hak_t* hak, hak_fmtout_t* fmtout, 
 	return 0;
 }
 
-int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
+static int prints_as_json_string (hak_t* hak, hak_oop_t obj);
+static int print_json_key (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t key);
+
+/* stack_base is the size of the printing stack when this call began. the
+ * call pops only what it pushed, so that it can be entered again from inside
+ * itself - see print_json_key(). */
+static int fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj, hak_oow_t stack_base)
 {
 	hak_oop_t cur;
 	print_stack_t ps;
@@ -427,6 +499,12 @@ next:
 			goto print_word;
 
 		case HAK_BRAND_NIL:
+			if (json)
+			{
+				/* JSON spells it null */
+				if (hak_bfmt_out(hak, fmtout, "null") <= -1) return -1;
+				goto done;
+			}
 			word_index = WORD_NIL;
 			goto print_word;
 
@@ -558,7 +636,7 @@ next:
 				for (i = 0; i < HAK_OBJ_GET_SIZE(obj); i++)
 				{
 					ch = ((hak_oop_char_t)obj)->slot[i];
-					if (print_single_char(hak, fmtout, ch) <= -1) return -1;
+					if (print_single_char(hak, fmtout, ch, json) <= -1) return -1;
 				}
 				if (hak_bfmt_out(hak, fmtout, "\"") <= -1) return -1;
 			}
@@ -585,13 +663,15 @@ next:
 				}
 			}
 
-			if (escape)
+			if (escape || json)
 			{
-				if (hak_bfmt_out(hak, fmtout, "b\"") <= -1) return -1;
+				/* JSON has no byte string. it is a string there - b"xy" is
+				 * "xy". see print_single_byte_char() for the bytes */
+				if (hak_bfmt_out(hak, fmtout, (json? "\"": "b\"")) <= -1) return -1;
 				for (i = 0; i < HAK_OBJ_GET_SIZE(obj); i++)
 				{
 					ch = ((hak_oop_byte_t)obj)->slot[i];
-					if (print_single_byte_char(hak, fmtout, ch) <= -1) return -1;
+					if (print_single_byte_char(hak, fmtout, ch, json) <= -1) return -1;
 				}
 				if (hak_bfmt_out(hak, fmtout, "\"") <= -1) return -1;
 			}
@@ -895,6 +975,15 @@ next:
 					if (hak_bfmt_out(hak, fmtout, breakers[(buctally & 1)? 2: 1][json]) <= -1) return -1;
 				}
 
+				if (json && (buctally & 1) == 0 && !prints_as_json_string(hak, obj))
+				{
+					/* a JSON object key must be a string. print the key into
+					 * one - #{1: 2} is {"1":2}. the entry pushed above
+					 * resumes the dictionary after it. */
+					if (print_json_key(hak, fmtout, obj) <= -1) return -1;
+					goto done;
+				}
+
 				/* Jump to the 'next' label so that the object
 				 * pointed to by 'obj' is printed. Once it
 				 * ends, a jump back to the 'resume' label
@@ -986,8 +1075,9 @@ next:
 	}
 
 done:
-	/* if the printing stack is not empty, we still got more to print */
-	while (hak->p.s.size > 0)
+	/* if the printing stack has more than this call began with, we still
+	 * got more to print */
+	while (hak->p.s.size > stack_base)
 	{
 		pop(hak, &ps);
 		switch (ps.type)
@@ -1023,6 +1113,114 @@ done:
 		}
 	}
 	return 0;
+}
+
+int hak_fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj)
+{
+	hak_oow_t stack_base;
+	int n;
+
+	stack_base = hak->p.s.size;
+	n = fmt_object(hak, fmtout, obj, stack_base);
+
+	/* drop what a failed call left on the printing stack. the next call
+	 * would pop it as its own otherwise */
+	if (n <= -1) hak->p.s.size = stack_base;
+	return n;
+}
+
+/* ------------------------------------------------------------------------- */
+
+/* a string, a symbol and a character already print as JSON strings. the
+ * brand decides it, as it decides the printing in fmt_object() */
+static int prints_as_json_string (hak_t* hak, hak_oop_t obj)
+{
+	int brand;
+	brand = HAK_OOP_TO_SMOOI(((hak_oop_class_t)HAK_CLASSOF(hak, obj))->ibrand);
+	return brand == HAK_BRAND_STRING || brand == HAK_BRAND_SYMBOL || brand == HAK_BRAND_CHARACTER;
+}
+
+/* the output of a JSON object key that is not a string. the key prints into
+ * a string, so the double quote and the backslash in its JSON text must be
+ * escaped - #{#["a"]: 1} is {"[\"a\"]":1}. fmtout->ctx is the real output.
+ * this writes to it directly and keeps its count, which fmt_outv() would do
+ * for an ordinary write. */
+static int json_key_bcs (hak_t* hak, hak_fmtout_t* fmtout, const hak_bch_t* ptr, hak_oow_t len)
+{
+	static hak_bch_t bslash = '\\';
+	hak_fmtout_t* out = (hak_fmtout_t*)fmtout->ctx;
+	hak_oow_t i, start = 0;
+	int n;
+
+	for (i = 0; i < len; i++)
+	{
+		if (ptr[i] != '\"' && ptr[i] != '\\') continue;
+
+		if (i > start)
+		{
+			if ((n = out->putbchars(hak, out, &ptr[start], i - start)) <= 0) return n;
+			out->count += i - start;
+		}
+		if ((n = out->putbchars(hak, out, &bslash, 1)) <= 0) return n;
+		out->count++;
+		start = i; /* the quote or the backslash goes with the next run */
+	}
+
+	if (len > start)
+	{
+		if ((n = out->putbchars(hak, out, &ptr[start], len - start)) <= 0) return n;
+		out->count += len - start;
+	}
+	return 1;
+}
+
+static int json_key_ucs (hak_t* hak, hak_fmtout_t* fmtout, const hak_uch_t* ptr, hak_oow_t len)
+{
+	static hak_uch_t bslash = '\\';
+	hak_fmtout_t* out = (hak_fmtout_t*)fmtout->ctx;
+	hak_oow_t i, start = 0;
+	int n;
+
+	for (i = 0; i < len; i++)
+	{
+		if (ptr[i] != '\"' && ptr[i] != '\\') continue;
+
+		if (i > start)
+		{
+			if ((n = out->putuchars(hak, out, &ptr[start], i - start)) <= 0) return n;
+			out->count += i - start;
+		}
+		if ((n = out->putuchars(hak, out, &bslash, 1)) <= 0) return n;
+		out->count++;
+		start = i;
+	}
+
+	if (len > start)
+	{
+		if ((n = out->putuchars(hak, out, &ptr[start], len - start)) <= 0) return n;
+		out->count += len - start;
+	}
+	return 1;
+}
+
+/* print a key as a JSON string. the key prints in JSON as usual, through
+ * the escaping output above, and the quotes go around it - 1 is "1", nil is
+ * "null" and #[1, 2] is "[1,2]". JavaScript and Python turn a number key into
+ * a string the same way. a key that holds a dictionary with such a key nests
+ * the escaping, as JSON needs. */
+static int print_json_key (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t key)
+{
+	hak_fmtout_t kfo;
+
+	kfo = *fmtout;
+	kfo.count = 0;
+	kfo.putbchars = json_key_bcs;
+	kfo.putuchars = json_key_ucs;
+	kfo.ctx = fmtout;
+
+	if (hak_bfmt_out(hak, fmtout, "\"") <= -1) return -1;
+	if (hak_fmt_object(hak, &kfo, key) <= -1) return -1;
+	return hak_bfmt_out(hak, fmtout, "\"");
 }
 
 #if 0
