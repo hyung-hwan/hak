@@ -341,12 +341,11 @@ static HAK_INLINE int print_single_byte_char (hak_t* hak, hak_fmtout_t* fmtout, 
 	{
 		if (hak_bfmt_out(hak, fmtout, "\\%hc", chu) <= -1) return -1;
 	}
-#if defined(HAK_OOCH_IS_UCH)
-	else if (chu < ' ')
-#else
 	else if (chu < ' ' || chu >= 0x80)
-#endif
 	{
+		/* a byte of 0x80 and above is \xNN in every build. a byte string
+		 * holds bytes, not text, and a lone high byte as it is would not
+		 * read back - b"\xEC" */
 		hak_bchu_t escaped;
 
 		switch (chu)
@@ -655,8 +654,10 @@ next:
 
 			for (i = 0; i < HAK_OBJ_GET_SIZE(obj); i++)
 			{
-				ch = ((hak_oop_byte_t)obj)->slot[i];
-				if (ch < ' ' || ch == '\"' || ch == '\\')
+				/* compare unsigned. hak_bch_t is a plain char, and a byte of
+				 * 0x80 and above is negative only where char is signed */
+				hak_bchu_t chu = ((hak_oop_byte_t)obj)->slot[i];
+				if (chu < ' ' || chu >= 0x80 || chu == '\"' || chu == '\\')
 				{
 					escape = 1;
 					break;

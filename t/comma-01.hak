@@ -159,6 +159,8 @@ chk (eql? (sprintf "%O" "a\vb") "\"a\\vb\"") "...while %O keeps the hak escape"
 chk (eql? (sprintf "%J" b"xy") "\"xy\"") "a byte string is a JSON string"
 chk (eql? (sprintf "%J" b"\xEC\v") "\"\\u00EC\\u000B\"") "...with a high byte and a control byte as \\u00XX"
 chk (eql? (sprintf "%O" b"x\v") "b\"x\\v\"") "...while %O keeps the b prefix"
+chk (eql? (sprintf "%O" b"\xEC") "b\"\\xEC\"") "a byte of 0x80 and above is \\xNN in %O"
+chk (eql? (sprintf "%O" #[b"\x80\xFFa"]) "#[b\"\\x80\\xFFa\"]") "...so that a byte string reads back"
 
 ## --- what stays as it was ---------------------------------------------------
 ##
