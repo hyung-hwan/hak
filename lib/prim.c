@@ -1027,7 +1027,9 @@ static hak_pfrc_t pf_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	hak_ooi_t i;
 
 	rv = hak->_true;
-	for (i = 1; i < nargs; i++)
+	/* the first argument is at 0. the loop used to start at 1, so the first
+	 * operand was never looked at - (_or true false) answered false */
+	for (i = 0; i < nargs; i++)
 	{
 		arg = HAK_STACK_GETARG(hak, nargs, i);
 		if (arg == hak->_true)
@@ -1056,7 +1058,9 @@ static hak_pfrc_t pf_or (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	hak_ooi_t i;
 
 	rv = hak->_false;
-	for (i = 1; i < nargs; i++)
+	/* the first argument is at 0. the loop used to start at 1, so the first
+	 * operand was never looked at - (_or true false) answered false */
+	for (i = 0; i < nargs; i++)
 	{
 		arg = HAK_STACK_GETARG(hak, nargs, i);
 		if (arg == hak->_true)

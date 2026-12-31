@@ -139,10 +139,18 @@ class Object: Apex {
 class Boolean: Object {
 }
 
+## & and | evaluate both sides, as every message does - the argument is
+## already a value when it arrives. (and a b) and (or a b) are the forms
+## that skip the second operand. as in smalltalk, the argument is not
+## checked: (true & x) answers x whatever it is.
 class[#limited #final] True: Boolean {
 	fun not() { return false }
+	fun & (b) { return b }
+	fun | (b) { return true }
 }
 
 class[#limited #final] False: Boolean {
 	fun not() { return true }
+	fun & (b) { return false }
+	fun | (b) { return b }
 }
