@@ -1,0 +1,39 @@
+## '|' opens a variable declaration at the beginning of a block and is the
+## binary selector '|' after an operand. everywhere else it is refused.
+
+x := (| q | 1) ##ERROR: syntax error - variable declaration disallowed
+
+---
+
+## a declaration after a statement on the same line
+fun g() { a := 1; | b | } ##ERROR: syntax error - variable declaration disallowed
+
+---
+
+## ...and on the next line. the statement before it has ended, so the '|'
+## starts a new one rather than following an operand
+fun g() {
+	a := 1
+	| b | ##ERROR: syntax error - variable declaration disallowed
+}
+
+---
+
+## '||' is two '|' tokens. the second follows a binary selector, not an operand
+k := (1 || 2) ##ERROR: syntax error - prohibited binary selector '|'
+
+---
+
+## a data list holds no declaration and no binary selector
+k := #[1 | 2] ##ERROR: syntax error - prohibited vertical bar around '|'
+
+---
+
+## an argument list holds names only
+fun h(a | b) { ##ERROR: syntax error - invalid argument name '|' for 'fun'
+}
+
+---
+
+## '||' at the beginning of a block is still an empty declaration
+fun g() { || return 1 } ##ERROR: syntax error - empty variable declaration

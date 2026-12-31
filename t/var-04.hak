@@ -24,12 +24,48 @@ d2 := 3
 if (~= (+ b2 c2 d2) 6) { printf "ERROR: b2 + c2 + d2 is not 6\n" } \
 else { printf "OK: %d\n" (+ b2 c2 d2) };
 
-## a trailing comma is allowed in the comma style
-var e2, f2,
+## a trailing comma is allowed in the comma style. a semicolon ends the
+## declaration after it - at the end of a line, the comma would carry the
+## declaration on to the next line instead, as below.
+var e2, f2,;
 e2 := 4
 f2 := 5
 if (~= (+ e2 f2) 9) { printf "ERROR: e2 + f2 is not 9\n" } \
 else { printf "OK: %d\n" (+ e2 f2) };
+
+## a comma at the end of a line waits for the next name, so the declaration
+## goes on over the line break, the way | a, b | and fun f(a, b) do. a
+## comment or a blank line in between changes nothing.
+var h2,
+    i2,  ## the second
+         ## and the third
+    j2
+h2 := 1
+i2 := 2
+j2 := 3
+if (~= (+ h2 i2 j2) 6) { printf "ERROR: h2 + i2 + j2 is not 6\n" } \
+else { printf "OK: %d\n" (+ h2 i2 j2) };
+
+## a class body takes the same layout, for instance variables and for
+## class variables
+class V {
+	var vx,
+	    vy
+	var(#c) vc,
+	        vd
+	fun[#ci] make(a b) { vx := a; vy := b; vc := 10; vd := 20; return self }
+	fun sum() { return (+ vx vy vc vd) }
+}
+if (~= ((V:make 1 2):sum) 33) { printf "ERROR: V sum is not 33\n" } \
+else { printf "OK: %d\n" ((V:make 1 2):sum) };
+
+## the closing brace ends a class body declaration as well, so a trailing
+## comma before it on the next line is still a trailing comma
+class W {
+	var wa,
+}
+if (not (core.class? W)) { printf "ERROR: W is not a class\n" } \
+else { printf "OK: W\n" };
 
 ## a function body may mention a global declared further down. the mention
 ## alone must not count as a declaration, or the 'var g' below would be

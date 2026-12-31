@@ -1,0 +1,132 @@
+## booleans - True, False and their abstract superclass Boolean.
+##
+## a method that differs between true and false is written twice, once in
+## True and once in False, each with its own answer. neither has to test
+## which one it is.
+
+$include-once "kernel.hak"
+
+var fails checks
+fails := 0
+checks := 0
+
+fun chk(ok msg) {
+	checks := (+ checks 1)
+	if (not ok) {
+		fails := (+ fails 1)
+		printf "ERROR: %s\n" msg
+	}
+}
+
+## ----------------------------------------------------------------------------
+## not
+
+chk (== (true:not) false) "not true is false"
+chk (== (false:not) true) "not false is true"
+chk (== ((true:not):not) true) "not twice gives true back"
+chk (== ((false:not):not) false) "...and false back"
+chk (== (true:not) (not true)) "the not message agrees with the not function on true"
+chk (== (false:not) (not false)) "...and on false"
+chk (core.instRespondsTo true #not) "true responds to not"
+chk (not (core.instRespondsTo nil #not)) "nil does not respond to not"
+chk (not (core.instRespondsTo 0 #not)) "...nor does a number"
+
+## the not function refuses a non-boolean too
+fun notmsg(x) {
+	| m |
+	m := nil
+	try { not x } catch (e) { m := e }
+	return m
+}
+chk (eql? (notmsg 0) "boolean parameter expected - 0") "the not function refuses a number"
+
+## ----------------------------------------------------------------------------
+## & and |
+
+chk (== (true & true) true) "true & true is true"
+chk (== (true & false) false) "true & false is false"
+chk (== (false & true) false) "false & true is false"
+chk (== (false & false) false) "false & false is false"
+chk (== (true | true) true) "true | true is true"
+chk (== (true | false) true) "true | false is true"
+chk (== (false | true) true) "false | true is true"
+chk (== (false | false) false) "false | false is false"
+
+fun pairs() {
+	| vals i j a b |
+	vals := #[true, false]
+	i := 0
+	while (< i 2) {
+		j := 0
+		while (< j 2) {
+			a := (core.basicAt vals i)
+			b := (core.basicAt vals j)
+			if (~~ (a & b) (core._and a b)) { chk false (sprintf "& and _and differ on %O %O" a b) }
+			if (~~ (a | b) (core._or a b)) { chk false (sprintf "| and _or differ on %O %O" a b) }
+			if (~~ (a & b) (and a b)) { chk false (sprintf "& and the and form differ on %O %O" a b) }
+			if (~~ (a | b) (or a b)) { chk false (sprintf "| and the or form differ on %O %O" a b) }
+			j := (+ j 1)
+		}
+		i := (+ i 1)
+	}
+	chk true "& and | agree with _and, _or, and and or on every pair"
+}
+pairs
+
+chk (== (true & false | true) true) "chained left to right - (true & false) | true"
+chk (== (true | false & false) false) "...so | does not bind tighter - (true | false) & false"
+
+## core._and and core._or look at every operand, the first one too
+chk (== (core._or true false) true) "_or with the true operand first"
+chk (== (core._and false true) false) "_and with the false operand first"
+chk (== (core._and true true true) true) "_and over three operands"
+chk (== (core._or false false true) true) "_or over three operands"
+fun boolmsg(f) {
+	| m |
+	m := nil
+	try { f } catch (e) { m := e }
+	return m
+}
+chk (eql? (boolmsg (fun() { return (core._and 1 true) })) "boolean parameter expected - 1") "_and refuses a non-boolean first operand"
+
+## a message evaluates its argument before the send. & and | never skip the
+## second operand; the and and or forms do.
+var hits
+fun bump(v) { hits := (+ hits 1); return v }
+hits := 0
+false & (bump true)
+chk (= hits 1) "& evaluates its argument even when the receiver is false"
+hits := 0
+true | (bump false)
+chk (= hits 1) "| evaluates its argument even when the receiver is true"
+hits := 0
+and false (bump true)
+chk (= hits 0) "the and form skips the second operand"
+hits := 0
+or true (bump false)
+chk (= hits 0) "the or form skips the second operand"
+
+## a single expression is its own answer. (or x) used to trip an assertion
+## in the compiler - compile_or() pushed the step for a second expression
+## without checking there was one.
+chk (= (or 5) 5) "or with one expression answers it"
+chk (== (or false) false) "...false too"
+chk (== (or nil) nil) "...and nil"
+chk (= (and 5) 5) "and with one expression answers it"
+chk (== (and false) false) "...false too"
+hits := 0
+chk (= (or (bump 3)) 3) "or with one expression evaluates it"
+chk (= hits 1) "...once"
+fun oneor(x) { return (or x) }
+chk (== (oneor false) false) "or with one expression inside a function"
+chk (= (oneor 9) 9) "...for a value other than false"
+
+## as in smalltalk, the argument is not checked
+chk (= (true & 42) 42) "true & x answers x whatever it is"
+chk (== (false & 42) false) "false & x answers false"
+chk (== (true | 42) true) "true | x answers true"
+chk (= (false | 42) 42) "false | x answers x whatever it is"
+chk (not (core.instRespondsTo nil #&)) "nil does not respond to &"
+
+if (= fails 0) { printf "OK: %d checks passed\n" checks } \
+else { printf "ERROR: %d of %d checks failed\n" fails checks }

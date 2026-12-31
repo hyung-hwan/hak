@@ -81,6 +81,38 @@ var a b, c ##ERROR: syntax error - comma prohibited in space-separated variable 
 
 ---
 
+## a comma at the end of a line carries the declaration on to the next line.
+## what follows must be a name, so the mistake is reported there instead of
+## at run time.
+var a,
+	b c ##ERROR: syntax error - no comma before 'c' in comma-separated variable declaration
+
+---
+
+var a,
+	1 ##ERROR: syntax error - invalid variable name '1' for 'var'
+
+---
+
+class X {
+	var a,
+	fun f() { } ##ERROR: syntax error - invalid variable name 'fun' for 'var'
+}
+
+---
+
+var a,
+	a ##ERROR: syntax error - duplicate global variable 'a'
+
+---
+
+## the line break ends a declaration without a trailing comma, so a comma
+## that leads the next line has nothing before it
+var a
+	, b ##ERROR: syntax error - prohibited comma around ','
+
+---
+
 ## a comma goes between names only
 var, a ##ERROR: syntax error - prohibited comma around ','
 

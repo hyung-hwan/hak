@@ -3157,6 +3157,21 @@ static int feed_process_token (hak_t* hak)
 			                concode == HAK_CONCODE_ALIST || concode == HAK_CONCODE_BLIST ||
 			                concode == HAK_CONCODE_RANGE || concode == HAK_CONCODE_PLIST);
 
+			if (TOKEN_TYPE(hak) == HAK_TOK_EOL && (rstl->flagv & COMMAED) &&
+			    rstl->decl_kind == DECL_LIST_FOR_VAR && !(rstl->flagv & DECL_LIST))
+			{
+				/* var a,
+				 *     b
+				 * a comma at the end of the line waits for the next name, so
+				 * the line break doesn't end the declaration. a bracketed list
+				 * like | a, b | or fun f(a, b) carries on over a line break
+				 * anyway, and 'var' has no closer of its own. without this,
+				 * 'var a,' would end with the trailing comma and 'b' would
+				 * become an expression of its own. a semicolon still ends it -
+				 * 'var a,;' is a trailing comma. */
+				goto ok;
+			}
+
 			frd->obj = leave_list(hak, &frd->list_loc, &frd->flagv, &oldflagv);
 
 			if (frd->obj && (oldflagv & GLUED_CALL) && HAK_CNODE_IS_CONS(frd->obj) && !HAK_CNODE_CONS_CDR(frd->obj))

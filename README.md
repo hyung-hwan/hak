@@ -109,7 +109,8 @@ are the function counterparts, which evaluate every argument - see
 - attribute list `[ ]`, as in `class[#b]` and `fun[#ci]`
 - destructuring assignment `[a b c] := (f 5)`, which takes the return variables
   of a call - see [Variadic arguments](#variadic-arguments)
-- variable declaration `| |` at the start of a block, or `var a b c`
+- variable declaration `| |` at the start of a block, or `var a b c`. With
+  commas, `var a, b, c` can continue on the next line after any comma
 - assignment `varname := value` or `set varname value`
 - return variables `::` in a parameter list, collected with `set-r`
 

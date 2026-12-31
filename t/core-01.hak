@@ -1,0 +1,83 @@
+## every builtin function is reachable through the core module.
+##
+## a function with a plain name, such as not or printf, is core.not and
+## core.printf as well. the ones used less often have no plain name and are
+## reached through core. only - core._and, core.integer? and the like. see
+## builtin_prims[] in lib/prim.c and pfinfos[] in mod/core.c.
+
+var fails checks
+fails := 0
+checks := 0
+
+fun chk(ok msg) {
+	checks := (+ checks 1)
+	if (not ok) {
+		fails := (+ fails 1)
+		printf "ERROR: %s\n" msg
+	}
+}
+
+## ----------------------------------------------------------------------------
+## a plain name and its core. name call the same function
+
+chk (eqv? (core.not true) (not true)) "core.not is not"
+chk (eqv? (core.not false) (not false)) "...for false too"
+chk (eqv? (core.nil? nil) (nil? nil)) "core.nil? is nil?"
+chk (eqv? (core.nil? 0) (nil? 0)) "...for a non-nil value too"
+chk (eqv? (core.eqv? 1 1) (eqv? 1 1)) "core.eqv? is eqv?"
+chk (eqv? (core.eql? "a" "a") (eql? "a" "a")) "core.eql? is eql?"
+chk (eqv? (core.nqv? 1 2) (nqv? 1 2)) "core.nqv? is nqv?"
+chk (eqv? (core.nql? "a" "b") (nql? "a" "b")) "core.nql? is nql?"
+chk (= (core.div -7 2) (div -7 2)) "core.div is div"
+chk (= (core.rem -7 2) (rem -7 2)) "core.rem is rem"
+chk (= (core.mdiv -7 2) (mdiv -7 2)) "core.mdiv is mdiv"
+chk (= (core.mod -7 2) (mod -7 2)) "core.mod is mod"
+chk (eql? (core.sprintf "%d" 12) (sprintf "%d" 12)) "core.sprintf is sprintf"
+
+fun vargs(a ...) {
+	return #[(core.va-count), (va-count), (core.va-get 1), (va-get 1)]
+}
+fun vchk() {
+	| r |
+	r := (vargs 1 2 3)
+	chk (= (core.basicAt r 0) 2) "core.va-count counts the variable arguments"
+	chk (= (core.basicAt r 0) (core.basicAt r 1)) "...as va-count does"
+	chk (= (core.basicAt r 2) 3) "core.va-get reaches a variable argument"
+	chk (= (core.basicAt r 2) (core.basicAt r 3)) "...as va-get does"
+}
+vchk
+
+## ----------------------------------------------------------------------------
+## the names that are reached through core. only
+
+chk (core._and true true) "core._and"
+chk (core._or false true) "core._or"
+chk (core.eqk? 1 2) "core.eqk? - two small integers are of one class"
+chk (core.nqk? 1 "a") "core.nqk?"
+chk (core.boolean? false) "core.boolean?"
+chk (core.character? 'a') "core.character?"
+chk (core.error? (sscanf "%q" "x")) "core.error?"
+chk (core.integer? 12345678901234567890) "core.integer?"
+chk (core.numeric? 1.5) "core.numeric?"
+chk (core.string? "s") "core.string?"
+chk (core.array? #[1]) "core.array?"
+chk (core.bytearray? #b[1]) "core.bytearray?"
+chk (core.dictionary? #{}) "core.dictionary?"
+chk (core.fun? (fun() { return 1 })) "core.fun?"
+chk (core.class? (core.classOf 1)) "core.class?"
+chk (not (core.integer? "1")) "a predicate answers false too"
+
+## the plain names are gone
+fun undeclared(f) {
+	| m |
+	m := nil
+	try { f } catch (e) { m := e }
+	return m
+}
+chk (eql? (undeclared (fun() { return (_and true true) })) "_and is undeclared") "_and has no plain name"
+chk (eql? (undeclared (fun() { return (_or true true) })) "_or is undeclared") "_or has no plain name"
+chk (eql? (undeclared (fun() { return (integer? 1) })) "integer? is undeclared") "integer? has no plain name"
+chk (eql? (undeclared (fun() { return (eqk? 1 1) })) "eqk? is undeclared") "eqk? has no plain name"
+
+if (= fails 0) { printf "OK: %d checks passed\n" checks } \
+else { printf "ERROR: %d of %d checks failed\n" fails checks }

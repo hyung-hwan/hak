@@ -1,0 +1,1088 @@
+HAK GRAMMAR
+===========
+
+Descriptive, not normative. This is the grammar as the current implementation
+actually accepts it, read out of lib/read.c and lib/comp.c. Where the code and
+this file disagree, the code is right and this file is stale.
+
+First written at commit 7d17783 (2026-11-07). Checked again in full against
+commit fd09bcd plus uncommitted work on 2026-12-23. That pass covered the
+removal of MLIST, the a:#b(...) send, the method definition rules, global
+"var", "$pragma explicit", and the top-level-only rule for named fun/class.
+The file now points at functions rather than line numbers, because the line
+numbers went stale too quickly.
+
+Written down because the grammar presently has no single home: it is spread
+across the lexer state machine, a set of flag bits on the reader's list stack,
+and about fifteen compile_xxx() functions. Each production below is tagged with
+where it is enforced, which is as much the point of the document as the
+productions themselves.
+
+    [L]  lexer      - lib/read.c, the flx_xxx() state functions
+    [R]  reader     - lib/read.c, feed_process_token() and the can_xxx_list()
+                      predicates, plus the arity checks in leave_list()
+    [C]  compiler   - lib/comp.c, the compile_xxx() functions
+
+A [C] tag means the rule is NOT checked until code generation. The reader
+produces a flat cons chain and the compiler re-parses it. That split is the
+source of most of the surprises collected in section 6.
+
+
+0. NOTATION
+-----------
+
+    X*          zero or more
+    X+          one or more
+    [X]         optional
+    X | Y       alternation
+    "..."       literal text
+    (* ... *)   comment
+    <<glued>>   the two items must be adjacent in the source with no
+                separator between them (lexer gap == 0)
+
+
+1. SHAPE OF THE WHOLE THING
+---------------------------
+
+Input is fed one character at a time and may be suspended between any two
+characters. The reader emits one cnode per top-level statement through the
+on_cnode callback; nothing waits for end of input.
+
+    program     = statement*                                            [R]
+    statement   = expression-seq statement-end                          [R]
+    statement-end
+                = ";" | EOL | (* the closing "}" of the enclosing block *)
+
+EOL is a token only when HAK_TRAIT_LANG_ENABLE_EOL is set, which bin/hak.c
+always sets. It ends a statement only when the innermost list is an
+auto-forged one; inside an explicit (), [] or #() a newline is ordinary
+whitespace. A {} block is the exception that looks like one: each statement
+inside it gets an auto-forged list of its own, so a newline there does end the
+statement, just as at the top level.
+
+A statement that does not already begin with a list opener gets an XLIST
+forged around it - auto_forge_xlist_if_at_block_beginning() in read.c. So
+
+    printf "%d\n" 10                is read as      (printf "%d\n" 10)
+
+and that is why a top-level expression already wrapped in parentheses calls
+its own result:
+
+    (printf "%d\n" 10)              is read as     ((printf "%d\n" 10))
+                                                 = printf("%d\n" 10)()
+
+
+2. LEXICAL GRAMMAR                                                    [L]
+------------------
+
+2.1 Character classes
+
+    space       = anything hak_is_ooch_space() accepts
+    binop-char  = "&" | "*" | "+" | "-" | "/" | "%" | "<" | ">"
+                | "=" | "@" | "|" | "~" | "!"
+    delim-char  = "(" | ")" | "[" | "]" | "{" | "}" | "|" | "," | "."
+                | ":" | ";" | "#" | '"' | "'" | "\" | space | EOF
+                (* plus the smart quotes when built with wide delimiters *)
+    lead-ident  = alpha | "_" | "-" | "?" | binop-char
+    ident-char  = alnum | "_" | "-" | "?" | binop-char
+
+Note that binop-char is a subset of lead-ident: the lexer reads "+" and "abc"
+with the same state and sorts them out at the end, in classify_ident_token().
+
+"|" is in both classes. As a delim-char it always forms a token of its own,
+HAK_TOK_VBAR, so it is never part of a longer binop: "|>" is "|" and ">",
+and "#|" is no symbol literal. The reader decides what a "|" token is - see
+3.5 and 6.5.
+
+2.2 Comments and continuations
+
+    comment     = ("##" | "#!") (* to end of line *)
+    continuation= "\" (* at end of line *)
+
+";" is NOT a comment. It is a statement separator - it sits in
+delim_token_tab[]. (The character switch in read.c still has a commented-out
+"case ';'" that once started a comment, marked for removal.)
+
+2.3 Words
+
+    word        = lead-ident ident-char*
+
+A word is then classified, in this order:
+
+    a. exact match against the keyword table  (classify_ident_token())
+         nil true false self super
+         class fun var do if elif else throw try catch
+         break continue for loop until while return revert
+         and or set set-r
+         (* "plus" too, if built with USE_KW_PLUS *)
+    b. all characters are binop-char
+         "->"  -> PIPOP
+         else  -> BINOP
+    c. some but not all characters are binop-char
+         liberal mode -> a bare string literal
+         otherwise    -> error "illegal identifier"
+    d. otherwise -> IDENT
+
+    dotted-ident= word ("." word)+                                      [L]
+
+A dotted identifier is a namespace path. Any segment may itself be a binop,
+which is what makes core.< and core.+ single identifiers. "self." and "super."
+prefixes mark the identifier as class-local access (CLA).
+
+Since 2446a28 the separator is only committed once a non-delimiter follows it
+(flx_plain_ident_dot()), so "a..<b" splits into a, ..< and b while
+"core.<" stays one word.
+
+2.4 Numbers
+
+    number      = decimal | radixed | prefixed
+    decimal     = digit+ ["." digit+]
+    prefixed    = "0x" hexdigit+                (* hexadecimal *)
+                | "0o" octdigit+                (* octal *)
+                | "0b" bindigit+                (* binary *)
+                | "0p" hexdigit+                (* smptr literal *)
+                | "0e" digit+                   (* error literal *)
+    radixed     = digit+ "r" radixdigit+        (* 2..36, e.g. 16rABCD *)
+
+A decimal with a fraction is HAK_TOK_FPDECLIT - FIXED POINT decimal, exact,
+not a binary float. A radixed or prefixed number never takes a fraction.
+
+A "." is only part of a number when a decimal digit follows it
+(flx_plain_number_dot()). "1." is therefore two tokens, 1 and ".", which is
+what lets "1..<2" be written without spaces. Outside a qlist the lone "." is
+then "prohibited dot".
+
+Signs: "+" and "-" start a SIGNED_TOKEN state and become part of the numeric
+literal when digits follow, otherwise they are binops.
+
+2.5 Quoted literals
+
+    string      = '"' char* '"'
+    character   = "'" char "'"
+    byte-string = ("b"|"B") '"' char* '"'
+    byte-char   = ("b"|"B") "'" char "'"
+    char-string = ("c"|"C") '"' char* '"'       (* same shape, char array *)
+    symbol      = '#"' char* '"'
+
+Escapes are backslash-based. When built with wide delimiters, the smart quotes
+U+201C/U+201D and U+2018/U+2019 are accepted as string and character quotes.
+
+2.6 Hash forms
+
+    "#["        array opener
+    "#b[" "#c[" byte array / character array opener
+    "#("        qlist (quoted list) opener
+    "#{"        dictionary opener
+    '#"'        symbol literal
+    "#\C"       character literal
+    "#\xHHHH" "#\uHHHH" "#\UHHHH"               unicode character
+    "#\backspace" "#\linefeed" "#\newline" "#\nul" "#\page"
+    "#\return" "#\rubout" "#\space" "#\tab" "#\vtab"
+    "#word"     symbol literal (bare form - used for attribute names)
+
+A symbol literal cannot be empty in either form. '#""' is "no valid character
+in symbol literal" and a lone "#" is "no valid character after hash sign". A
+symbol is a name, and the symbol table refuses an empty one.
+
+2.7 Delimiter tokens
+
+From delim_token_tab[]. Rows sharing a prefix must stay adjacent
+and every prefix must itself be a row, because find_delim_token_char() matches
+incrementally over a contiguous row range.
+
+    (  )  [  ]  {  }  |  ,  ;
+    .                   dot (qlist cdr marker only)
+    ..                  range step marker
+    ...                 variadic marker
+    ..<  ..<=  ..>  ..>=    range markers
+    :                   key/value, message send, class:method
+    :=                  assignment
+    ::                  starts the return variables in a parameter list,
+                        and the class variables in a class variable list:
+                        fun f(a :: p q)
+                        class X(a :: c d)
+    :::                 (reserved)
+
+"$(" is not in the table. "$" is not a delimiter character; the lexer enters
+the FLX_DOLLARED_IDENT state on it and turns "$(" into the DLIST opener there.
+The table's own comment for "::" says "superclass, class variables, class
+methods". Only the class variable part is true now. The compiler accepts "::"
+in two places: a fun parameter list (compile_fun()) and a class variable list
+(collect_vardcl_for_class()).
+
+2.8 Directives
+
+    "$include" string
+    "$include-once" string
+    "$pragma" "liberal" ("on" | "off")
+    "$pragma" "explicit" ("on" | "off")
+
+Dollar-prefixed, not hash-prefixed, and the second one is hyphenated. The
+spellings are in vocas[] and are matched by get_directive_token_type() out of
+the FLX_DOLLARED_IDENT state.
+
+"$pragma explicit on" makes a variable declaration mandatory. Assigning to a
+global name that no "var", "fun" or "class" declared is then "assignment to
+undeclared variable 'q'". The reader stamps each word with the mode its stream
+was in (HAK_CNODE_EXPLICIT), and the compiler reads the stamp, so the setting
+follows the source text and not the order of compilation. "$pragma liberal" is
+stamped the same way (HAK_CNODE_LIBERAL).
+
+"#include" is not a directive - it lexes as the bare symbol literal "include"
+and is then treated as a callee, giving "callable include not found" at run
+time. The comment block at the top of flx_hmarked_token() still lists
+"#include" among the hash forms; that line is stale. So are the "#x", "#o",
+"#b", "#e" and "#p" number forms listed there - the code for #x and #o is
+under "#if 0", and the number prefixes are "0x" etc. (2.4).
+
+Directives are handled out of band in feed_process_token(), before ordinary
+token processing, using frd->expect_include_file and frd->expect_pragma_item.
+
+"$" carries three unrelated jobs: it introduces a directive, "$(" opens a
+DLIST, and in liberal mode "$word" is an ordinary identifier
+(HAK_TOK_IDENT_DOLLARED). The TODO above vocas[] wants the directives moved off
+it so that "$" can be used for variable reference instead.
+
+
+3. READER GRAMMAR - LIST FORMATION                                    [R]
+----------------------------------
+
+The reader builds cons chains on an explicit stack (hak_rstl_t). Each frame
+carries a concode naming the list kind and a set of flag bits recording what
+punctuation is pending.
+
+3.1 List kinds
+
+    kind        opener  closer  meaning
+    ---------------------------------------------------------------
+    XLIST       (       )       call / general expression
+    DLIST       $(      )       read, but "not implemented" in the compiler
+    ALIST       (       )       assignment      - XLIST converted by :=
+    BLIST       (       )       binary operator - XLIST converted by a binop
+    RANGE       (       )       range           - XLIST converted by ..< etc
+    PLIST       (       )       pipeline        - XLIST converted by ->
+    BLOCK       {       }       statement block
+    TUPLE       [       ]       attribute list, multi-assignment lvalue
+    VLIST       |       |       variable declaration
+    ARRAY       #[      ]
+    BYTEARRAY   #b[     ]
+    CHARARRAY   #c[     ]
+    DIC         #{      }
+    QLIST       #(      )       quoted data
+
+ALIST, BLIST, RANGE and PLIST are not spelled differently from XLIST. They are
+XLISTs that changed concode partway through, when the reader saw the operator
+that identifies them.
+
+3.2 Glued call
+
+    call        = callee <<glued>> "(" argument* ")"                    [R]
+
+    a(1 2 3)        ->  (a 1 2 3)
+    a(1 2 3)(9)     ->  ((a 1 2 3) 9)
+    f()             ->  (f)
+
+Decided in feed_process_token(), in the HAK_TOK_LPAREN case, by five
+conditions together:
+
+    - the current token is "(" and the lexer gap is 0
+    - the current list already holds at least one item
+    - the PREVIOUS TOKEN ends a value - tok_ends_a_value(), which accepts
+      only IDENT, the dotted IDENT forms, ")", "]" and "}". A keyword is not a
+      value, so "if(c)", "while(c)", "catch(e)" and an anonymous "fun(x)" are
+      never calls of the keyword. The "(c)" of "if(c)" is still an ordinary
+      list, though, so it calls c - see 4.5.
+      One exception: a symbol literal is also accepted when the item before
+      the "(" is a bound message. That is what makes "a:#b(1)" and "a:#+(x)"
+      sends (see 3.3). A symbol literal alone is still not a callee, so
+      "#b(1)" is not a call.
+    - the head of the current list is not "fun" or "class", so the parentheses
+      in "fun a(x y)" and "class X(a b)" are parameters, not arguments
+    - no operator is pending (COMMAED, COLONED, COLONEQED, BINOPED, RANGED,
+      PIPOPED), so "b := (a + 10)" is not a call of b
+
+Testing the token rather than the preceding item is what keeps "f((g 1))"
+right: the inner "(" is glued to the outer "(", not to f.
+
+3.3 Bound message
+
+    boundmsg    = receiver ":" message                                  [R]
+
+    message     = identifier                    (* not a keyword: a:set(x) is
+                                                   "invalid message 'set'" *)
+                | symbol-literal                (* #b, #+ *)
+                | string                        (* parenthesised form only *)
+                | "(" expression ")"            (* computed selector *)
+
+Folded into a single HAK_CNODE_BOUNDMSG item in chain_to_list(), so a glued
+"(" after it needs no rule of its own - a(1) and a:b(1) take the same path.
+Both come out as an XLIST, (a 1) and (a:b 1). The compiler tells them apart
+by the type of the head: compile_cons_xlist_expression() hands a list whose
+head is a BOUNDMSG to compile_cons_send_expression().
+
+    (a:b arg...)        send b to a with arg...
+    a:b(arg)            same
+    a:#b(arg)           same - the message is a symbol literal
+    a:#+(x)             send the binary selector + - see below
+    (a:"b" arg)         a string message. a:"b"(arg) is not a call, because
+                        a string does not take a glued "("
+    (a:(pick) arg)      the message is what (pick) answers
+    a:(pick)(arg)       same
+    a:b                 as a whole statement: sent with no arguments, because
+                        the statement is the auto-forged XLIST (a:b)
+    k := a:b            in a value position: "message 'b' bound but not sent -
+                        write (a:b) or a:b()", from compile_object()
+
+A binary selector may not follow the colon directly: "a:+(x)" is "prohibited
+binary selector '+'". The symbol literal "#+" is the way to name one after a
+colon, so "a:#+(x)" and "(a:#+ x)" both mean "(a + x)".
+
+A bound message may not be a receiver: "a:b:c" is refused with advice to write
+"(a:b):c".
+
+History: a send used to be a list kind of its own, MLIST, opened by "(:" and
+holding the receiver and the message as two separate items, (a b 1). A glued
+"(" moves only the last item into the call list, so a:b(1) would have taken
+just "b" as the callee and needed a rule of its own. MLIST and "(:" have been
+removed. The single BOUNDMSG item is what replaced them.
+
+Exception: when the head of the list is "fun" or "class", a colon is NOT a
+bound message. It separates a class name from a method name, or a class name
+from its superclass (can_colon_list() returns 2).
+
+The test looks at the head of the CURRENT list only. So an anonymous class
+with a superclass works as a statement, "class :Object (a) { }", but not as an
+rvalue. In "k := class :Object (a) { }" the head is k, and the colon is
+"prohibited colon". The rvalue is folded into its own list only later, in
+leave_list(). Wrap it by hand: "k := (class :Object (a) { })".
+
+3.4 Operators that convert the list
+
+    assignment  = lvalue ":=" rvalue                                    [R]
+    lvalue      = identifier | "[" identifier ("," identifier)* "]"
+    rvalue      = expression+
+
+Allowed only after the first item of an XLIST, which becomes an ALIST.
+
+The rvalue is everything from ":=" to the end of the ALIST. When that is more
+than one item, leave_list() folds it into an XLIST of its own, so an assignment
+always holds exactly two items:
+
+    a := 20                     ->  (a := 20)             one item, left alone
+    a := f 1 2                  ->  (a := (f 1 2))
+    a := (f 1 2)                ->  (a := (f 1 2))        the same tree
+    a := f(1) 2                 ->  (a := ((f 1) 2))
+    a := if (> 1 2) 10 else 20  ->  (a := (if ...))
+    [x,y] := f 9                ->  ([x,y] := (f 9))
+
+A single item is deliberately not wrapped - "(a := (20))" would call 20, and
+the parenthesised form would stop meaning the same as the bare one.
+
+This is the same rule the auto-forged statement list follows, and it is what
+lets a keyword form sit in the rvalue position at all: without the fold the
+reader leaves "if" and "fun" splayed out as siblings of the lvalue, and the
+compiler rejects them (see 6.1).
+
+There is consequently no "too many rvalues" error any more. A folded rvalue
+whose head is not callable is caught later, as "invalid callable".
+
+    binop-expr  = operand binop operand                                 [R]
+
+Allowed only after the first item of an XLIST, which becomes a BLIST. There is
+NO OPERATOR PRECEDENCE - the note in can_binop_list() says so outright,
+because binary operators are message sends with no predefined meaning. Chains
+fold left by wrapping: "1 + 2 + 3" becomes ((1 + 2) + 3), built by rewriting
+the list head in place, also in can_binop_list(). The operators need not be
+the same, so "2 + 3 * 4" is ((2 + 3) * 4). Exactly three items per level; an
+operand with no operator before it is "redundant operand", as in "1 + 2 3".
+A binop that is not the second item is "prohibited binary selector", as in
+"1 2 + 3".
+
+    range       = from marker to [".." step]                            [R]
+    marker      = "..<" | "..<=" | "..>" | "..>="
+
+Allowed only after the first item of an XLIST, which becomes a RANGE. The
+markers stay in the list, so a complete range holds 3 or 5 items, checked in
+leave_list(). ".." is accepted only after a complete range, which
+is what rejects a bare "(10 .. 20)".
+
+    pipeline    = stage "->" stage ["->" stage]                         [R]
+
+XLIST becomes PLIST. Two or three stages. The reader accepts it, but the
+compiler does not: compile_cons_plist_expression() reports "internal error -
+piping expression not implemented". Its design notes are a comment block in
+that function.
+
+3.5 Separators
+
+    ","     in a glued call, and in ARRAY, BYTEARRAY, CHARARRAY, DIC, TUPLE,
+            VLIST, a declaration list and after "var". mandatory as the
+            element boundary in the first five. optional in the rest, which
+            hold names, but one style per list - see 3.5.1
+    "."     only in QLIST, as the cdr marker: #(1 2 . 3)
+    "|"     opens and closes a VLIST; may hold only identifiers and commas,
+            may not nest, and is prohibited inside a data list. a "|" that
+            follows an operand is the binary selector instead - see 6.5
+
+3.5.1 The comma and comma runs                                        [R]
+
+In a glued call and in ARRAY, BYTEARRAY and CHARARRAY the comma is the ONLY
+element boundary. Whitespace joins items into one element rather than
+separating two. Each run of items between two commas is one element, and a run
+of more than one item is folded into an XLIST by fold_comma_runs() (read.c). A
+list with no comma in it at all is one run, hence one element.
+
+    f(a, b, c)              -> (f a b c)                  runs of one
+    f(a, b c)               -> (f a (b c))                a run of two
+    f(a b c)                -> (f (a b c))                no comma, one run
+    f(if (c) 1 else 2, 3)   -> (f (if (c) 1 else 2) 3)
+    f(fun(q){ ... }, 40)    -> (f (fun (q) { ... }) 40)
+    #[ if (c) 1 else 2, 3 ] -> #[ (if (c) 1 else 2) 3 ]
+
+A run of one item is left alone, exactly as the rvalue of ":=" is - wrapping it
+would turn f(a, b) into f((a) (b)) and call a and b.
+
+Nothing is rejected by this rule; it decides a MEANING. "#[1 2 3]" is not an
+error, it is the one-element array holding whatever the call (1 2 3) answers -
+in that case a compile-time "invalid callable '1' in function call".
+
+A comma right before the closer terminates the last element instead of
+separating it from a missing one. leave_list() accepts it wherever a comma is
+accepted at all - can_comma_list() has already refused a comma anywhere else,
+so no further test is needed:
+
+    f(a, b,)                -> (f a b)
+    #[ 1, 2, ]              -> #[ 1 2 ]
+    #{ 1:2, }               -> #{ 1 2 }
+
+It still has to sit at an element boundary. In a dictionary that means after a
+value, so "#{ 1:2, 3, }" and "#{ 1:2, 3:, }" are both caught at the comma.
+
+A trailing comma changes nothing else. It used to carry a second job - marking
+a lone element that spanned several items, as in "f(a b c,)" - which a
+comma-delimited list no longer needs, since "f(a b c)" is that one argument
+already.
+
+The callee of a glued call shares the list with the arguments, so it is an
+element of its own and is never folded with the first argument. That is what
+the skip_head argument of fold_comma_runs() is for.
+
+Four exclusions, all deliberate:
+
+    - a plain XLIST. A comma is taken in the GLUED call form only, so "f(a, b)"
+      works and "(f a, b)" stays the error it has always been. The glued list
+      is marked CALL_ARGS when it is created (read.c, the HAK_TOK_LPAREN case).
+      The whitespace form "(f a b)" keeps its items as separate operands - it
+      is the Lisp-shaped call and it is not comma-delimited at all.
+
+    - DIC. Its items alternate between keys and values and the colon already
+      carries that structure, which a run has no way to express. A dictionary
+      is separator-delimited instead - see 3.5.2. This is about the RUN only;
+      the trailing comma above is accepted in a dictionary as well.
+
+    - TUPLE, VLIST and "var". They take a comma but fold nothing, because
+      they hold names rather than expressions - the lvalues of
+      "[a, b] := (f 1)", the attribute lists of "class[#final #varying] X ..."
+      and "fun[#ci] make(a b)", the local variables of "| a, b |" and the
+      globals or class-level variables of "var a, b". A run of names has no
+      second reading to fold into, so the comma there is optional
+      punctuation and "[a b]" and "[a, b]" name the same two things.
+      takes_comma() admits TUPLE and VLIST; folds_comma_runs() does not. The
+      XLIST that "var" heads is a plain XLIST, so chain_to_list() marks it
+      with decl_kind DECL_LIST_FOR_VAR and can_comma_list() admits a comma
+      there once a name has been seen - "var, a" and "var(#class), a" are
+      "prohibited comma".
+
+      Optional does not mean mixed. The first two items fix the style, and
+      the rest of the list must follow it:
+        [a b c]             ok - space style
+        [a, b, c]           ok - comma style
+        [a, b, c,]          ok - a trailing comma belongs to the comma style
+        [a,]                ok - one item fixes no style
+        [a, b c]            "no comma before 'c' in comma-separated tuple"
+        [a b, c]            "comma prohibited in space-separated tuple"
+        [a b,]              the same - the space style takes no comma at all
+        | a, b c |          "no comma before 'c' in comma-separated variable
+                            declaration"
+        | a b, c |          "comma prohibited in space-separated variable
+                            declaration"
+        var a, b c          the same messages as the VLIST
+      The style is kept in decl_state as DECL_LIST_SEP_COMMA or
+      DECL_LIST_SEP_SPACE. A TUPLE is checked in chain_to_list() as each item
+      is added, because an item may be "self.x" or a nested list. A VLIST,
+      a declaration list and a "var" list hold names only and are checked
+      token by token in check_decl_token(), through check_decl_sep() at a
+      name and check_decl_comma() at a comma. Either way a comma in the
+      space style is refused at the comma itself. An EOL is ignored in a
+      TUPLE, a VLIST and a declaration list, so a list split over lines is
+      in whichever style its separators show. A "var" statement is
+      auto-forged and has no closer, so the EOL ends it like any other
+      statement - except right after a comma. A comma at the end of a line
+      waits for the next name, so the EOL case in feed_process_token()
+      ignores the EOL while the "var" list is COMMAED:
+        var a,              ok - declares a, b and c
+            b,
+            c
+        var a,;             ok - a trailing comma; ";" still ends it
+        class X { var a,    ok - so does the closing "}"
+        }
+        var a               "prohibited comma" at the ",". The EOL has
+            , b             ended the statement already, so the comma
+                            leads a new one.
+      What comes after the line break must be a name, so "var a," followed
+      by a line holding "fun f() {}" or "1" is "invalid variable name" there.
+      Before, the EOL ended the statement at the comma, the next line became
+      an expression and the mistake showed only at run time - "b is
+      undeclared". A "var a," at the end of the input is "premature end of
+      input", with or without the final line break.
+
+    - the parameter list of "fun f(a b)" and the variable list of
+      "class X: Y (a b)". Neither is identified by the opener - "fun f (a b)"
+      and "class X: Y(a b)" are the same declarations - so the reader tells
+      them apart by position. A list holding a "fun" or "class" keyword is
+      marked DECL_PENDING until an XLIST or a block follows the keyword, and
+      the next "(" opens a DECL_LIST (see chain_to_list() and the
+      HAK_TOK_LPAREN case). A declaration list takes a comma but folds
+      nothing, like a TUPLE, because it holds names. The comma is optional:
+      "fun f(a b)" and "fun f(a, b)" declare the same two parameters. The
+      checks that would make it mandatory are written in chain_to_list()
+      but disabled with "#if 0". These comma rules hold:
+        - one style per list, as in a TUPLE above. "..." counts as a name,
+          so "fun f(a, b ...)" is "no comma before '...'". The message names
+          what is being declared - argument, return variable, instance
+          variable or class variable.
+        - "::" starts the count over, so each side picks its own style:
+          "fun f(a, b :: p q)" and "class X(a b :: c, d)" are fine, while
+          "fun f(a :: p, q r)" is "no comma before 'r' in comma-separated
+          return variable declaration".
+        - a comma right before "::" is allowed in the comma style, as in
+          "fun f(a, b, :: p)". The space style takes no comma at all, so
+          "fun f(a b, :: p)" is "comma prohibited".
+        - a comma right after "::" is "prohibited comma", because "::" is a
+          separator of its own: "fun f(a :: , p)", "class X(a :: , c)".
+        - a glued "(" inside a declaration list is not a call. It opens a
+          nested list, which the compiler rejects: "class X(a, b(c))" is
+          "nested list not allowed in class variable declaration".
+
+So the rule is not "which bracket" but "is this a collection or an argument
+list". Four shapes, two readings:
+
+    #[a b]        one element - the call (a b)
+    f(a b)        one argument - the call (a b)
+    (f a b)       two operands
+    fun f(a b)    two parameters
+
+This is what gives a keyword form an extent in argument and element position.
+It costs the reader no knowledge of any keyword: the comma is the boundary,
+supplied by whoever wrote the call.
+
+3.5.2 The dictionary is separator-delimited                           [R]
+
+A dictionary does not fold runs, so it does not get its element boundaries
+from a run. It gets them from punctuation, and the punctuation is mandatory:
+every element after the first needs a ":" or a "," before it.
+
+    #{ 1:2, 3:4 }           ok
+    #{ 1:2, }               ok - trailing comma, see 3.5.1
+    #{ }                    ok
+    #{ 1 2 3 4 }            "no separator between dictionary elements"
+    #{ 1 2, 3 4 }           the same, caught at the second item
+
+The ":" separates a key from its value and the "," separates one pair from the
+next, so a comma is legal only at a pair boundary - after a value, never after
+a key. "#{ 1,2,3,4 }" is "prohibited comma". Taken together these two rules
+make the colon mandatory: there is exactly one way to spell a dictionary.
+
+chain_to_list() refuses any item in a DIC list that no separator introduced.
+It checks the list's concode, so the rule holds from the moment the list is
+opened. The flag used to be switched on by the first colon instead, which
+admitted a second, colon-free spelling - "#{1 2 3 4}" - alongside the first,
+and the two could not be mixed. That spelling is gone.
+
+A glued call is let past the check. It is not a new element but the one that
+was already there: "#{ 1: g(2) }" chained "g" while the colon was pending, and
+the "(" then took that cell away to build the call. What comes back replaces
+it, so the separator that admitted it has already been seen.
+
+3.6 What the reader does NOT check
+
+Everything in section 4. The reader will happily build
+
+    (printf "%O\n" fun (x) {x})
+
+from 'printf "%O\n" fun(x){x}'. That fun is not the head of its list is not
+noticed until compile_object() reaches its default arm, which says "'fun'
+prohibited in this context".
+
+
+4. COMPILER GRAMMAR - SPECIAL FORMS                                   [C]
+-----------------------------------
+
+A keyword is a special form only when it is the CAR of an XLIST. The dispatch
+is compile_cons_xlist_expression(). Anywhere else the keyword
+cnode falls through to compile_object()'s default arm and is rejected with
+"'X' prohibited in this context".
+
+Because the reader has already flattened everything, each form below parses
+itself out of the surrounding cons chain.
+
+4.1 Bodies
+
+    body        = expression                                            [C]
+
+Exactly one expression, enforced by check_block_expression_as_body(). It
+need not be a block - "fun(x) (+ x 1)" is legal - but a
+second expression is "redundant expression prohibited after 'X' body". A
+variable declaration may not be a body. For "class" the body must be a {} block.
+
+4.2 Functions
+
+    fun-def     = "fun" [attr-list] [fun-name] arg-list body
+    fun-name    = name | class-name ":" name
+    name        = identifier | binop | (* a string that spells a binop,
+                                          after a colon only *)
+    attr-list   = "[" "#" attr-name+ "]"
+    attr-name   = "class" | "c"                 (* class method *)
+                | "classinst" | "ci"            (* class instantiation method -
+                                                   stored on both the class side
+                                                   and the instance side *)
+                | "rebind"                      (* named plain function only *)
+    arg-list    = "(" param* ["..."] ["::" retvar*] ")"
+                    (* an optional comma between items, one style on each
+                       side of "::" - see 3.5.1 *)
+
+    fun f(a b) { ... }
+    fun (a b) { ... }                   (* anonymous *)
+    fun[#ci] f(a b) { ... }             (* only inside a class body *)
+    fun Shape:area() { ... }            (* out-of-class method definition *)
+    fun f(a ...) { ... }                (* variadic *)
+    fun f(a :: p q) { ... }             (* multiple return variables *)
+
+No attribute is usable on an anonymous function: #c and #ci need a method,
+and #rebind needs a name. An out-of-class "class:name" definition is
+prohibited inside a class initialization context. Parsed by compile_fun().
+
+A NAMED function may be defined only at the top level (the global init
+scope). Inside a function body, "fun h() { }" is "prohibited definition of
+named function 'h'". An anonymous function may appear anywhere. A named
+function binds a global name, so a second "fun f" for the same name, or a
+"fun f" over a name that "var" or "class" already took, is a compile-time
+"duplicate definition of function 'f'". A kernel primitive is protected the
+same way ("prohibited redefinition of primitive").
+
+"#rebind" is the way past that rule. It lets a named plain function take over
+a global name that is already bound, a primitive included. It is rejected on a
+method and on an unnamed function.
+
+Rules for a method:
+
+    - a method named by a binary selector takes exactly one parameter, for
+      every method kind - plain, #c and #ci. "x + y" always sends one
+      argument, whichever side the method is on. Checked in compile_fun().
+
+    - one class body may not define the same name twice on the same side.
+      #c takes the class side, a plain method the instance side, and #ci
+      both. So "fun f" and "fun[#c] f" may sit together, but "fun +" and
+      "fun[#ci] +" may not. Checked by check_dup_method_in_class_body().
+
+    - replacing a method that already exists is still allowed in two places
+      the compiler cannot see across: a "class[#reopen]" body (4.3) and an
+      out-of-class "fun X:f" definition. The VM only logs "redefined method"
+      as a warning.
+
+4.3 Classes
+
+    class-def   = "class" [attr-list] [class-name] [":" superclass]
+                  [var-list] block
+    var-list    = "(" ivar* ["::" cvar*] ")"
+                    (* an optional comma between names, one style on each
+                       side of "::" - see 3.5.1 *)
+    attr-name   = "b"|"byte" | "c"|"char"|"character"
+                | "hw"|"halfword" | "w"|"word"
+                | "v"|"var"|"varying"
+                | "final" | "limited" | "immutable" | "uncopyable"
+                | "reopen"                      (* add to an existing class *)
+
+    class Point(x y) { ... }
+    class Point: Object(x y) { ... }
+    class[#b] Blob() { ... }
+    class(x y) { ... }                  (* anonymous *)
+    class X(a b :: c d) { ... }         (* c and d are class variables *)
+    class X(a, b :: c, d) { ... }       (* the same, with commas *)
+    class X(:: c d) { ... }             (* class variables only *)
+    class Y { ... }                     (* no variable list at all *)
+
+Parsed by compile_class(), attributes by check_class_attr_list(), and the
+variable list by collect_vardcl_for_class(). The names before "::" are
+instance variables and the names after it are class variables. This mirrors
+the parameter list of a fun, where "::" starts the return variables.
+
+    - "::" may appear at most once: "class A(a :: b :: c)" is "duplicate '::'
+      in class variable declaration".
+    - "class X(a ::)" is accepted and declares no class variable.
+    - a nested list is rejected: "class A(a, (b))" is "nested list not
+      allowed in class variable declaration".
+
+The class variables used to be written as a nested group, "class X(a b (c
+d))". Groups could appear more than once and in any position. That form is
+gone. All instance variables now come first and all class variables follow
+"::". Nothing was lost, because instance and class variables live in separate
+slots and their interleaving never had a meaning.
+
+A NAMED class may be defined only at the top level, like a named function
+(4.2). Inside a function body it is "prohibited definition of named class".
+Its name may not already be taken by "var", "fun" or another "class" - that is
+"duplicate name 'A' for class" - unless the class is reopened (below).
+
+"class[#reopen] X { ... }" adds to the class X already holds instead of making
+a new one. The class object is kept, because instances carry it in their brand
+and subclasses captured it as their superclass. Its shape must stay the same -
+the same superclass and the same variables - or the VM refuses the reopening.
+A method defined in a reopened body replaces one of the same name, which is
+the point of it in an interactive session.
+
+4.4 Variable declaration
+
+    var-decl    = "var" [var-attr] names                                [C]
+    var-attr    = "(" "#" ("class" | "c") ")"   (* parentheses, not [ ] *)
+    vlist       = "|" [names] "|"                                       [R]
+    names       = identifier+
+                | identifier ("," identifier)* [","]
+                    (* one style per list - see 3.5.1 *)
+
+"var" means different things by where it stands (compile_var()):
+
+    - at the top level it declares global variables: "var a b" or
+      "var a, b". In the comma style a comma at the end of a line carries
+      the names on to the next line - see 3.5.1. A name
+      already declared is "duplicate global variable 'a'". No attribute is
+      taken here.
+    - in a class body it declares instance variables, or class variables
+      with "var(#class)" or "var(#c)". "var[#class]" is not the spelling.
+    - anywhere else it is "'var' prohibited in this context".
+
+"| a b |" declares local variables at the start of a block - a {} body. At the
+top level it is "variable declaration disallowed", and in a class body it is
+"variable declaration disallowed in class init scope".
+
+4.5 Control flow
+
+    if-expr     = "if" condition body
+                  ("elif" condition body)*
+                  ["else" body]
+    while-expr  = "while" condition body
+    until-expr  = "until" condition body
+    loop-expr   = "loop" body
+    for-expr    = "for" identifier range body
+    do-expr     = "do" expression*
+    try-expr    = "try" body "catch" "(" identifier ")" body
+    throw-expr  = "throw" expression
+    break-expr  = "break"                       (* no argument *)
+    continue-expr = "continue"                  (* no argument *)
+    return-expr = "return" [expression]
+    revert-expr = "revert" [expression]
+
+"elif", "else" and "catch" may follow a body; nothing else may. The exception
+is encoded in check_block_expression_as_body()'s for_what argument.
+
+A condition is one ordinary expression, not a parenthesised header. So
+"if (c) ..." and "while (c) ..." CALL c, because "(c)" is a call list. Write
+"if c ..." for a plain value. The "(e)" after "catch" is different: it is
+required, and it names the exception variable ("improper exception variable
+for 'catch'" otherwise).
+
+"break" and "continue" take nothing: "break 3" is "excessive argument to
+'break'".
+
+"for" requires its second item to be a RANGE list specifically - a plain XLIST
+there is "range expression expected" (compile_for()).
+
+"return" must not carry a value when the enclosing function declared return
+variables with "::".
+
+"do" exists to evaluate a series of expressions without the first one being
+treated as a callee:
+
+    1 2 3                   (* error - 1 is not callable *)
+    do 1 2 3                (* 1, 2, 3 evaluated in order *)
+
+4.6 Logical forms
+
+    and-expr    = "and" expression+              (* short circuit *)
+    or-expr     = "or" expression+               (* short circuit *)
+
+compile_and() and compile_or(). Each expression after the first is preceded
+by HAK_CODE_JUMP_FORWARD_IF_FALSE (and) or HAK_CODE_JUMP_FORWARD_IF_TRUE (or)
+and a pop, so evaluation stops at the deciding expression and its value is
+the answer - (and 1 2 3) is 3, (or false false 7) is 7. Only false counts as
+false: the "if true" jump tests "!= false", so nil is true and (or nil 1) is
+nil. "and" or "or" with no expression is "no expression specified in 'and'".
+
+A single expression is its own answer - (and x) and (or x) are x. (or x)
+used to trip the assertion "cf->operand != HAK_NULL" in compile_or_p1(),
+because compile_or() pushed COP_COMPILE_OR_P1 without the "if (obj)" test
+that compile_and() has. t/bool-01.hak covers it.
+
+The function counterparts are core._and and core._or (hak_pf_and() and
+hak_pf_or() in prim.c, registered by the core module only). They are
+ordinary primitives: every argument is evaluated before the call, two or
+more are required, each must be true or false ("boolean parameter expected"
+otherwise), and the answer is true or false. They keep the underscore
+because "and" and "or" are keywords - a keyword is refused as a segment of a
+dotted name (wrap_up_plain_ident(), "wrong multi-segment identifier"), so
+core.and cannot be written. The messages & and | of True and False are the
+other way to evaluate both sides.
+    set-expr    = "set" lvalue expression
+    set-r-expr  = "set-r" lvalue+ expression
+
+":=" would be sugar for these, but TRANSFORM_ALIST is NOT defined anywhere in
+the tree, so that whole rewrite (the "#if defined(TRANSFORM_ALIST)" blocks in
+leave_list()) is dead code. The ALIST reaches the compiler intact and is
+handled by compile_cons_alist_expression(), which dispatches to the same emitters as "set"/"set-r".
+
+4.7 Calls and sends
+
+    call        = "(" callee argument* ")"
+    send        = "(" receiver ":" message argument* ")"   (* XLIST, BOUNDMSG head *)
+                | receiver ":" message <<glued>> "(" argument* ")"
+                | "(" receiver binop operand ")"           (* BLIST *)
+    spread      = "..."                          (* last argument only *)
+
+The first two are the same XLIST once read - see 3.3. Both kinds of send are
+compiled by compile_cons_send_expression(). The old "(:" receiver ... form is
+gone along with MLIST.
+
+"..." as the final argument pushes the active context and SPREADs this
+function's own variadic arguments plus their count. Anywhere else it is
+"'...' allowed only as the last argument". In the glued form it needs its own
+comma like any other argument: "g(a, ...)". "g(a ...)" would fold "a ..." into
+one run, the call (a ...).
+
+
+5. DATA LITERALS
+----------------
+
+    array       = "#[" [element ("," element)* [","]] "]"
+    bytearray   = "#b[" [element ("," element)* [","]] "]"
+    chararray   = "#c[" [element ("," element)* [","]] "]"
+    dictionary  = "#{" [key ":" value ("," key ":" value)* [","]] "}"
+    qlist       = "#(" element* ["." element] ")"
+    tuple       = "[" [item+ | item ("," item)* [","]] "]"
+                    (* one style per tuple - see 3.5.1 *)
+
+A QLIST is pure data. Keywords inside one are rejected, not quoted:
+"#(1 fun 2)" is "'fun' prohibited in this context".
+
+A TUPLE is used for attribute lists and for multi-value assignment lvalues.
+In a value position it is "tuple disallowed".
+
+A data list is printed with commas, so that "%O" output reads back as the
+same value (hak_fmt_object() in print.c):
+
+    #[1, 2, 3]              printed as      #[1, 2, 3]
+    #b[1,2,3]               printed as      #b[1, 2, 3]
+    #c['a','b']             printed as      #c['a', 'b']
+    #{1:2, 3:4}             printed as      #{1: 2, 3: 4}
+    #[1] #[] #{}            printed as written - nothing to separate
+
+The dictionary puts ": " between a key and its value and ", " between pairs.
+Its pairs come out in bucket order, not source order. A QLIST takes no comma,
+so "#(1 2 . 3)" still prints with spaces, and so does a cons list. JSON output
+("%J") keeps its own compact separators: "[1,2]" and "{"a":1,"b":2}".
+
+The items print so that they read back too:
+
+    #abc                    printed as      #abc
+    #"a b"                  printed as      #"a b"   - the bare form cannot
+                                                       spell it
+    '\''                    printed as      '\''
+    #c['a', '\n']           printed as      #c['a', '\n']
+    0pFC                    printed as      0pFC
+    0e12                    printed as      0e12
+
+A symbol prints with its "#", or it would read back as a variable. A name that
+the bare form "#word" cannot spell is quoted. A character escapes the single
+quote that would end its literal. This holds wherever %O is used, so a value
+in an error message shows the same way - "receiver immutable - #xbc". A
+selector in "unable to send X to Y" is a name, not a value, and is printed
+without the "#".
+
+A pointer and an error value print in their "0p" and "0e" literal forms
+(2.4). A pointer used to print as "#pFC", which reads back as a symbol. An
+error value printed as "#INSTANCE OF Error", because the Error kernel class
+had no brand and the printer never reached its error case.
+
+JSON has no symbol or character type, so "%J" prints both as strings:
+"#[#abc, 'a']" is ["abc","a"] and "#c['a', 'b']" is ["a","b"].
+
+A quoted list prints as a JSON array too: "#(1 2 3)" is [1,2,3]. JSON has no
+pair, so the tail of a dotted list prints as the last item. "#(1 2 . 3)" is
+also [1,2,3], and the two cannot be told apart in JSON.
+
+JSON spells nil as null: "#[nil, true]" is [null,true]. The empty list "#()"
+is nil, so it is null too.
+
+A JSON object key must be a string. A string, a symbol or a character key
+already prints as one. Any other key prints in JSON as usual, and that text
+becomes the string: "#{1: 2}" is {"1":2} and "#{nil: 1}" is {"null":1}.
+JavaScript and Python turn a number key into a string the same way. The
+quotes and backslashes in the key's text are escaped, so a character array
+key "#c['a', 'b']" is "[\"a\",\"b\"]". The printer prints the key with a
+nested call into an output that escapes (print_json_key() in print.c). Each
+call keeps its own part of the printing stack for that reason.
+
+A string in JSON uses JSON escapes. JSON has only \" \\ \b \f \n \r and \t
+as short escapes, so any other control character is \u00XX: "a\vb" is
+"a\u000Bb" and "\0" is "\u0000". "%O" keeps the hak escapes "\v" and "\0".
+The same goes for a character and a symbol, which are strings in JSON.
+
+JSON has no byte string either, so b"xy" is the string "xy". A byte of 0x80
+and above is \u00XX: b"\xEC" is "\u00EC". A byte string can hold any byte,
+and the bytes as they are could make the output invalid UTF-8. Each \u00XX
+maps back to the one byte, so nothing is lost. A reader still sees each byte
+as one character, so UTF-8 text in a byte string does not come out as that
+text - b"\xEC\x95\x88" is "\u00EC\u0095\u0088", not the Korean character
+the three bytes encode.
+
+"%O" escapes a byte of 0x80 and above as \xNN, so b"\xEC" prints as
+b"\xEC" and reads back. It used to print the lone byte as it was in a build
+whose ooch is a wide character, which neither read back nor was valid UTF-8.
+
+
+6. KNOWN AMBIGUITIES, QUIRKS AND GAPS
+-------------------------------------
+
+Collected so that a future rewrite knows what it has to reproduce or decide
+to drop.
+
+6.1 Keywords have no extent of their own
+
+A special form is recognised only as the car of an XLIST, and it consumes the
+remainder of that list. There is no production that says how far "fun" reaches,
+so it cannot appear anywhere a value may appear:
+
+    x(fun(q) { ... } 40)        redundant expression prohibited after 'fun'
+                                body - one run, so fun reaches to the 40
+    x(fun(q) { ... }, 40)       works - see 3.5.1, the comma run
+    x(fun(q) { ... },)          works - see 3.5.1, the trailing comma
+    q := fun(x) { ... }         works - see 3.4, the rvalue fold
+    printf "%O\n" fun(x){x}     'fun' prohibited in this context
+
+The workaround everywhere else is explicit parentheses, which supply the
+missing extent by hand:
+
+    x((fun(q) { ... }) 40)
+    printf "%O\n" (fun(x){x})
+
+This is the single biggest consequence of splitting the grammar across the
+reader and the compiler. The extent of "fun" is in fact deterministic -
+[attrs] [name [: name]] arglist body, with the body exactly one item - so the
+reader could delimit it. "class" has the same problem with looser rules.
+
+Two positions are already fixed, and neither needed the reader to learn
+anything about keywords - both reuse a boundary the input already carried:
+
+    - the rvalue of ":=" (3.4), which closes where the ALIST closes
+    - a comma-delimited element (3.5.1), which closes at the next comma, or,
+      when it is the only element, at a trailing comma before the closer
+
+What is left is the position with no boundary at all: an un-comma'd argument
+list, and the operand of "return", "throw" or "do". Those need a reader that
+can count a keyword's operands, which for "fun" is [attrs] [name [: name]]
+arglist body and is perfectly determinate.
+
+6.2 Parenthesising a statement calls its result
+
+See section 1. "(printf "x")" is printf("x")(), not printf("x"). Correct per
+the auto-forge rule, and a regular source of confusion.
+
+6.3 No operator precedence
+
+By design - a binary operator is a message send with no predefined meaning, so
+there is nothing to assign precedence to (see can_binop_list()). Chains fold
+left whatever the operators are, so "(2 + 3 * 4)" is ((2 + 3) * 4), which is
+20, not 14. Nothing warns about it. Parenthesise the part that must go first:
+"(2 + (3 * 4))".
+
+6.4 The flag encoding is full
+
+hak_rstl_t.flagv reserves the low 16 bits for flags and the high 16 for the
+concode. All sixteen flag bits are in use (enum list_flag_t). The last two went
+to the declaration lists: DECL_LIST marks the parameter list of a fun and the
+variable list of a class, and DECL_PENDING marks a list holding a 'fun' or
+'class' that still waits for its declaration list. Bit 9, which DECL_PENDING
+took, was freed when the JSON flag went away. Any new piece of
+pending-punctuation state now needs a flag retired or the encoding widened.
+
+6.5 The same punctuation means different things by position
+
+    ":"     dictionary key separator
+          | bound message - a:b
+          | class name / method name separator, after "fun"
+          | superclass marker, after "class"
+    "."     namespace separator inside an identifier
+          | decimal point inside a number
+          | cdr marker inside a qlist
+    "|"     binary selector, after an operand: (a | b), fun X: | (o)
+          | variable declaration delimiter, at the beginning of a block
+    "("     grouping
+          | call, when glued to something that ends a value, or to the
+            symbol literal of a bound message (a:#b(1))
+          | parameter list, after fun
+          | variable list, after class
+          | exception variable, after catch
+            (after if/while/until it is an ordinary call list - see 4.5)
+
+Each is resolved by a local test - the list head, the pending flags, the
+previous token type, the lexer gap - rather than by a grammar.
+
+For "|", the test is the current list (the HAK_TOK_VBAR case of
+feed_process_token()). If it already holds an item and is not a block, the
+"|" follows an operand and is read as a binop, with the same rules as any
+other - "x := | 1" and "(1 || 2)" are "prohibited binary selector '|'". In a
+block, the item before it is a whole statement or a VLIST, so the "|" starts
+something new: a VLIST if only VLISTs precede it, and "variable declaration
+disallowed" otherwise. At the top level and at the start of a list it is
+also "variable declaration disallowed".
+
+6.6 Checks that are now unreachable
+
+The "blank segment after '...'" check in flx_plain_ident() cannot fire since
+2446a28, because at any delimiter the current segment holds at least one
+character. Left in place as a defensive guard; no test covers it.
+
+6.7 A call before a #rebind is still checked against the primitive
+
+compile_cons_xlist_expression() checks a call to a primitive against the
+primitive's parameter count, read from the system dictionary at compile time.
+A "#rebind" store only runs when the compiled code runs, so while a file is
+compiled the name still holds the primitive. The check therefore skips a
+primitive whose dictionary entry a "fun" has marked as its own
+(HAK_OBJ_FLAGS_VARKIND_FUN), and leaves the count to the run-time check:
+
+    fun[#rebind] sprintf() { return 5 }
+    k := sprintf()                  works - 5 (t/fun-01.hak)
+    k := sprintf(1, 2)              run-time "wrong number of argument"
+
+The mark is set when the "fun" is compiled, after its body. So a call compiled
+before that point is still checked against the primitive, even when it would
+only run after the rebinding:
+
+    fun g() { return sprintf() }    parameters count(0) mismatch
+    fun[#rebind] sprintf() { return 5 }
+
+The same goes for a call to sprintf inside the rebinding function's own body.
+The interactive prompt does not hit this: each statement is compiled and run
+before the next one is read.
+
+6.8 Not yet specified here
+
+    - DLIST "$( )" is read but not compiled - "dollared list expression not
+      implemented". The TODO in compile_cons_dlist_expression() says it is
+      meant to capture the output of the enclosed expression.
+    - PLIST "->" is read but not compiled - "piping expression not
+      implemented". The design notes are in compile_cons_plist_expression().
+    - liberal mode: "$word" identifiers, mixed binop/alpha words as bare
+      strings, and what else $pragma liberal changes
+    - ":::" TRPCOLONS is tokenised but its use is not settled
+    - the compile-time literal step check for ranges is deferred
