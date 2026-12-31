@@ -4671,6 +4671,10 @@ hak_oop_t hak_eqints (hak_t* hak, hak_oop_t x, hak_oop_t y)
 	}
 	else if (HAK_OOP_IS_SMOOI(x) || HAK_OOP_IS_SMOOI(y))
 	{
+		/* a big integer never holds a value a small integer can. but the
+		 * other side must be an integer at all - check it as the branch
+		 * below does, rather than answer for a string */
+		if (!hak_isbigint(hak, (HAK_OOP_IS_SMOOI(x)? y: x))) goto oops_einval;
 		return hak->_false;
 	}
 	else
@@ -4692,6 +4696,8 @@ hak_oop_t hak_neints (hak_t* hak, hak_oop_t x, hak_oop_t y)
 	}
 	else if (HAK_OOP_IS_SMOOI(x) || HAK_OOP_IS_SMOOI(y))
 	{
+		/* see hak_eqints() */
+		if (!hak_isbigint(hak, (HAK_OOP_IS_SMOOI(x)? y: x))) goto oops_einval;
 		return hak->_true;
 	}
 	else

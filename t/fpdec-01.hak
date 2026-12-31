@@ -112,6 +112,36 @@ chk (== 7 7.00000000000000000000000000000000000000000000000000000000000000000000
 chk (< -1.5 -1.4) "negative values order the right way round"
 
 ## ----------------------------------------------------------------------------
+## a non-number in a comparison
+##
+## '=' and '!=' never fail on a type. a non-number is not equal to anything
+## they compare - (= "a" "a") is false too, as '=' is numeric equality and
+## eql? compares the rest. ordering has no answer for a non-number, and every
+## kind of number reports it with one message.
+
+chk (not (= 1 "a")) "= is false for a small integer and a string"
+chk (not (= 123456789012345678901234567890 "a")) "...for a big integer and a string"
+chk (not (= 1.0 "a")) "...for a decimal and a string"
+chk (not (= "a" 1.0)) "...the other way round"
+chk (not (= "a" "a")) "...and for two strings"
+chk (not (= 1 nil)) "...and for nil"
+chk (!= 1 "a") "!= is true for a small integer and a string"
+chk (!= 123456789012345678901234567890 "a") "...for a big integer and a string"
+chk (!= 1.0 "a") "...for a decimal and a string"
+chk (!= "a" "a") "...and for two strings"
+
+fun ordmsg(f) {
+	| m |
+	m := nil
+	try { f } catch (e) { m := e }
+	return m
+}
+chk (eql? (ordmsg (fun() { return (< 1 "a") })) "parameter not numeric - \"a\"") "< reports a non-number next to a small integer"
+chk (eql? (ordmsg (fun() { return (< 123456789012345678901234567890 "a") })) "parameter not numeric - \"a\"") "...next to a big integer, the same way"
+chk (eql? (ordmsg (fun() { return (< 1.0 "a") })) "parameter not numeric - \"a\"") "...and next to a decimal"
+chk (eql? (ordmsg (fun() { return (>= nil 1) })) "parameter not numeric - nil") ">= reports the operand that is not a number"
+
+## ----------------------------------------------------------------------------
 ## abs, negation and square root keep the scale
 
 chks (abs -1.25) "1.25" "abs keeps the scale"

@@ -315,6 +315,15 @@ hak_oop_t hak_tdivnums (hak_t* hak, hak_oop_t x, hak_oop_t y, int modulo)
 
 static hak_oop_t comp_nums (hak_t* hak, hak_oop_t x, hak_oop_t y, hak_oop_t (*comper) (hak_t*, hak_oop_t, hak_oop_t))
 {
+	/* check both here, once. the integer and the decimal paths below caught a
+	 * non-number each in its own way - "not integer" from one, "parameter not
+	 * numeric" from the other, and no error at all for (= 1 "a") */
+	if (!hak_isnum(hak, x) || !hak_isnum(hak, y))
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "parameter not numeric - %O", (hak_isnum(hak, x)? y: x));
+		return HAK_NULL;
+	}
+
 	if (!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y))
 	{
 		/* both are probably integers */
@@ -367,11 +376,14 @@ hak_oop_t hak_eqnums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 #else
 	int n;
 
-	/* without a decimal, comp_nums() calls hak_eqints() and allocates nothing.
-	 * a non-number takes the old path too, which answers it as before - false
-	 * for (= 1 "a") and an error for (= 1.0 "a") */
-	if ((!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) ||
-	    !hak_isnum(hak, x) || !hak_isnum(hak, y)) return comp_nums(hak, x, y, hak_eqints);
+	/* equality never fails on a type. a non-number is not equal to a number
+	 * or to another non-number - (= 1 "a") and (= "a" "a") are both false.
+	 * '=' is numeric equality. eql? compares anything. ordering is different:
+	 * (< 1 "a") has no answer, and comp_nums() reports it */
+	if (!hak_isnum(hak, x) || !hak_isnum(hak, y)) return hak->_false;
+
+	/* without a decimal, comp_nums() calls hak_eqints() and allocates nothing */
+	if (!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) return comp_nums(hak, x, y, hak_eqints);
 
 	/* hak_equalnums() gives the same answer as comp_nums() for two numbers,
 	 * without bringing both to one scale. comp_nums() allocates a scaled
@@ -391,9 +403,9 @@ hak_oop_t hak_nenums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 	int n;
 
 	/* the opposite of hak_eqnums(), on the same paths. see the comments
-	 * there - (!= 1 "a") is true and (!= 1.0 "a") an error, as before */
-	if ((!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) ||
-	    !hak_isnum(hak, x) || !hak_isnum(hak, y)) return comp_nums(hak, x, y, hak_neints);
+	 * there - (!= 1 "a") and (!= 1.0 "a") are both true */
+	if (!hak_isnum(hak, x) || !hak_isnum(hak, y)) return hak->_true;
+	if (!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) return comp_nums(hak, x, y, hak_neints);
 
 	n = hak_equalnums(hak, x, y);
 	if (n <= -1) return HAK_NULL;
