@@ -340,21 +340,21 @@ static hak_oop_t comp_nums (hak_t* hak, hak_oop_t x, hak_oop_t y, hak_oop_t (*co
 	}
 }
 
-
 hak_oop_t hak_gtnums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 {
 	return comp_nums(hak, x, y, hak_gtints);
 }
+
 hak_oop_t hak_genums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 {
 	return comp_nums(hak, x, y, hak_geints);
 }
 
-
 hak_oop_t hak_ltnums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 {
 	return comp_nums(hak, x, y, hak_ltints);
 }
+
 hak_oop_t hak_lenums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 {
 	return comp_nums(hak, x, y, hak_leints);
@@ -362,11 +362,43 @@ hak_oop_t hak_lenums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 
 hak_oop_t hak_eqnums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 {
+#if 0
 	return comp_nums(hak, x, y, hak_eqints);
+#else
+	int n;
+
+	/* without a decimal, comp_nums() calls hak_eqints() and allocates nothing.
+	 * a non-number takes the old path too, which answers it as before - false
+	 * for (= 1 "a") and an error for (= 1.0 "a") */
+	if ((!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) ||
+	    !hak_isnum(hak, x) || !hak_isnum(hak, y)) return comp_nums(hak, x, y, hak_eqints);
+
+	/* hak_equalnums() gives the same answer as comp_nums() for two numbers,
+	 * without bringing both to one scale. comp_nums() allocates a scaled
+	 * copy, one multiplication for each step of the scale difference. see
+	 * hak_equalnums() below */
+	n = hak_equalnums(hak, x, y);
+	if (n <= -1) return HAK_NULL;
+	return n? hak->_true: hak->_false;
+#endif
 }
+
 hak_oop_t hak_nenums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 {
+#if 0
 	return comp_nums(hak, x, y, hak_neints);
+#else
+	int n;
+
+	/* the opposite of hak_eqnums(), on the same paths. see the comments
+	 * there - (!= 1 "a") is true and (!= 1.0 "a") an error, as before */
+	if ((!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) ||
+	    !hak_isnum(hak, x) || !hak_isnum(hak, y)) return comp_nums(hak, x, y, hak_neints);
+
+	n = hak_equalnums(hak, x, y);
+	if (n <= -1) return HAK_NULL;
+	return n? hak->_false: hak->_true;
+#endif
 }
 
 hak_oop_t hak_sqrtnum (hak_t* hak, hak_oop_t x)
@@ -548,9 +580,9 @@ hak_oow_t hak_hashnum (hak_t* hak, hak_oop_t v)
 	return num_hash_int(hak, v);
 }
 
-/* the magnitude of an integer as large integer words, least significant first,
- * without leading zero words. a small integer goes into buf, which must hold a
- * word. zero has no words. */
+/* the magnitude(unsigned absolute value) of an integer as large integer words,
+ * least significant first, without leading zero words. a small integer goes
+ * into buf, which must hold a word. zero has no words. */
 static const hak_liw_t* num_magnitude (hak_t* hak, hak_oop_t v, hak_liw_t* buf, hak_oow_t* len, int* neg)
 {
 	const hak_liw_t* p;
@@ -638,7 +670,9 @@ int hak_equalnums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 	xp = num_magnitude(hak, xv, xbuf, &xl, &xneg);
 	yp = num_magnitude(hak, yv, ybuf, &yl, &yneg);
 
-	if (xl == 0 || yl == 0) return (xl == 0 && yl == 0); /* zero has no sign */
+	/* zero has no sign, so it is compared before the signs. one length is 0
+	 * here, so equal lengths mean both values are zero */
+	if (xl == 0 || yl == 0) return xl == yl; /* both are zeros */
 	if (xneg != yneg) return 0;
 
 	if (d == 0)
