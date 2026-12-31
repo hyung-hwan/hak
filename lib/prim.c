@@ -807,7 +807,7 @@ hak_pfrc_t hak_pf_eqv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 hak_pfrc_t hak_pf_eql (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	int n;
-	n = hak_equalobjs(hak, HAK_STACK_GETARG(hak, nargs, 0), HAK_STACK_GETARG(hak, nargs, 1));
+	n = hak_equalobjs(hak, HAK_STACK_GETARG(hak, nargs, 0), HAK_STACK_GETARG(hak, nargs, 1), HAK_EQUAL_BY_VALUE);
 	if (n <= -1) return HAK_PF_FAILURE;
 
 	HAK_STACK_SETRET(hak, nargs, (n? hak->_true: hak->_false));
@@ -844,7 +844,7 @@ hak_pfrc_t hak_pf_nqv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 hak_pfrc_t hak_pf_nql (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	int n;
-	n = hak_equalobjs(hak, HAK_STACK_GETARG(hak, nargs, 0), HAK_STACK_GETARG(hak, nargs, 1));
+	n = hak_equalobjs(hak, HAK_STACK_GETARG(hak, nargs, 0), HAK_STACK_GETARG(hak, nargs, 1), HAK_EQUAL_BY_VALUE);
 	if (n <= -1) return HAK_PF_FAILURE;
 
 	HAK_STACK_SETRET(hak, nargs, (!n? hak->_true: hak->_false));

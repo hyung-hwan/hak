@@ -182,8 +182,8 @@ chk (eql? (dic.get ng -7) "lit") "a negative integer key in a literal"
 
 ## --- fixed-point decimal keys ----------------------------------------------
 ##
-## a FixedPointDecimal hashes its value and its scale - what hak_equalobjs()
-## compares. 0.11 and 1.2 used to share a hash when the two were added.
+## a FixedPointDecimal is a key of its own value. keys of different values and
+## scales stay apart - see the section on numbers of equal value below.
 
 fd := #{}
 dic.put fd 1.5 "a"
@@ -212,3 +212,24 @@ chk (eql? (dic.get fd -0.5) "y") "...and a negative one"
 fd := #{ 123456789012345678901234567890.5: "big" }
 chk (eql? (dic.get fd 123456789012345678901234567890.5) "big") "a decimal key with a big integer value"
 chk (not (dic.has? fd -123456789012345678901234567890.5)) "...is not its negation"
+
+## --- numbers of equal value -------------------------------------------------
+##
+## a dictionary compares numbers by value, so 1, 1.0 and 1.00 are one key. the
+## key keeps the form it was first put with, and a later put replaces the value.
+
+nv := #{}
+dic.put nv 1 "int"
+chk (eql? (dic.get nv 1.0) "int") "an integer key is found by an equal decimal"
+chk (eql? (dic.get nv 1.00) "int") "...of any scale"
+dic.put nv 1.0 "dec"
+chk (= (dic.size nv) 1) "putting an equal decimal does not add a key"
+chk (eql? (dic.get nv 1) "dec") "...it replaces the value"
+chk (eql? (sprintf "%O" (dic.keys nv)) "#[1]") "...and the key keeps its first form"
+dic.put nv 2.50 "two and a half"
+chk (eql? (dic.get nv 2.5) "two and a half") "a decimal key is found at another scale"
+chk (not (dic.has? nv 2.4)) "...but not by another value"
+
+nv := #{ 1: "a", 1.0: "b" }
+chk (= (dic.size nv) 1) "a literal with equal number keys holds one pair"
+chk (eql? (dic.get nv 1) "b") "...with the last value"

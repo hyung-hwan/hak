@@ -133,7 +133,7 @@ static hak_oop_cons_t find_or_upsert (hak_t* hak, hak_oop_dic_t dic, hak_oop_t k
 		if (HAK_OBJ_GET_SIZE(key) == HAK_OBJ_GET_SIZE(ass->car) &&
 		    hak_equal_oochars(HAK_OBJ_GET_CHAR_SLOT(key), HAK_OBJ_GET_CHAR_SLOT(ass->car), HAK_OBJ_GET_SIZE(key)))
 #else
-		n = hak_equalobjs(hak, key, ass->car);
+		n = hak_equalobjs(hak, key, ass->car, HAK_EQUAL_BY_VALUE);
 		if (n <= -1) return HAK_NULL;
 		if (n >= 1)
 #endif
@@ -428,7 +428,7 @@ int hak_zapatdic (hak_t* hak, hak_oop_dic_t dic, hak_oop_t key)
 		ass = (hak_oop_cons_t)dic->bucket->slot[index];
 		HAK_ASSERT(hak, HAK_IS_CONS(hak,ass));
 
-		n = hak_equalobjs(hak, (hak_oop_t)key, ass->car);
+		n = hak_equalobjs(hak, (hak_oop_t)key, ass->car, HAK_EQUAL_BY_VALUE);
 		if (n <= -1) return -1;
 		if (n >= 1) goto found;
 	#endif

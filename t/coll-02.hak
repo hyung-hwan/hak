@@ -189,3 +189,25 @@ s:add 1.5
 s:add -3
 chk (s:includes? 1.5) "a Set holds a decimal"
 chk (s:includes? -3) "...and a negative integer"
+
+## numbers of equal value are one key on both sides. hak code compares keys
+## with '=', and the vm by value, and both hash by value. a bucket of four
+## slots used to put 1.5 and 1.50 in one slot and a bucket of 32 apart, so hak
+## code found 1.50 in the one and not the other.
+d := (Dictionary:withCapacity 3)
+d:atPut 1.5 "x"
+chk ((d:at 1.50) = "x") "hak finds 1.5 by 1.50 in a small dictionary"
+chk (eql? (dic.get d 1.50) "x") "...and so does the vm"
+d:atPut 1.50 "y"
+chk (= (d:size) 1) "...and 1.50 replaces the value of 1.5"
+d := (Dictionary:new)
+d:atPut 1.5 "x"
+chk ((d:at 1.50) = "x") "hak finds 1.5 by 1.50 in a dictionary of the default size"
+d:atPut 2 "two"
+chk ((d:at 2.0) = "two") "hak finds an integer key by an equal decimal"
+chk (eql? (dic.get d 2.00) "two") "...and so does the vm"
+
+s := (Set:new)
+s:add 3
+s:add 3.0
+chk (= (s:size) 1) "a Set holds one of 3 and 3.0"

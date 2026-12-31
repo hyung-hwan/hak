@@ -719,7 +719,9 @@ int hak_addliteraltocode (hak_t* hak, hak_code_t* code, hak_oop_t obj, hak_oow_t
 	{
 		tmp = ((hak_oop_oop_t)code->lit.arr)->slot[i];
 
-		if (tmp == obj || hak_equalobjs(hak, obj, tmp))
+		/* by structure, so that 1.0 and 1.00, or 1 and 1.0, stay two literals
+		 * and each keeps the form and the class it was written in */
+		if (tmp == obj || hak_equalobjs(hak, obj, tmp, HAK_EQUAL_BY_STRUCTURE))
 		{
 			/* this removes redundancy of symbols, characters, and integers.
 			 * a string object requires equality check. however,

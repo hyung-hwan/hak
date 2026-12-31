@@ -1000,12 +1000,6 @@ int hak_identityhashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 	return 0;
 }
 
-/* mix hv into seed - this is supposed to spread a small change over the bits */
-static HAK_INLINE hak_oow_t hash_combine (hak_oow_t seed, hak_oow_t hv)
-{
-	return seed ^ (hv + (hak_oow_t)0x9E3779B9 + (seed << 6) + (seed >> 2));
-}
-
 int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 {
 	hak_oow_t hv;
@@ -1029,9 +1023,9 @@ int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 	switch (HAK_OOP_GET_TAG(obj))
 	{
 		case HAK_OOP_TAG_SMOOI:
-			hv = (hak_oow_t)HAK_OOP_TO_SMOOI(obj) % (HAK_SMOOI_MAX + 1);
-			/* if the trailing part of HAK_SMOOI_MAX is all ones (which is true as of now, this would be simpler:
-			 * hv = (hak_oow_t)HAK_OOP_TO_SMOOI(obj) & HAK_SMOOI_MAX */
+			/* a number hashes by its value so that 1 and 1.0 meet. a negative
+			 * one too, which used to go past HAK_SMOOI_MAX. see hak_hashnum() */
+			hv = hak_hashnum(hak, obj);
 			break;
 
 /*
@@ -1060,16 +1054,11 @@ int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 			 * hak_equalobjs() compares, so equal objects hash equal */
 			/* TODO: use BRAND if there are many objects to support.
 			 *       but i may discard the brand field */
-			if (HAK_IS_FPDEC(hak, obj))
+			if (HAK_IS_BIGINT(hak, obj) || HAK_IS_FPDEC(hak, obj))
 			{
-				hak_oop_fpdec_t f;
-				hak_oow_t h1;
-
-				f = (hak_oop_fpdec_t)obj;
-				if (hak_hashobj(hak, f->value, &h1) <= -1) return -1;
-				hv = hash_combine(h1, (hak_oow_t)HAK_OOP_TO_SMOOI(f->scale));
-				if (HAK_IS_NBIGINT(hak, f->value)) hv = hash_combine(hv, 1); /* to tell a large negative from a large positive */
-				hv = hv % ((hak_oow_t)HAK_SMOOI_MAX + 1);
+				/* a big integer is a word object, but it hashes by its value
+				 * like any number. see hak_hashnum() */
+				hv = hak_hashnum(hak, obj);
 				goto done;
 			}
 
@@ -1112,11 +1101,19 @@ done:
 /* ------------------------------------------------------------------------ *
  * OBJECT EQUALITY
  * ------------------------------------------------------------------------ */
-int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg)
+int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mode)
 {
 	int rtag;
 
 	if (rcv == arg) return 1; /* identical. so equal */
+
+	if (mode == HAK_EQUAL_BY_VALUE && (HAK_IS_FPDEC(hak, rcv) || HAK_IS_FPDEC(hak, arg)))
+	{
+		/* a decimal equals a number of the same value. the classes and the
+		 * tags may differ - 2.0 and 2. see hak_equalnums() */
+		if (!hak_isnum(hak, rcv) || !hak_isnum(hak, arg)) return 0;
+		return hak_equalnums(hak, rcv, arg);
+	}
 
 	rtag = HAK_OOP_GET_TAG(rcv);
 	if (rtag != HAK_OOP_GET_TAG(arg)) return 0;
@@ -1187,7 +1184,7 @@ int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg)
 						/* TODO: remove recursion */
 						/* NOTE: even if the object implements the equality method,
 						 * this primitive method doesn't honor it. */
-						n = hak_equalobjs(hak, ((hak_oop_oop_t)rcv)->slot[i], ((hak_oop_oop_t)arg)->slot[i]);
+						n = hak_equalobjs(hak, ((hak_oop_oop_t)rcv)->slot[i], ((hak_oop_oop_t)arg)->slot[i], mode);
 						if (n <= 0) return n;
 					}
 

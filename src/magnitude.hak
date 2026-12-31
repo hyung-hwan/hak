@@ -26,8 +26,8 @@ class[#limited] Number: Magnitude {
 	fun <= (oprnd) { return (<= self oprnd) }
 	fun >= (oprnd) { return (>= self oprnd) }
 
-	## the vm hashes small and big integers itself. a FixedPointDecimal is not
-	## hashable by the vm, so it cannot be a dictionary key yet.
+	## the vm hashes every number by its value, so that numbers '=' calls
+	## equal hash equal - 1, 1.0 and 1.00 are one dictionary key.
 	fun hash() { return (core.hash self) }
 
 	fun abs() { return (abs self) }

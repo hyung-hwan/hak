@@ -3499,10 +3499,26 @@ HAK_EXPORT int hak_hashobj (
 	hak_oow_t* xhv
 );
 
+/* how hak_equalobjs() compares two objects */
+enum hak_equal_mode_t
+{
+	/* by value. a number equals another of the same value, whatever its
+	 * class or scale - 1, 1.0 and 1.00. a dictionary and eql? compare this
+	 * way, and hak_hashobj() hashes this way. */
+	HAK_EQUAL_BY_VALUE,
+
+	/* by structure. the same class and the same contents - 1.0 and 1.00
+	 * differ. the literal frame compares this way, so that a literal keeps
+	 * the form it was written in. */
+	HAK_EQUAL_BY_STRUCTURE
+};
+typedef enum hak_equal_mode_t hak_equal_mode_t;
+
 HAK_EXPORT int hak_equalobjs (
-	hak_t*     hak,
-	hak_oop_t  rcv,
-	hak_oop_t  arg
+	hak_t*           hak,
+	hak_oop_t        rcv,
+	hak_oop_t        arg,
+	hak_equal_mode_t mode
 );
 
 

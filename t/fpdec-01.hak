@@ -120,5 +120,54 @@ big := 123456789012345678901234567890.25
 chks (+ big 0.75) "123456789012345678901234567891.00" "a sum carries across the point at any size"
 chks (* big 4) "493827156049382715604938271561.00" "a product carries across the point at any size"
 
+## --- equality and hashing by value -------------------------------------------
+##
+## 'eql?' and a dictionary compare numbers by value, the way '=' does, so 1.5
+## and 1.50 are equal there too, and so are 2 and 2.0. a number hashes by its
+## value, so that numbers of equal value are one dictionary key. a literal
+## still keeps the form and the class it was written in.
+
+chk (eql? 1.5 1.50) "eql? on decimals of different scales"
+chk (eql? 2 2.000) "eql? on an integer and a decimal of the same value"
+chk (eql? -2.5 -2.50) "...on negative ones"
+chk (eql? 0 0.00) "...and on zero"
+chk (not (eql? 1.5 1.4)) "eql? still tells different values apart"
+chk (not (eql? 1.5 -1.5)) "...a value from its negation"
+chk (not (eql? 0.1 1)) "...and 0.1 from 1"
+chk (not (eql? 1.0 "1.0")) "a decimal is not the string of it"
+chk (not (nql? 1.0 1.00)) "nql? agrees with eql?"
+chk (eql? #[1.0, 2] #[1.00, 2.0]) "eql? compares the elements of an array by value"
+
+chk (= (core.hash 1.5) (core.hash 1.50)) "equal decimals hash equal"
+chk (= (core.hash 3) (core.hash 3.00)) "an integer and an equal decimal hash equal"
+chk (= (core.hash -3) (core.hash -3.0)) "...negative ones too"
+chk (= (core.hash 0) (core.hash 0.0)) "...and zero"
+chk (>= (core.hash -1) 0) "a negative number hashes into the small integer range"
+
+bg := 123456789012345678901234567890
+chk (eql? bg 123456789012345678901234567890.000) "a big integer equals a decimal of the same value"
+chk (= (core.hash bg) (core.hash 123456789012345678901234567890.000)) "...and hashes the same"
+chk (not (eql? bg 123456789012345678901234567890.5)) "...but not a decimal of another value"
+chk (eql? 1234567890123456789012345678.90 1234567890123456789012345678.9) "decimals with big values and different scales"
+chk (not (eql? 1234567890123456789012345678.90 -1234567890123456789012345678.9)) "...apart from the negation"
+chk (eql? 12 12.000000000000000000000000000000) "a small integer equals a decimal with a big value"
+chk (= (core.hash 12) (core.hash 12.000000000000000000000000000000)) "...and hashes the same"
+chk (eql? 7 7.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) "a scale far wider than the value works"
+
+## a value of more than 16 words is divided in a buffer from the heap
+hv1 := 12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890
+hv2 := 12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890.0000000000000000000000000000000000000000
+hv3 := 12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890.0000000000000000000000000000000000000001
+chk (eql? hv1 hv2) "a 200 digit integer equals the same value at scale 40"
+chk (= (core.hash hv1) (core.hash hv2)) "...and hashes the same"
+chk (not (eql? hv1 hv3)) "...but not a value one digit off at the end"
+
+## the literal frame compares by structure, so equal literals of different
+## forms stay apart
+fun litforms() { return #[1, 1.0, 1.00, 2.5, 2.50] }
+chk (eql? (sprintf "%O" (litforms)) "#[1, 1.0, 1.00, 2.5, 2.50]") "equal literals keep the form they were written in"
+fun litclass() { return #[1, (* 1.0 3)] }
+chk (eql? (sprintf "%O" (litclass)) "#[1, 3.0]") "...and the class - 1.0 next to 1 is still a decimal"
+
 if (== fails 0) { printf "OK: %d checks passed\n" checks } \
 else { printf "ERROR: %d of %d checks failed\n" fails checks }

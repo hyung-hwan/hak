@@ -2108,6 +2108,19 @@ static HAK_INLINE int hak_isint (hak_t* hak, hak_oop_t x)
 	return HAK_OOP_IS_SMOOI(x) || HAK_IS_BIGINT(hak, x);
 }
 
+/* an integer or a fixed-point decimal - a number the vm computes with. a
+ * compiler without inline gets a macro, not a static function in every
+ * file that includes this header. the macro reads x more than once, so x
+ * must not have a side effect */
+#if defined(HAK_HAVE_INLINE)
+static HAK_INLINE int hak_isnum (hak_t* hak, hak_oop_t x)
+{
+	return hak_isint(hak, x) || HAK_IS_FPDEC(hak, x);
+}
+#else
+#	define hak_isnum(hak,x) (hak_isint(hak, x) || HAK_IS_FPDEC(hak, x))
+#endif
+
 hak_oop_t hak_addints (
 	hak_t*    hak,
 	hak_oop_t x,
@@ -2247,6 +2260,23 @@ hak_oop_t hak_inttostr (
 /* ========================================================================= */
 /* number.c                                                                    */
 /* ========================================================================= */
+
+/* the hash of a number by its value - 1, 1.0 and 1.00 hash the same. it never
+ * fails and never allocates. hak_hashobj() calls it for a number */
+hak_oow_t hak_hashnum (
+	hak_t*       hak,
+	hak_oop_t    x
+);
+
+/* x == y by value for two numbers - 1 if equal, 0 if not, -1 on failure. it
+ * never allocates an object, so a dictionary probe can call it. unlike
+ * hak_eqnums(), which is the '=' operator, it answers a C int */
+int hak_equalnums (
+	hak_t*       hak,
+	hak_oop_t    x,
+	hak_oop_t    y
+);
+
 hak_oop_t hak_addnums (
 	hak_t*       hak,
 	hak_oop_t    x,
