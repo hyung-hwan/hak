@@ -42,3 +42,57 @@ printf := 5;  ##ERROR: syntax error - prohibited assignment to primitive 'printf
 
 fun bf() { return 1 }
 bf := 20 ##ERROR: exception not handled - "prohibited redefinition of bf"
+
+---
+
+## the right side of := is one item. a call there is parenthesized or glued,
+## the way a binary expression is written (a + b) - see
+## refuse_unparenthesized_run() in read.c
+
+fun id(x) { return x }
+k := id 8 ##ERROR: syntax error - call after ':=' must be parenthesized - (id ...)
+
+---
+
+## the same inside parentheses
+fun id(x) { return x }
+k := (j := id 8) ##ERROR: syntax error - call after ':=' must be parenthesized - (id ...)
+
+---
+
+## a dotted name is named in the hint too
+k := core.+ 1 2 ##ERROR: syntax error - call after ':=' must be parenthesized - (core.+ ...)
+
+---
+
+## a message send with its arguments after it is a call of the binding
+k := "ab":at 1 ##ERROR: syntax error - call after ':=' must be parenthesized
+
+---
+
+## a computed callee has no short spelling for the hint
+k := (fun(q) { return q }) 5 ##ERROR: syntax error - call after ':=' must be parenthesized
+
+---
+
+## the right side of a destructuring assignment is the same
+fun two(a :: x y) { x := a; y := a }
+[p q] := two 1 ##ERROR: syntax error - call after ':=' must be parenthesized - (two ...)
+
+---
+
+## a literal heads no call, so the item after it is the mistake
+k := 1 2 ##ERROR: syntax error - redundant item '2' after ':='
+
+---
+
+k := "a" "b" ##ERROR: syntax error - redundant item 'b' after ':='
+
+---
+
+## in a function body too
+fun id(x) { return x }
+fun f() {
+	k := id 3 ##ERROR: syntax error - call after ':=' must be parenthesized - (id ...)
+	return k
+}

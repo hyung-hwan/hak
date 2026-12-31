@@ -99,12 +99,12 @@ are the function counterparts, which evaluate every argument - see
 
 ## Basic Expressions
 
-- function call `(f arg1 ...)` or `f(arg1 ...)`
-- message send `(rcv:msg arg1 ...)` or `rcv:msg(arg1 ...)`
+- function call `(f arg1 ...)` or `f(arg1, ...)`
+- message send `(rcv:msg arg1 ...)` or `rcv:msg(arg1, ...)`
 - dictionary `#{ "a": 1, "b": 2 }` - the pairs are comma-separated
 - array `#[ ]`
 - byte array `#b[ ]`
-- character array `#c[ ]` - the elements are characters, as in `#c['a' 'b']`
+- character array `#c[ ]` - the elements are characters, as in `#c['a', 'b']`
 - list `#( )`
 - attribute list `[ ]`, as in `class[#b]` and `fun[#ci]`
 - destructuring assignment `[a b c] := (f 5)`, which takes the return variables
@@ -118,7 +118,7 @@ The elements of `#[ ]`, `#b[ ]`, `#c[ ]` and `#( )` are compiled, so an
 expression may stand in any of them:
 
 ```
-printf "%O\n" #[(+ 1 2) 4]        ## #[3 4]
+printf "%O\n" #[(+ 1 2), 4]       ## #[3, 4]
 ```
 
 ## Calls and message sends
@@ -132,7 +132,7 @@ A `(` written against what precedes it, with no space between, is a call of it,
 which is what gives the conventional shape:
 
 ```
-printf("%d\n" 10)        ## the same as (printf "%d\n" 10)
+printf("%d\n", 10)       ## the same as (printf "%d\n" 10)
 f()                      ## the same as (f)
 ```
 
@@ -140,6 +140,28 @@ At statement level the outermost parentheses may be dropped:
 
 ```
 printf "%d\n" 10
+```
+
+That is the only place a call goes without parentheses: a whole statement, at
+the top level or in a `{ }` block. Everywhere else a position holds one item -
+the right side of `:=`, an element of `#[ ]`, `#b[ ]` or `#c[ ]`, an argument
+of a glued call and a key or value of `#{ }`. A call there is parenthesized or
+glued, as a shell marks a command whose output it assigns with `$( )`:
+
+```
+x := (f 1 2)             ## or f(1, 2)
+x := f 1 2               ## error - call after ':=' must be parenthesized
+#[(f 1), 2]              ## two elements, the first one a call
+#[f 1, 2]                ## error - no comma before '1' in array
+g((f 1), 2)              ## g gets what f answered, and 2
+#[1 2]                   ## error - no comma before '2' in array
+```
+
+A form that a keyword leads is not a call, so it needs no parentheses:
+
+```
+x := if (> a b) a else b
+map(fun(v) { return (* v 2) }, #[1, 2, 3])
 ```
 
 ### Sending a message
@@ -204,7 +226,7 @@ receiver whose class defines that selector:
 ```
 class Money: Object(_amt) {
     fun[#ci] new(a) { self._amt := a; return self }
-    fun +(other) { return Money:new(core.+ self._amt other:amt()) }
+    fun +(other) { return Money:new(core.+(self._amt, other:amt())) }
     fun amt() { return self._amt }
 }
 
@@ -640,7 +662,7 @@ function itself received beyond its fixed parameters:
 fun three(a b c) { printf "%O %O %O\n" a b c }
 
 fun relay(x ...) {
-    three(x ...)          ## three gets x, then everything relay got past x
+    three(x, ...)         ## three gets x, then everything relay got past x
 }
 
 relay 1 2 3               ## 1 2 3

@@ -69,7 +69,12 @@ and that is why a top-level expression already wrapped in parentheses calls
 its own result:
 
     (printf "%d\n" 10)              is read as     ((printf "%d\n" 10))
-                                                 = printf("%d\n" 10)()
+                                                 = printf("%d\n", 10)()
+
+The forged XLIST is the only place a call goes without parentheses. Anywhere
+else - the rvalue of ":=", an element of an array, an argument of a glued call
+- a position holds one item, and a call there is written (f a) or f(a). See
+3.4 and 3.5.1.
 
 
 2. LEXICAL GRAMMAR                                                    [L]
@@ -360,31 +365,39 @@ leave_list(). Wrap it by hand: "k := (class :Object (a) { })".
 
     assignment  = lvalue ":=" rvalue                                    [R]
     lvalue      = identifier | "[" identifier ("," identifier)* "]"
-    rvalue      = expression+
+    rvalue      = item | keyword-form
 
 Allowed only after the first item of an XLIST, which becomes an ALIST.
 
-The rvalue is everything from ":=" to the end of the ALIST. When that is more
-than one item, leave_list() folds it into an XLIST of its own, so an assignment
-always holds exactly two items:
+The rvalue is everything from ":=" to the end of the ALIST, and it is one
+item: a literal, a name, a parenthesized list, a glued call or a message send.
+A call without parentheses is a whole statement only (3.5.1), so a call here
+is written (f 1 2) or f(1, 2), the way a binary expression is written (a + b).
+The one exception is a form that a keyword leads, which leave_list() folds
+into an XLIST of its own, so an assignment always holds exactly two items:
 
     a := 20                     ->  (a := 20)             one item, left alone
-    a := f 1 2                  ->  (a := (f 1 2))
-    a := (f 1 2)                ->  (a := (f 1 2))        the same tree
-    a := f(1) 2                 ->  (a := ((f 1) 2))
+    a := (f 1 2)                ->  (a := (f 1 2))
+    a := f(1, 2)                ->  (a := (f 1 2))        the same tree
     a := if (> 1 2) 10 else 20  ->  (a := (if ...))
-    [x,y] := f 9                ->  ([x,y] := (f 9))
+    a := fun(x) { x }           ->  (a := (fun ...))
+    [x,y] := (f 9)              ->  ([x,y] := (f 9))
+    a := f 1 2                  "call after ':=' must be parenthesized - (f ...)"
+    a := f(1) 2                 the same - f(1) is a callee like f
+    a := 1 2                    "redundant item '2' after ':='"
 
-A single item is deliberately not wrapped - "(a := (20))" would call 20, and
-the parenthesised form would stop meaning the same as the bare one.
+refuse_unparenthesized_run() makes the check, the same one the comma runs of
+3.5.1 use. A single item is deliberately not wrapped - "(a := (20))" would
+call 20.
 
-This is the same rule the auto-forged statement list follows, and it is what
-lets a keyword form sit in the rvalue position at all: without the fold the
-reader leaves "if" and "fun" splayed out as siblings of the lvalue, and the
-compiler rejects them (see 6.1).
+The fold of a keyword form is what lets "if" and "fun" sit in the rvalue
+position at all: without it the reader leaves them splayed out as siblings of
+the lvalue, and the compiler rejects them (see 6.1).
 
-There is consequently no "too many rvalues" error any more. A folded rvalue
-whose head is not callable is caught later, as "invalid callable".
+"a := f 1 2" used to be folded into a call, as at the statement level. It is
+refused now, as "a := b + c" always was, and as "set a f 1 2" always was
+("too many arguments to 'set'"). A shell treats an assignment the same way -
+a=$(ls) runs ls, a=ls does not - and so does Tcl, "set a [f 1 2]".
 
     binop-expr  = operand binop operand                                 [R]
 
@@ -427,24 +440,38 @@ that function.
 3.5.1 The comma and comma runs                                        [R]
 
 In a glued call and in ARRAY, BYTEARRAY and CHARARRAY the comma is the ONLY
-element boundary. Whitespace joins items into one element rather than
-separating two. Each run of items between two commas is one element, and a run
-of more than one item is folded into an XLIST by fold_comma_runs() (read.c). A
-list with no comma in it at all is one run, hence one element.
+element boundary. Each run of items between two commas is one element.
+
+THE RULE: a call written without parentheses is a whole statement only - at
+the top level or in a {} block. Everywhere else a position holds one item, so
+a run of more than one item is refused unless a keyword leads it. A call in an
+element is parenthesized or glued:
 
     f(a, b, c)              -> (f a b c)                  runs of one
-    f(a, b c)               -> (f a (b c))                a run of two
-    f(a b c)                -> (f (a b c))                no comma, one run
+    f(a, (b c))             -> (f a (b c))                a parenthesized call
     f(if (c) 1 else 2, 3)   -> (f (if (c) 1 else 2) 3)
     f(fun(q){ ... }, 40)    -> (f (fun (q) { ... }) 40)
     #[ if (c) 1 else 2, 3 ] -> #[ (if (c) 1 else 2) 3 ]
+    f(a, b c)               "no comma before 'c' in argument list -
+                            parenthesize a call, as in (b ...)"
+    f(a b c)                the same, at 'b'
+    #[1 2 3]                "no comma before '2' in array"
+
+fold_comma_runs() folds a keyword-led run into an XLIST, and asks
+refuse_unparenthesized_run() about any other run. When the first item is a
+literal, which can never be a callee, the comma is what is missing and the
+message says only that. Otherwise the message offers both fixes. The rvalue of
+":=" (3.4) follows the same rule, and a dictionary always did, one item per
+key or value (3.5.2).
 
 A run of one item is left alone, exactly as the rvalue of ":=" is - wrapping it
 would turn f(a, b) into f((a) (b)) and call a and b.
 
-Nothing is rejected by this rule; it decides a MEANING. "#[1 2 3]" is not an
-error, it is the one-element array holding whatever the call (1 2 3) answers -
-in that case a compile-time "invalid callable '1' in function call".
+Before the rule, a run decided a MEANING rather than an error: "#[1 2 3]" was
+the one-element array holding whatever the call (1 2 3) answered, and
+"#[+ 2 3, 4]" was #[5, 4] while "f(+ 2 3, 4)" was a syntax error. A call in a
+nested position now looks the same everywhere, and a missing comma is reported
+where it is missing.
 
 A comma right before the closer terminates the last element instead of
 separating it from a missing one. leave_list() accepts it wherever a comma is
@@ -460,8 +487,8 @@ value, so "#{ 1:2, 3, }" and "#{ 1:2, 3:, }" are both caught at the comma.
 
 A trailing comma changes nothing else. It used to carry a second job - marking
 a lone element that spanned several items, as in "f(a b c,)" - which a
-comma-delimited list no longer needs, since "f(a b c)" is that one argument
-already.
+comma-delimited list no longer needs. Such a run is an error now unless a
+keyword leads it.
 
 The callee of a glued call shares the list with the arguments, so it is an
 element of its own and is never folded with the first argument. That is what
@@ -566,16 +593,17 @@ Four exclusions, all deliberate:
           "nested list not allowed in class variable declaration".
 
 So the rule is not "which bracket" but "is this a collection or an argument
-list". Four shapes, two readings:
+list". Four shapes:
 
-    #[a b]        one element - the call (a b)
-    f(a b)        one argument - the call (a b)
+    #[a b]        error - no comma before 'b', or the call needs ( )
+    f(a b)        the same
     (f a b)       two operands
     fun f(a b)    two parameters
 
-This is what gives a keyword form an extent in argument and element position.
-It costs the reader no knowledge of any keyword: the comma is the boundary,
-supplied by whoever wrote the call.
+The comma is what gives a keyword form an extent in argument and element
+position. The reader needs to know only that a keyword leads the run
+(HAK_CNODE_IS_FOR_LANG()), not how far the form reaches: the comma is the
+boundary, supplied by whoever wrote the call.
 
 The comma errors. can_comma_list() names what is wrong with a refused
 comma, checking from what is never allowed to what is missing, and the first
@@ -882,8 +910,9 @@ gone along with MLIST.
 "..." as the final argument pushes the active context and SPREADs this
 function's own variadic arguments plus their count. Anywhere else it is
 "'...' allowed only as the last argument". In the glued form it needs its own
-comma like any other argument: "g(a, ...)". "g(a ...)" would fold "a ..." into
-one run, the call (a ...).
+comma like any other argument: "g(a, ...)". "g(a ...)" is "no comma before
+'...' in argument list". It used to fold "a ..." into one run, the call
+(a ...), which failed at run time.
 
 
 5. DATA LITERALS
@@ -998,7 +1027,7 @@ so it cannot appear anywhere a value may appear:
 The workaround everywhere else is explicit parentheses, which supply the
 missing extent by hand:
 
-    x((fun(q) { ... }) 40)
+    x((fun(q) { ... }), 40)
     printf "%O\n" (fun(x){x})
 
 This is the single biggest consequence of splitting the grammar across the

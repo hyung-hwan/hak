@@ -65,16 +65,19 @@ chk (eqv? h 7) "...and the variable holds it"
 ## --- the rvalue takes everything after ':=' ----------------------------------
 ##
 ## leave_list() folds a multi-item rvalue into a list of its own, so the
-## parentheses around a call are optional and both spellings build the same
-## tree. a single item is left alone - wrapping it would turn 'l := 7' into
-## 'l := (7)' and call 7.
+## the rvalue is one item. a call is written in parentheses or glued, the
+## way a binary expression is written (a + b) - 'j := add2 3 4' is an error,
+## see assign-5001.err. a single item is left alone - wrapping it would turn
+## 'l := 7' into 'l := (7)' and call 7.
 
 fun add2(x y) { return (+ x y) }
 
-j := add2 3 4
-chk (eqv? j 7) "a bare call as the rvalue needs no parentheses"
-k := (add2 3 4)
-chk (eqv? k 7) "...and the parenthesised form means the same"
+j := (add2 3 4)
+chk (eqv? j 7) "a parenthesized call as the rvalue"
+k := add2(3, 4)
+chk (eqv? k 7) "...and a glued call means the same"
+m := if (eqv? j 7) 1 else 2
+chk (eqv? m 1) "a form led by a keyword spans several items without parentheses"
 
 l := 7
 chk (eqv? l 7) "a single-item rvalue is not wrapped into a call"

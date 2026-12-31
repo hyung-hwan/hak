@@ -119,7 +119,7 @@ chk (= (b:#plus 7) 12) "...the same as the parenthesised form"
 ## this is the Money sample in README.md.
 class Money: Object (_amt) {
 	fun[#ci] new(a) { self._amt := a; return self }
-	fun +(other) { return Money:new(core.+ self._amt other:amt()) }
+	fun +(other) { return Money:new(core.+(self._amt, other:amt())) }
 	fun amt() { return self._amt }
 }
 

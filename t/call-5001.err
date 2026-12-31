@@ -196,7 +196,7 @@ fun[#c] X:* (a b) {} ##ERROR: syntax error - only one argument expected for 'X:*
 
 ---
 
-#[1 2](3) ##ERROR: syntax error - invalid callable '#[ ]' in function call
+#[1, 2](3) ##ERROR: syntax error - invalid callable '#[ ]' in function call
 
 ---
 

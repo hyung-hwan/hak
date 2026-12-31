@@ -1,18 +1,21 @@
 ## The comma as the element separator in glued calls and data lists.
 ##
-## In a glued call and in an array the comma is the ONLY element boundary.
-## Whitespace joins items into one element rather than separating two, and a
-## run of more than one item folds into a call - fold_comma_runs() in
-## lib/read.c. A list with no comma in it at all is one run, hence one element.
+## In a glued call and in an array the comma is the ONLY element boundary, and
+## an element is one item. A call written without parentheses is a whole
+## statement only, so a call inside an element is parenthesized or glued. A
+## run of more than one item is refused unless a keyword leads it - see
+## fold_comma_runs() and refuse_unparenthesized_run() in lib/read.c.
 ##
-##   f(a, b)      two arguments
-##   f(a b)       one argument, the call (a b)
-##   #[ 1, 2 ]    two elements
-##   #[ 1 2 ]     one element, the call (1 2)
+##   f(a, b)        two arguments
+##   f((a b))       one argument, the call (a b)
+##   f(a b)         error - a comma is missing, or the call needs ( )
+##   #[ 1, 2 ]      two elements
+##   #[ 1 2 ]       error - no comma before '2' in array
 ##
-## That fold is what gives a keyword form an extent in a position where it had
-## none before, which is the point of the whole exercise: 'fun' and 'if' can be
-## written as an argument without a pair of parentheses around them.
+## A run led by a keyword folds into one element, which is what gives a
+## keyword form an extent in a position where it had none before: 'fun' and
+## 'if' can be written as an argument without a pair of parentheses around
+## them.
 ##
 ## The whitespace form keeps its items as separate operands - '(f a b)' is the
 ## three-item call it always was - and so do the parameter list of 'fun f(a b)',
@@ -30,7 +33,7 @@ fun ap1(f) { return (f 7) }
 ## --- glued calls ------------------------------------------------------------
 
 chk (eqv? add2(1, 2) 3) "a comma separates two arguments"
-chk (eqv? id(add2 1 2) 3) "a whole run with no comma is one argument"
+chk (eqv? id((add2 1 2)) 3) "a parenthesized call is one argument"
 chk (eqv? id(5) 5) "a single item is one argument"
 chk (eqv? add2(add2(1, 2), 4) 7) "a nested glued call can be an element"
 
@@ -43,11 +46,11 @@ j := #[ 1, add2(2, 3) ]
 chk (eqv? (core.basicSize j) 2) "a data list keeps the comma before a call"
 chk (eqv? (core.basicAt j 1) 5) "...and the call answered into it"
 
-## a run of more than one item between commas is a call, so the parentheses
-## that used to be needed around it may be left out
+## an element is one item. a call in it is parenthesized or glued - a run
+## like 'add2(1, add2 2 3)' is an error, see call-5002.err.
 
-chk (eqv? add2(1, add2 2 3) 6) "a multi-item run folds into a call"
-chk (eqv? add2(add2 1 2, 3) 6) "...in the first element too"
+chk (eqv? add2(1, (add2 2 3)) 6) "a parenthesized call is one element"
+chk (eqv? add2((add2 1 2), 3) 6) "...in the first element too"
 
 ## --- the keyword forms that could not be written here before ----------------
 
@@ -57,8 +60,8 @@ chk (eqv? add2(if (> 2 1) { do 10 } else { do 20 }, 5) 15) "...with block bodies
 fun ap(f v) { return (f v) }
 chk (eqv? ap(fun(q) { return (* q 7) }, 6) 42) "'fun' is usable as an argument"
 
-## with no comma anywhere the whole list is that one element, so a lone
-## keyword argument needs no delimiter at all
+## a form led by a keyword is one element however many items it spans, so a
+## lone keyword argument needs no delimiter at all
 chk (eqv? id(if (> 2 1) 10 else 20) 10) "a lone 'if' argument needs no comma"
 chk (eqv? ap1(fun(q) { return (* q 3) }) 21) "...nor does a lone 'fun' argument"
 
@@ -79,9 +82,9 @@ chk (eqv? (core.basicSize c) 2) "a keyword form is one array element"
 chk (eqv? (core.basicAt c 0) 20) "...and it was evaluated"
 chk (eqv? (core.basicAt c 1) 3) "...with the element after it intact"
 
-k := #[ add2 1 2 ]
-chk (eqv? (core.basicSize k) 1) "an array with no comma is one element"
-chk (eqv? (core.basicAt k 0) 3) "...the call that its items make"
+k := #[ (add2 1 2) ]
+chk (eqv? (core.basicSize k) 1) "a parenthesized call is one array element"
+chk (eqv? (core.basicAt k 0) 3) "...the value that the call answers"
 
 d := #b[ 1, 2, 3 ]
 chk (eqv? (core.basicSize d) 3) "a byte array takes commas"
@@ -231,11 +234,11 @@ chk true "a class variable list takes either style on either side"
 
 chk (eqv? add2(1, 2,) 3) "a trailing comma is allowed after the last argument"
 chk (eqv? id(5,) 5) "...after a single argument too"
-chk (eqv? id(add2 1 2,) 3) "...and after a whole run"
+chk (eqv? id((add2 1 2),) 3) "...and after a parenthesized call"
 
 g := #[ if (> 1 2) 10 else 20, ]
 chk (eqv? (core.basicSize g) 1) "a data list takes a trailing comma too"
-chk (eqv? (core.basicAt g 0) 20) "...and folds the run before it"
+chk (eqv? (core.basicAt g 0) 20) "...and keeps the keyword form before it whole"
 
 h := #{ 1:2, }
 chk (= (dic.size h) 1) "a dictionary takes a trailing comma"

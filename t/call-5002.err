@@ -1,0 +1,65 @@
+## a call written without parentheses is a whole statement only. in an
+## element of an array or an argument of a glued call a position holds one
+## item, so a call there is parenthesized or glued. a run of items is refused
+## unless a keyword leads it - see refuse_unparenthesized_run() in read.c.
+## the right side of := follows the same rule - see assign-5001.err.
+
+## a literal heads no call, so the comma is what is missing
+k := #[2 3, 4] ##ERROR: syntax error - no comma before '3' in array
+
+---
+
+k := #b[1 2] ##ERROR: syntax error - no comma before '2' in byte array
+
+---
+
+k := #c['a' 'b'] ##ERROR: syntax error - no comma before 'b' in character array
+
+---
+
+fun g(x) { return x }
+k := g("x" 1) ##ERROR: syntax error - no comma before '1' in argument list
+
+---
+
+## a name may be either - a comma is missing or the call needs parentheses
+k := #[+ 2 3, 3] ##ERROR: syntax error - no comma before '2' in array - parenthesize a call, as in (+ ...)
+
+---
+
+fun id(x) { return x }
+fun f(a b) { return a }
+k := f(id 5, 6) ##ERROR: syntax error - no comma before '5' in argument list - parenthesize a call, as in (id ...)
+
+---
+
+## the last element is checked as well as the first
+fun id(x) { return x }
+fun f(a b) { return a }
+k := f(5, id 6) ##ERROR: syntax error - no comma before '6' in argument list - parenthesize a call, as in (id ...)
+
+---
+
+## a lone argument is no exception. f(a b) used to be one argument, the call
+## (a b)
+fun f(a) { return a }
+k := f(a b) ##ERROR: syntax error - no comma before 'b' in argument list - parenthesize a call, as in (a ...)
+
+---
+
+## the relay '...' is an element of its own, after a comma
+fun three(a b c) { return a }
+fun relay(x ...) { return three(x ...) } ##ERROR: syntax error - no comma before '...' in argument list - parenthesize a call, as in (x ...)
+
+---
+
+## a send with its arguments after it is a call of the binding
+k := #["ab":at 1, 2] ##ERROR: syntax error - no comma before '1' in array - parenthesize a call
+
+---
+
+## a run after a trailing-comma-free element on another line
+k := #[
+	1,
+	2 3 ##ERROR: syntax error - no comma before '3' in array
+]

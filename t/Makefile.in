@@ -628,6 +628,7 @@ check_SCRIPTS = \
 check_ERRORS = \
 	assign-5001.err \
 	call-5001.err \
+	call-5002.err \
 	comma-5001.err \
 	class-5001.err \
 	explicit-5001.err \

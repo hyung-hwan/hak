@@ -51,10 +51,9 @@ $include 10    ##ERROR: syntax error - '$include' target expected in place of '1
 
 ##
 
-## everything after := is now folded into one rvalue list by leave_list(), so
-## 'x := (+ 10 20) "aaaa"' is a call of what (+ 10 20) answers and no longer a
-## syntax error. a non-callable head of that folded list is still caught.
-x := 1 2; ##ERROR: syntax error - invalid callable '1' in function call
+## the rvalue of := is one item. a run of items is refused unless a keyword
+## leads it - see refuse_unparenthesized_run() in read.c
+x := 1 2; ##ERROR: syntax error - redundant item '2' after ':='
 
 ---
 
@@ -321,11 +320,11 @@ k := #{1,2,3,4} ##ERROR: syntax error - no value for key '1' in dictionary
 
 ---
 
-## a comma is the only element boundary in an array and in a glued call, so a
-## list with no comma in it at all is ONE element - the call its items make.
-k := #[1 2] ##ERROR: syntax error - invalid callable '1' in function call
+## a comma is the only element boundary in an array and in a glued call, and
+## an element is one item. a call there is parenthesized - #[(f 1)].
+k := #[1 2] ##ERROR: syntax error - no comma before '2' in array
 
 ---
 
 fun g(x) { return x }
-k := g(1 2) ##ERROR: syntax error - invalid callable '1' in function call
+k := g(1 2) ##ERROR: syntax error - no comma before '2' in argument list

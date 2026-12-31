@@ -775,17 +775,19 @@ static HAK_INLINE int enter_list (hak_t* hak, const hak_loc_t* loc, int flagv)
 	return 0;
 }
 
-/* the lists in which a comma delimits elements and a run of more than one item
- * between two commas is one element - folded into a call.
+/* the lists in which a comma delimits elements. an element is one item, or a
+ * run of items that a keyword leads - folded into one element.
  *
  * these lists are comma-delimited from the moment they are opened, so the
- * comma is the ONLY element boundary in them. whitespace joins items into one
- * element rather than separating two:
+ * comma is the ONLY element boundary in them. whitespace does not separate
+ * two elements, and a call in an element is parenthesized or glued:
  *
  *   #[ 1, 2, 3 ]            three elements
- *   #[ 1 2 3 ]              one element, the call (1 2 3)
+ *   #[ 1 2 3 ]              error - no comma before '2'
+ *   #[ (f 1), 2 ]           two elements, the first one a call
  *   f(a, b)                 two arguments
- *   f(a b)                  one argument, the call (a b)
+ *   f(a b)                  error. it used to be one argument, the call (a b)
+ *   f(if c 1 else 2, 3)     two arguments - a keyword form spans several items
  *
  * the dictionary is left out. its items alternate between keys and values and
  * the colon already carries that structure, which a run has no way to express.
@@ -835,14 +837,139 @@ static HAK_INLINE int takes_comma (int flagv)
 	       (cc == HAK_CONCODE_XLIST && (flagv & DECL_LIST));
 }
 
+/* the kind of list for an error message, from its flags */
+static const hak_bch_t* list_desc (int flagv, int decl_kind)
+{
+	switch (LIST_FLAG_GET_CONCODE(flagv))
+	{
+		case HAK_CONCODE_XLIST:
+			if (flagv & DECL_LIST)
+				return (decl_kind == DECL_LIST_FOR_FUN)? "parameter list": "class variable list";
+			if (decl_kind == DECL_LIST_FOR_VAR) return "variable declaration";
+			if (flagv & CALL_ARGS) return "argument list";
+			if (flagv & AUTO_FORGED) return "statement";
+			return "parenthesized expression";
+		case HAK_CONCODE_DLIST: return "$( ) expression";
+		case HAK_CONCODE_ALIST: return "assignment";
+		case HAK_CONCODE_BLIST: return "binary operator expression";
+		case HAK_CONCODE_RANGE: return "range";
+		case HAK_CONCODE_PLIST: return "piping expression";
+		case HAK_CONCODE_BLOCK: return "block";
+		case HAK_CONCODE_ARRAY: return "array";
+		case HAK_CONCODE_BYTEARRAY: return "byte array";
+		case HAK_CONCODE_CHARARRAY: return "character array";
+		case HAK_CONCODE_DIC: return "dictionary";
+		case HAK_CONCODE_QLIST: return "data list #( )";
+		case HAK_CONCODE_TUPLE: return "tuple";
+		case HAK_CONCODE_VLIST: return "variable declaration";
+		default: return "list";
+	}
+}
+
+/* a literal value - never a callee. a name, a list or a keyword may be one */
+static HAK_INLINE int is_plain_value (hak_cnode_t* x)
+{
+	switch (HAK_CNODE_GET_TYPE(x))
+	{
+		case HAK_CNODE_CHARLIT:
+		case HAK_CNODE_BCHRLIT:
+		case HAK_CNODE_STRLIT:
+		case HAK_CNODE_BSTRLIT:
+		case HAK_CNODE_SYMLIT:
+		case HAK_CNODE_NUMLIT:
+		case HAK_CNODE_RADNUMLIT:
+		case HAK_CNODE_FPDECLIT:
+		case HAK_CNODE_SMPTRLIT:
+		case HAK_CNODE_ERRLIT:
+		case HAK_CNODE_NIL:
+		case HAK_CNODE_TRUE:
+		case HAK_CNODE_FALSE:
+			return 1;
+		default:
+			return 0;
+	}
+}
+
+/* a call written without parentheses is a whole statement only - at the top
+ * level or in a {} block. anywhere else a position holds one item, so a run
+ * of items there is an error unless a keyword leads it:
+ *   #[(+ 2 3), 4]     ok - the call is one item
+ *   #[+ 2 3, 4]       no
+ *   f(fun(x) { x })   ok - a form led by a keyword is not a call
+ *   x := (f 1)        ok
+ *   x := f 1          no
+ * 'run' is the first cell of the run, and the run has a second cell.
+ * 'where' says what holds it - "in array" or "after ':='". */
+static int refuse_unparenthesized_run (hak_t* hak, hak_cnode_t* run, const hak_bch_t* where, int nested)
+{
+	hak_cnode_t* first, * second;
+	const hak_ooch_t* fptr, * sptr;
+	hak_oow_t flen, slen;
+
+	first = HAK_CNODE_CONS_CAR(run);
+	second = HAK_CNODE_CONS_CAR(HAK_CNODE_CONS_CDR(run));
+	if (HAK_CNODE_IS_FOR_LANG(first)) return 0; /* if, fun, do, ... */
+
+	sptr = hak_getcnodedesc(hak, second, &slen);
+
+	/* the hint names the callee only when it is a name or an operator.
+	 * a list or a message send has no short spelling to show */
+	if (HAK_CNODE_IS_SYMBOL(first) || HAK_CNODE_IS_DSYMBOL(first) || HAK_CNODE_GET_TYPE(first) == HAK_CNODE_BINOP)
+	{
+		fptr = HAK_CNODE_GET_TOKPTR(first);
+		flen = HAK_CNODE_GET_TOKLEN(first);
+	}
+	else
+	{
+		fptr = HAK_NULL;
+		flen = 0;
+	}
+
+	if (is_plain_value(first))
+	{
+		/* #[2 3, 4] - 2 is no callee, so the comma is what is missing.
+		 * x := 1 2 - the 2 has no business there */
+		if (nested)
+			hak_setsynerrbfmt(hak, HAK_SYNERR_CALLABLE, HAK_CNODE_GET_LOC(second),
+				"no comma before '%.*js' %hs", slen, sptr, where);
+		else
+			hak_setsynerrbfmt(hak, HAK_SYNERR_CALLABLE, HAK_CNODE_GET_LOC(second),
+				"redundant item '%.*js' %hs", slen, sptr, where);
+	}
+	else if (nested)
+	{
+		/* f(a b) - a comma is missing, or the call (a b) needs parentheses */
+		if (fptr)
+			hak_setsynerrbfmt(hak, HAK_SYNERR_CALLABLE, HAK_CNODE_GET_LOC(second),
+				"no comma before '%.*js' %hs - parenthesize a call, as in (%.*js ...)",
+				slen, sptr, where, flen, fptr);
+		else
+			hak_setsynerrbfmt(hak, HAK_SYNERR_CALLABLE, HAK_CNODE_GET_LOC(second),
+				"no comma before '%.*js' %hs - parenthesize a call", slen, sptr, where);
+	}
+	else
+	{
+		/* x := f 1 */
+		if (fptr)
+			hak_setsynerrbfmt(hak, HAK_SYNERR_CALLABLE, HAK_CNODE_GET_LOC(second),
+				"call %hs must be parenthesized - (%.*js ...)", where, flen, fptr);
+		else
+			hak_setsynerrbfmt(hak, HAK_SYNERR_CALLABLE, HAK_CNODE_GET_LOC(second),
+				"call %hs must be parenthesized", where);
+	}
+	return -1;
+}
+
 /* fold each run of items between two commas into a list of its own, so that a
- * comma-delimited list holds one cell per element:
+ * comma-delimited list holds one cell per element. only a keyword may lead a
+ * run of more than one item - anything else is refused, as a call there must
+ * be parenthesized. see refuse_unparenthesized_run():
  *
  *   f(a, b)                 -> (f a b)                 runs of one, untouched
- *   f(a, b c)               -> (f a (b c))
- *   f(a b c)                -> (f (a b c))              no comma, so one run
  *   f(if (c) 1 else 2, 3)   -> (f (if (c) 1 else 2) 3)
  *   #[ fun(x){x}, 1 ]       -> #[ (fun (x) {x}) 1 ]
+ *   f(a, b c)               error - no comma before 'c'
+ *   f(a b c)                error - no comma before 'b'
  *
  * a run of one item is left alone, exactly as the rvalue of := is, or 'f(a, b)'
  * would become 'f((a) (b))' and call a and b.
@@ -850,7 +977,7 @@ static HAK_INLINE int takes_comma (int flagv)
  * `skip_head` is set for a glued call, whose head is the callee rather than an
  * argument - the first comma of 'f(a, b)' comes after the second cell, and
  * without this the callee would be folded together with the first argument. */
-static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp, hak_oow_t* countp, int skip_head)
+static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp, hak_oow_t* countp, int skip_head, int flagv)
 {
 	hak_cnode_t* newhead = HAK_NULL, * prev = HAK_NULL, * run;
 	hak_oow_t nelems = 0;
@@ -885,6 +1012,12 @@ static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp
 		if (run != last)
 		{
 			hak_cnode_t* wrap;
+			hak_bch_t where[64];
+
+			/* only a form led by a keyword spans several items here */
+			hak_copy_bcstr(where, HAK_COUNTOF(where), "in ");
+			hak_copy_bcstr(&where[3], HAK_COUNTOF(where) - 3, list_desc(flagv, 0));
+			if (refuse_unparenthesized_run(hak, run, where, 1) <= -1) return -1;
 
 			HAK_CNODE_CONS_CDR(last) = HAK_NULL; /* detach the run */
 			HAK_CNODE_CONS_CONCODE(run) = HAK_CONCODE_XLIST;
@@ -989,7 +1122,7 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 		 *   #{ 1:2, }      the same as #{ 1:2 }
 		 * it used to carry a second job - marking a lone element that spanned
 		 * several items, as in 'f(a b c,)'. a comma-delimited list no longer
-		 * needs it: 'f(a b c)' is that one argument already. */
+		 * needs it, and such a run is an error now unless a keyword leads it. */
 		fv &= ~COMMAED;
 	}
 
@@ -1078,7 +1211,7 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 			/* this list is comma-delimited. fold each run between two commas
 			 * into one element before anything below looks at the chain. a
 			 * list with no comma at all is one run, hence one element. */
-			if (fold_comma_runs(hak, &head, &tail, &count, !!(fv & CALL_ARGS)) <= -1) goto oops;
+			if (fold_comma_runs(hak, &head, &tail, &count, !!(fv & CALL_ARGS), fv) <= -1) goto oops;
 		}
 
 		if (concode == HAK_CONCODE_ALIST) /* assignment list */
@@ -1095,25 +1228,33 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 
 			if (count > 2)
 			{
-				/* everything after := is the rvalue. fold it into a list of its
-				 * own so that an assignment always holds exactly two items:
-				 *   a := f 1 2    ->  (a := (f 1 2))
-				 *   a := (f 1 2)  ->  (a := (f 1 2))   the same tree
+				/* everything after := is the rvalue. it is one item unless a
+				 * keyword leads it, and a run that a keyword leads is folded
+				 * into a list of its own so that an assignment always holds
+				 * exactly two items:
+				 *   a := if c 1 else 2  ->  (a := (if c 1 else 2))
+				 *   a := f 1 2          error - write (f 1 2) or f(1, 2)
 				 *
 				 * a single item is left alone. wrapping it would turn
-				 * (a := 20) into (a := (20)) and call 20, and it would also
-				 * make the parenthesised form mean something different from
-				 * the bare one.
+				 * (a := 20) into (a := (20)) and call 20.
 				 *
-				 * this is the same rule the auto-forged statement list follows,
-				 * where 'f 1 2' is a call of f. it must happen before anything
-				 * else in this branch, as the TRANSFORM_ALIST path below
-				 * splices the tuple members into this very chain. */
+				 * 'a := f 1 2' used to be a call of f here as at the statement
+				 * level. it is refused now, as 'a := b + c' always was - an
+				 * unparenthesized call is a whole statement only. this must
+				 * happen before anything else in this branch, as the
+				 * TRANSFORM_ALIST path below splices the tuple members into
+				 * this very chain. */
 				hak_cnode_t* rvals, * wrap;
 				hak_oocs_t rval_tok;
 
 				rvals = HAK_CNODE_CONS_CDR(head);
 				HAK_ASSERT(hak, rvals != HAK_NULL && HAK_CNODE_IS_CONS(rvals));
+
+				/* the right side is one item unless a keyword leads it -
+				 * 'a := if c 1 else 2' or 'a := fun(x) { x }'. a call is
+				 * written (f 1 2) or f(1, 2), as a binary expression is
+				 * written (a + b). see refuse_unparenthesized_run() */
+				if (refuse_unparenthesized_run(hak, rvals, "after ':='", 0) <= -1) goto oops;
 
 				rval_tok.ptr = vocas[VOCA_XLIST].str;
 				rval_tok.len = vocas[VOCA_XLIST].len;
@@ -1357,32 +1498,9 @@ static HAK_INLINE int can_dot_list (hak_t* hak)
 }
 
 /* what kind of list a comma was refused in, for the error message */
-static const hak_bch_t* comma_list_desc (hak_rstl_t* rstl)
+static HAK_INLINE const hak_bch_t* comma_list_desc (hak_rstl_t* rstl)
 {
-	switch (LIST_FLAG_GET_CONCODE(rstl->flagv))
-	{
-		case HAK_CONCODE_XLIST:
-			if (rstl->flagv & DECL_LIST)
-				return (rstl->decl_kind == DECL_LIST_FOR_FUN)? "parameter list": "class variable list";
-			if (rstl->decl_kind == DECL_LIST_FOR_VAR) return "variable declaration";
-			if (rstl->flagv & CALL_ARGS) return "argument list";
-			if (rstl->flagv & AUTO_FORGED) return "statement";
-			return "parenthesized expression";
-		case HAK_CONCODE_DLIST: return "$( ) expression";
-		case HAK_CONCODE_ALIST: return "assignment";
-		case HAK_CONCODE_BLIST: return "binary operator expression";
-		case HAK_CONCODE_RANGE: return "range";
-		case HAK_CONCODE_PLIST: return "piping expression";
-		case HAK_CONCODE_BLOCK: return "block";
-		case HAK_CONCODE_ARRAY: return "array";
-		case HAK_CONCODE_BYTEARRAY: return "byte array";
-		case HAK_CONCODE_CHARARRAY: return "character array";
-		case HAK_CONCODE_DIC: return "dictionary";
-		case HAK_CONCODE_QLIST: return "data list #( )";
-		case HAK_CONCODE_TUPLE: return "tuple";
-		case HAK_CONCODE_VLIST: return "variable declaration";
-		default: return "list";
-	}
+	return list_desc(rstl->flagv, rstl->decl_kind);
 }
 
 /* accept a comma in the current list, or set an error that says what is
