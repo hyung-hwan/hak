@@ -212,6 +212,97 @@ b := Money:new(5)
 printf("%O %O\n", (a + b):amt(), a:#+(b):amt())      ## 15, 15
 ```
 
+### Equality, identity and order
+
+| operator | asks | same as | with a non-number |
+|---|---|---|---|
+| `=` | equal? | `eql?` | compares by contents |
+| `~=` | not equal? | `nql?` | the opposite of `=` |
+| `!=` | not equal? | `~=` | another name for `~=` |
+| `==` | the same object? | `eqv?` | identity, for every kind of value |
+| `~~` | not the same object? | `nqv?` | the opposite of `==` |
+| `<` `<=` `>` `>=` | in order? | | error - `parameter not numeric` |
+
+Numbers compare by value, so `1`, `1.0` and `1.00` are all `=`. Anything else
+compares by contents: the class, the size and each element, so two strings
+with the same characters are `=`. A number is never `=` to a non-number.
+
+```
+(= 1 1.0)                   ## true
+(= 1.5 1.50)                ## true
+(= "abc" "abc")             ## true
+(= #[1, 2.0] #[1, 2.00])    ## true - numbers inside compare by value too
+(= 1 "1")                   ## false
+(!= 1 2)                    ## true
+```
+
+`==` asks whether both sides are one object. A small integer, a character,
+`nil`, `true`, `false` and a symbol are one object per value. A big integer, a
+decimal and a string are objects of their own, so two equal ones made apart
+are `=` but not `==`:
+
+```
+s := "abc"
+(== s s)                        ## true
+(== s (sprintf "%s" "abc"))     ## false
+(~~ 1 1.0)                      ## true - equal, but not the same object
+```
+
+The names follow Smalltalk: a leading `~` negates the operator it is put on,
+so `~=` negates `=` and `~~` negates `==`. `!=` is there for readers who
+expect it to mean "not equal".
+
+`<`, `<=`, `>` and `>=` order numbers only. Anything else is an error that
+names the operand, as in `(< 1 nil)` giving `parameter not numeric - nil`.
+
+Strings are compared with messages. `=` and the orderings count case, and the
+order is by character code, so `"B"` comes before `"a"`. `compare` answers
+`-1`, `0` or `1` in one call, and `sameAs?` is equality with case ignored:
+
+```
+("abc" < "abd")             ## true
+("abc":compare "abd")       ## -1
+("ab":compare "abc")        ## -1 - a prefix comes first
+("Hello":sameAs? "hELLO")   ## true
+("Hello" = "hELLO")         ## false
+```
+
+Each operator has a function form and a message form, and they are not the
+same thing:
+
+| | function form | message form |
+|---|---|---|
+| written | `(= a b)` | `(a = b)` |
+| runs | the built-in comparison | the method `=` of `a`'s class |
+| redefined `=` | never called | called |
+
+The function form is fixed and does not look at the class of its operands.
+The message form is the one a class can redefine, and the classes in `src/`
+do: `Number` compares by value, `String`, `ByteArray` and `Array` compare
+their elements, and `Character` and `String` define `<`. A class of your own
+inherits `=` from `Object`, which asks `==`, as in Smalltalk:
+
+```
+class P: Object { var x; fun[#ci] make(a) { x := a } }
+p := (P:make 1)
+q := (P:make 1)
+(= p q)     ## true  - the same class with equal slots
+(p = q)     ## false - Object>>= is identity
+```
+
+Send the message wherever a class's own `=` must count. The collections in
+`src/collection.hak` do, so a `Set` or a `Dictionary` honors it. A class that
+redefines `=` must redefine `hash` to agree.
+
+For booleans, `&` and `|` are messages of `True` and `False`. Like every
+message, they evaluate both sides first. `and` and `or` are the special forms
+that stop early - see [and, or](#and-or).
+
+```
+(true & false)    ## false
+(false | true)    ## true
+```
+
 ## Builtin functions
 
 Arithmetic and comparison:
@@ -256,6 +347,9 @@ Logic and equality:
 not  core._and  core._or
 eqv?  eql?  nqv?  nql?  core.eqk?  core.nqk?
 ```
+
+How these predicates line up with `=`, `==` and the other operators is in
+[Equality, identity and order](#equality-identity-and-order).
 
 `not` negates a boolean and refuses anything else. `core._and` and `core._or`
 are the function counterparts of the `and` and `or` special forms (see

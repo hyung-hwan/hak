@@ -423,24 +423,53 @@ class[#char #varying] String: FixedSizedCollection {
 	fun = (other) { return (eql? self other) }
 	fun hash() { return (core.hash self) }
 
-	## character by character, a shorter prefix first
-	fun < (other) {
+	## -1, 0 or 1 as the receiver sorts before, with or after other. the
+	## order is by character code, character by character, and a shorter
+	## prefix comes first. case counts - "B" sorts before "a". smalltalk's
+	## compare: answers 1, 2 or 3 for the same three outcomes. other must be
+	## a String or a Symbol.
+	fun compare(other) {
 		| i n m a b |
+		if (not (self:_isStringLike? other)) { self:error (sprintf "string expected - %O" other) }
 		n := (self:size)
 		m := (other:size)
 		i := 0
 		while (and (< i n) (< i m)) {
 			a := (core.char-to-smooi (self:at i))
 			b := (core.char-to-smooi (other:at i))
-			if (< a b) { return true }
-			if (> a b) { return false }
+			if (< a b) { return -1 }
+			if (> a b) { return 1 }
 			i := (+ i 1)
 		}
-		return (< n m)
+		if (< n m) { return -1 }
+		if (> n m) { return 1 }
+		return 0
 	}
-	fun >  (other) { return (other < self) }
+
+	## the ordering operators all follow compare
+	fun < (other) { return (= (self:compare other) -1) }
+	fun > (other) { return (other < self) }
 	fun <= (other) { return (not (other < self)) }
 	fun >= (other) { return (not (self < other)) }
+
+	## equal when the case of the letters is ignored - smalltalk's sameAs:.
+	## only the ascii letters have a case here, as in Character>>toLowercase.
+	## a Symbol with the same letters counts too, and anything that is not a
+	## String or a Symbol is never the same.
+	fun sameAs?(other) {
+		| i n |
+		if (not (self:_isStringLike? other)) { return false }
+		n := (self:size)
+		if (~= n (other:size)) { return false }
+		i := 0
+		while (< i n) {
+			if (~~ ((self:at i):toLowercase) ((other:at i):toLowercase)) { return false }
+			i := (+ i 1)
+		}
+		return true
+	}
+
+	fun _isStringLike?(x) { return (or (core.string? x) (eqv? (core.classOf x) Symbol)) }
 
 	fun toUppercase() { return (self:collect (fun(c) { return (c:toUppercase) })) }
 	fun toLowercase() { return (self:collect (fun(c) { return (c:toLowercase) })) }

@@ -74,6 +74,57 @@ chk ((s:select (fun(c) { return (c:isLowercase?) })) = "ello") "select on a stri
 chk ((#abc:concat "d") = "abcd") "what is made from a Symbol is a String"
 chk (= (s:occurrencesOf 'l') 2) "occurrencesOf"
 
+## compare answers -1, 0 or 1, in the order < follows
+chk (= ("abc":compare "abd") -1) "compare - less"
+chk (= ("abc":compare "abc") 0) "compare - equal"
+chk (= ("abd":compare "abc") 1) "compare - greater"
+chk (= ("ab":compare "abc") -1) "compare - a prefix comes first"
+chk (= ("abc":compare "ab") 1) "...and the longer one after it"
+chk (= ("":compare "") 0) "compare - two empty strings"
+chk (= ("":compare "a") -1) "compare - the empty string comes first"
+chk (= ("B":compare "a") -1) "compare - case counts, by character code"
+chk (= ("abc":compare #abd) -1) "compare - a Symbol argument"
+chk (= (#abc:compare "abc") 0) "compare - a Symbol receiver"
+chk (fails (fun() { "abc":compare 3 })) "compare - a number is refused"
+
+fun cmpchk() {
+	| strs i j a b c ok |
+	strs := #["", "a", "ab", "abc", "abd", "b", "B", "ba"]
+	ok := true
+	i := 0
+	while (< i (core.basicSize strs)) {
+		j := 0
+		while (< j (core.basicSize strs)) {
+			a := (core.basicAt strs i)
+			b := (core.basicAt strs j)
+			c := (a:compare b)
+			if (nqv? (a < b) (= c -1)) { ok := false; printf "ERROR: < and compare differ on %O %O\n" a b }
+			if (nqv? (a > b) (= c 1)) { ok := false; printf "ERROR: > and compare differ on %O %O\n" a b }
+			if (nqv? (a <= b) (<= c 0)) { ok := false; printf "ERROR: <= and compare differ on %O %O\n" a b }
+			if (nqv? (a >= b) (>= c 0)) { ok := false; printf "ERROR: >= and compare differ on %O %O\n" a b }
+			if (nqv? (a = b) (= c 0)) { ok := false; printf "ERROR: = and compare differ on %O %O\n" a b }
+			if (~= c (- 0 (b:compare a))) { ok := false; printf "ERROR: compare is not antisymmetric on %O %O\n" a b }
+			j := (+ j 1)
+		}
+		i := (+ i 1)
+	}
+	return ok
+}
+chk (cmpchk) "compare agrees with < > <= >= = on every pair, both ways round"
+
+## sameAs? is equality with the case of the letters ignored
+chk ("Hello":sameAs? "hELLO") "sameAs? ignores case"
+chk ("abc":sameAs? "abc") "sameAs? on equal strings"
+chk (not ("abc":sameAs? "abd")) "sameAs? - a different letter"
+chk (not ("abc":sameAs? "ab")) "sameAs? - a different length"
+chk ("":sameAs? "") "sameAs? - two empty strings"
+chk ("a1-B":sameAs? "A1-b") "sameAs? - other characters must match as they are"
+chk (not ("a1":sameAs? "a2")) "...and a different one is a difference"
+chk ("abc":sameAs? #ABC) "sameAs? - a Symbol argument"
+chk (#abc:sameAs? "ABC") "sameAs? - a Symbol receiver"
+chk (not ("1":sameAs? 1)) "sameAs? - a number is never the same"
+chk (not ("Abc" = "abc")) "= still counts case"
+
 ## --- OrderedCollection ------------------------------------------------------
 
 oc := (OrderedCollection:new)
