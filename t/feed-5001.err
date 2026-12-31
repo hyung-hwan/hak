@@ -274,19 +274,19 @@ k := (do | k | {set k 10;}) ##ERROR: syntax error - 'do' prohibited in this cont
 ## a comma delimits elements in a glued call and in a data list only.
 ## '(f a, b)' is not the glued call form, so the comma has nothing to delimit.
 fun f(a b) { return a }
-k := (f 1, 2) ##ERROR: syntax error - prohibited comma around ','
+k := (f 1, 2) ##ERROR: syntax error - comma prohibited in parenthesized expression
 
 ---
 
 fun f(a b) { return a }
-k := f(1,, 2) ##ERROR: syntax error - prohibited comma around ','
+k := f(1,, 2) ##ERROR: syntax error - no element between commas in argument list
 
 ---
 
 ## a trailing comma terminates the last element and is accepted wherever a
 ## comma is accepted, the dictionary included. it still has to sit at an
 ## element boundary - in a dictionary that means after a value, not a key.
-k := #{10:20, 30,} ##ERROR: syntax error - prohibited comma around ','
+k := #{10:20, 30,} ##ERROR: syntax error - no value for key '30' in dictionary
 
 ---
 
@@ -317,7 +317,7 @@ k := #{1 2, 3 4} ##ERROR: syntax error - no separator between dictionary element
 ---
 
 ## a comma still cannot delimit a key from its value
-k := #{1,2,3,4} ##ERROR: syntax error - prohibited comma around ','
+k := #{1,2,3,4} ##ERROR: syntax error - no value for key '1' in dictionary
 
 ---
 

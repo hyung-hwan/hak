@@ -491,7 +491,7 @@ Four exclusions, all deliberate:
       XLIST that "var" heads is a plain XLIST, so chain_to_list() marks it
       with decl_kind DECL_LIST_FOR_VAR and can_comma_list() admits a comma
       there once a name has been seen - "var, a" and "var(#class), a" are
-      "prohibited comma".
+      "no name before comma in variable declaration".
 
       Optional does not mean mixed. The first two items fix the style, and
       the rest of the list must follow it:
@@ -526,9 +526,9 @@ Four exclusions, all deliberate:
         var a,;             ok - a trailing comma; ";" still ends it
         class X { var a,    ok - so does the closing "}"
         }
-        var a               "prohibited comma" at the ",". The EOL has
-            , b             ended the statement already, so the comma
-                            leads a new one.
+        var a               "comma at the beginning of a statement". The
+            , b             EOL has ended the statement already, so the
+                            comma leads a new one.
       What comes after the line break must be a name, so "var a," followed
       by a line holding "fun f() {}" or "1" is "invalid variable name" there.
       Before, the EOL ended the statement at the comma, the next line became
@@ -558,7 +558,8 @@ Four exclusions, all deliberate:
         - a comma right before "::" is allowed in the comma style, as in
           "fun f(a, b, :: p)". The space style takes no comma at all, so
           "fun f(a b, :: p)" is "comma prohibited".
-        - a comma right after "::" is "prohibited comma", because "::" is a
+        - a comma right after "::" is "comma prohibited after '::' in
+          parameter list" (or class variable list), because "::" is a
           separator of its own: "fun f(a :: , p)", "class X(a :: , c)".
         - a glued "(" inside a declaration list is not a call. It opens a
           nested list, which the compiler rejects: "class X(a, b(c))" is
@@ -576,6 +577,31 @@ This is what gives a keyword form an extent in argument and element position.
 It costs the reader no knowledge of any keyword: the comma is the boundary,
 supplied by whoever wrote the call.
 
+The comma errors. can_comma_list() names what is wrong with a refused
+comma, checking from what is never allowed to what is missing, and the first
+that applies wins. Every message ends with the kind of list (comma_list_desc()):
+
+    comma prohibited in <list>          the list takes no comma at all
+        printf "%d\n", 1                statement
+        (printf "%d\n", 1)              parenthesized expression
+        k := 1, 2                       assignment
+        #(1, 2)                         data list #( )
+    no element between commas in <list> #[1,, 2], f(1,, 2), [a,, b]
+    no value after ':' in dictionary    #{1:, 3:4}
+    no <element|argument|name> before comma in <list>
+                                        #[, 1], f(, 1), fun f(, a), var, a
+    comma prohibited after '::' in <list>
+                                        fun f(a :: , r)
+    no value for key 'k' in dictionary  #{1:2, 3, 5:6}, #{1,2,3,4}
+    comma at the beginning of a statement
+                                        a comma that starts a statement, at the
+                                        top level or in a {} block
+
+t/comma-5001.err has one part per message. These replace the single
+"prohibited comma around ','" that every case used to share. Two older
+comma messages come from elsewhere and are unchanged: "comma prohibited in
+space-separated tuple" and the declaration-list ones from check_decl_comma().
+
 3.5.2 The dictionary is separator-delimited                           [R]
 
 A dictionary does not fold runs, so it does not get its element boundaries
@@ -590,7 +616,8 @@ every element after the first needs a ":" or a "," before it.
 
 The ":" separates a key from its value and the "," separates one pair from the
 next, so a comma is legal only at a pair boundary - after a value, never after
-a key. "#{ 1,2,3,4 }" is "prohibited comma". Taken together these two rules
+a key. "#{ 1,2,3,4 }" is "no value for key '1' in dictionary". Taken
+together these two rules
 make the colon mandatory: there is exactly one way to spell a dictionary.
 
 chain_to_list() refuses any item in a DIC list that no separator introduced.

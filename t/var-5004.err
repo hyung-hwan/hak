@@ -91,7 +91,7 @@ fun x (a, ..., (b)) { ##ERROR: syntax error - nested list not allowed in argumen
 
 ## '::' separates the parameters from the return variables by itself.
 ## a comma right after it has nothing to separate.
-fun x (a :: , r) { ##ERROR: syntax error - prohibited comma around ','
+fun x (a :: , r) { ##ERROR: syntax error - comma prohibited after '::' in parameter list
 }
 
 ---

@@ -60,7 +60,7 @@ class A (a, b(c)) { ##ERROR: syntax error - nested list not allowed in instance 
 
 ## '::' separates the instance variables from the class variables by itself.
 ## a comma right after it has nothing to separate.
-class A (a :: , b) { ##ERROR: syntax error - prohibited comma around ','
+class A (a :: , b) { ##ERROR: syntax error - comma prohibited after '::' in class variable list
 }
 
 ---

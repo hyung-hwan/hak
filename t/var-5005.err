@@ -109,17 +109,17 @@ var a,
 ## the line break ends a declaration without a trailing comma, so a comma
 ## that leads the next line has nothing before it
 var a
-	, b ##ERROR: syntax error - prohibited comma around ','
+	, b ##ERROR: syntax error - comma at the beginning of a statement
 
 ---
 
 ## a comma goes between names only
-var, a ##ERROR: syntax error - prohibited comma around ','
+var, a ##ERROR: syntax error - no name before comma in variable declaration
 
 ---
 
 class X {
-	var(#class), a ##ERROR: syntax error - prohibited comma around ','
+	var(#class), a ##ERROR: syntax error - no name before comma in variable declaration
 }
 
 ---

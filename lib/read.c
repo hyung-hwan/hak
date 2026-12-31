@@ -1356,43 +1356,137 @@ static HAK_INLINE int can_dot_list (hak_t* hak)
 	return 1;
 }
 
+/* what kind of list a comma was refused in, for the error message */
+static const hak_bch_t* comma_list_desc (hak_rstl_t* rstl)
+{
+	switch (LIST_FLAG_GET_CONCODE(rstl->flagv))
+	{
+		case HAK_CONCODE_XLIST:
+			if (rstl->flagv & DECL_LIST)
+				return (rstl->decl_kind == DECL_LIST_FOR_FUN)? "parameter list": "class variable list";
+			if (rstl->decl_kind == DECL_LIST_FOR_VAR) return "variable declaration";
+			if (rstl->flagv & CALL_ARGS) return "argument list";
+			if (rstl->flagv & AUTO_FORGED) return "statement";
+			return "parenthesized expression";
+		case HAK_CONCODE_DLIST: return "$( ) expression";
+		case HAK_CONCODE_ALIST: return "assignment";
+		case HAK_CONCODE_BLIST: return "binary operator expression";
+		case HAK_CONCODE_RANGE: return "range";
+		case HAK_CONCODE_PLIST: return "piping expression";
+		case HAK_CONCODE_BLOCK: return "block";
+		case HAK_CONCODE_ARRAY: return "array";
+		case HAK_CONCODE_BYTEARRAY: return "byte array";
+		case HAK_CONCODE_CHARARRAY: return "character array";
+		case HAK_CONCODE_DIC: return "dictionary";
+		case HAK_CONCODE_QLIST: return "data list #( )";
+		case HAK_CONCODE_TUPLE: return "tuple";
+		case HAK_CONCODE_VLIST: return "variable declaration";
+		default: return "list";
+	}
+}
+
+/* accept a comma in the current list, or set an error that says what is
+ * wrong with it and return 0. the checks run from what the comma is never
+ * allowed in to what is missing around it:
+ *   f 1, 2           comma prohibited in statement
+ *   #[1,, 2]         no element between commas in array
+ *   #[, 1]           no element before comma in array
+ *   #{1:, 3:4}       no value after ':' in dictionary */
 static HAK_INLINE int can_comma_list (hak_t* hak)
 {
 	hak_rstl_t* rstl;
 	hak_concode_t cc;
+	hak_cnode_t* last;
+	int is_var;
 
 	HAK_ASSERT(hak, hak->c->r.st != HAK_NULL);
 	rstl = hak->c->r.st;
 
-	if (rstl->count <= 0) return 0;
-
 	cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(rstl->flagv);
+	/* 'var a, b' - the XLIST headed by 'var' takes a comma between names
+	 * although takes_comma() says no to a plain XLIST */
+	is_var = (cc == HAK_CONCODE_XLIST && rstl->decl_kind == DECL_LIST_FOR_VAR && !(rstl->flagv & DECL_LIST));
 
-	/* f(, a) - the head of a glued call is the callee, not an argument, so the
-	 * first comma cannot come before it */
-	if ((rstl->flagv & CALL_ARGS) && rstl->count < 2) return 0;
+	/* a dictionary is separator-delimited and checked on its own below.
+	 * takes_comma() is about the lists whose items the comma separates */
+	if (cc == HAK_CONCODE_BLOCK)
+	{
+		/* { x := 1
+		 *   , 2 } - an item of a block starts a statement, so a comma right
+		 * in a block has no statement to belong to. at the top level the
+		 * caller says the same. */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"comma at the beginning of a statement");
+		return 0;
+	}
 
-	if (rstl->flagv & (COMMAED | COLONED | COLONEQED | BINOPED | RANGED | PIPOPED)) return 0;
+	if (!is_var && cc != HAK_CONCODE_DIC && !takes_comma(rstl->flagv))
+	{
+		/* printf "%d\n", 1 or (printf "%d\n", 1) - the arguments of a call
+		 * written with a space are separated by spaces. #(1, 2) and { 1, 2 }
+		 * take no comma either. */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"comma prohibited in %hs", comma_list_desc(rstl));
+		return 0;
+	}
 
-	if (cc == HAK_CONCODE_XLIST && (rstl->flagv & DECL_LIST))
+	last = rstl->tail? HAK_CNODE_CONS_CAR(rstl->tail): HAK_NULL;
+
+	if (rstl->flagv & COMMAED)
+	{
+		/* #[1,, 2] */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"no element between commas in %hs", comma_list_desc(rstl));
+		return 0;
+	}
+
+	if (rstl->flagv & (COLONED | COLONEQED | BINOPED | RANGED | PIPOPED))
+	{
+		/* #{1:, 3:4} - the operator before the comma has nothing after it.
+		 * the operator is not an item of the list, so the flag names it.
+		 * a binary or range operator in a list that takes a comma is
+		 * refused before it gets here - '#[1 +, 2]' is "prohibited binary
+		 * selector" - but name it anyway. */
+		int fv = rstl->flagv;
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"no value after %hs in %hs",
+			((fv & COLONED)? "':'": (fv & COLONEQED)? "':='": (fv & PIPOPED)? "'->'":
+			 (fv & RANGED)? "range operator": "binary operator"),
+			comma_list_desc(rstl));
+		return 0;
+	}
+
+	if (rstl->count <= 0 ||
+	    /* f(, a) - the head of a glued call is the callee, not an argument,
+	     * so the first comma cannot come before it */
+	    ((rstl->flagv & CALL_ARGS) && rstl->count < 2) ||
+	    /* var, a and var(#class), a have no name before the comma */
+	    (is_var && !(rstl->decl_state & DECL_LIST_SEEN_ITEM)))
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"no %hs before comma in %hs",
+			((is_var || cc == HAK_CONCODE_VLIST || (rstl->flagv & DECL_LIST))? "name":
+			 (rstl->flagv & CALL_ARGS)? "argument": "element"),
+			comma_list_desc(rstl));
+		return 0;
+	}
+
+	if (cc == HAK_CONCODE_XLIST && (rstl->flagv & DECL_LIST) && last && HAK_CNODE_IS_DBLCOLONS(last))
 	{
 		/* fun f(a :: , p) - '::' separates the parameters from the return
 		 * variables by itself, so a comma right after it has nothing to separate */
-		if (HAK_CNODE_IS_DBLCOLONS(HAK_CNODE_CONS_CAR(rstl->tail))) return 0;
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"comma prohibited after '::' in %hs", comma_list_desc(rstl));
+		return 0;
 	}
 
-	if (cc == HAK_CONCODE_DIC)
+	if (cc == HAK_CONCODE_DIC && (rstl->count & 1))
 	{
-		if (rstl->count & 1) return 0;
-	}
-	else if (cc == HAK_CONCODE_XLIST && rstl->decl_kind == DECL_LIST_FOR_VAR && !(rstl->flagv & DECL_LIST))
-	{
-		/* var a, b - a comma goes between names only. 'var, a' and
-		 * 'var(#class), a' have no name before the comma */
-		if (!(rstl->decl_state & DECL_LIST_SEEN_ITEM)) return 0;
-	}
-	else if (!takes_comma(rstl->flagv))
-	{
+		/* #{1, 2} or #{1:2, 3,} - the key before the comma has no value */
+		HAK_ASSERT(hak, last != HAK_NULL);
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"no value for key '%.*js' in dictionary",
+			HAK_CNODE_GET_TOKLEN(last), HAK_CNODE_GET_TOKPTR(last));
 		return 0;
 	}
 
@@ -3120,12 +3214,14 @@ static int feed_process_token (hak_t* hak)
 					"comma prohibited in space-separated tuple");
 				goto oops;
 			}
-			if (frd->level <= 0 || !can_comma_list(hak))
+			if (frd->level <= 0)
 			{
-				hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
-					"prohibited comma around '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+				/* ', b' after a line break ended 'var a' - see can_comma_list() */
+				hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak), "comma at the beginning of a statement");
 				goto oops;
 			}
+			/* can_comma_list() sets the error, which names what is wrong */
+			if (!can_comma_list(hak)) goto oops;
 			goto ok;
 
 		case HAK_TOK_EOL: /* EOL returned only under a certain condition */
