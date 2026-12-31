@@ -989,8 +989,8 @@ class Dictionary: Set {
 
 	## the vm sends this while building a #{ } literal, for a key it cannot
 	## hash itself. it must answer the dictionary.
-	fun _atPutLiteral(key value) {
-		self:atPut key value
+	fun _atPutLiteral(key, value) {
+		self:atPut(key, value)
 		return self
 	}
 

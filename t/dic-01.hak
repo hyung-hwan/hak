@@ -162,3 +162,53 @@ chk (= (dic.get v 3) 9) "a glued call is usable as a key"
 ## the exemption is spent on the call that comes back, so the check stays live
 ## for whatever follows it - '#{ 1: inc(2) 3: 4 }' is still a syntax error.
 ## see t/feed-5001.err, which is where a syntax error can be tested.
+
+## --- negative integer keys ---------------------------------------------------
+##
+## a negative integer used to hash to a value past the small integer range,
+## which a debug build stopped on. it hashes into the range now.
+
+ng := #{}
+dic.put ng -1 "minus one"
+dic.put ng -2 "minus two"
+dic.put ng 1 "one"
+chk (eql? (dic.get ng -1) "minus one") "a negative integer key works"
+chk (eql? (dic.get ng -2) "minus two") "...apart from another negative key"
+chk (eql? (dic.get ng 1) "one") "...and from its positive counterpart"
+chk (= (dic.size ng) 3) "...each a pair of its own"
+chk (>= (core.hash -1) 0) "core.hash of a negative integer is not negative"
+ng := #{ -7: "lit" }
+chk (eql? (dic.get ng -7) "lit") "a negative integer key in a literal"
+
+## --- fixed-point decimal keys ----------------------------------------------
+##
+## a FixedPointDecimal hashes its value and its scale - what hak_equalobjs()
+## compares. 0.11 and 1.2 used to share a hash when the two were added.
+
+fd := #{}
+dic.put fd 1.5 "a"
+dic.put fd -1.5 "b"
+dic.put fd 0.11 "c"
+dic.put fd 1.2 "d"
+chk (= (dic.size fd) 4) "decimal keys are pairs of their own"
+chk (eql? (dic.get fd 1.5) "a") "a decimal key works"
+chk (eql? (dic.get fd -1.5) "b") "...and a negative one"
+chk (eql? (dic.get fd 0.11) "c") "...and keys of different scales"
+chk (eql? (dic.get fd 1.2) "d") "...side by side"
+chk (eql? (dic.get fd (* 0.5 3)) "a") "a computed decimal finds an equal key"
+chk (not (dic.has? fd 15)) "a decimal key is not its unscaled integer"
+dic.put fd 1.5 "a2"
+chk (eql? (dic.get fd 1.5) "a2") "dic.put replaces the value of a decimal key"
+chk (= (dic.size fd) 4) "...without growing the dictionary"
+chk (eqv? (core.hash 1.5) (core.hash (* 0.5 3))) "core.hash agrees on equal decimals"
+
+fd := #{ 2.25: "x", -0.5: "y" }
+chk (eql? (dic.get fd 2.25) "x") "a decimal key in a literal"
+chk (eql? (dic.get fd -0.5) "y") "...and a negative one"
+
+## the value of a decimal can be a big integer. the sign of a big integer is in
+## its class, not its digits, so N.5 and -N.5 share a hash. the comparison
+## still tells them apart.
+fd := #{ 123456789012345678901234567890.5: "big" }
+chk (eql? (dic.get fd 123456789012345678901234567890.5) "big") "a decimal key with a big integer value"
+chk (not (dic.has? fd -123456789012345678901234567890.5)) "...is not its negation"

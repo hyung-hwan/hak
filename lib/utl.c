@@ -38,7 +38,7 @@
 hak_oow_t hak_hash_bytes_ (const hak_oob_t* ptr, hak_oow_t len)
 {
 	hak_oow_t hv;
-	HAK_HASH_BYTES (hv, ptr, len);
+	HAK_HASH_BYTES(hv, ptr, len);
 	/* constrain the hash value to be representable in a small integer
 	 * for convenience sake */
 	return hv % ((hak_oow_t)HAK_SMOOI_MAX + 1);

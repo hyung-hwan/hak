@@ -164,3 +164,28 @@ d := #{ k1: 0, "a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6, "g": 7, "h": 8, "
 chk (= (d:size) 15) "a literal grows past an object key"
 chk (= (d:at (Pt:make 1 1)) 0) "...keeping the object key"
 chk (= (d:at "n") 14) "...and the rest"
+
+## --- negative integer and decimal keys on both sides ----------------------------
+##
+## Dictionary>>_findIndex takes (rem hash size), so a negative hash would be a
+## negative index. core.hash keeps every hash in the small integer range.
+
+d := (Dictionary:new)
+d:atPut -1 "m1"
+chk ((d:at -1) = "m1") "hak finds a negative integer key"
+chk (eql? (dic.get d -1) "m1") "...and so does the vm"
+d:atPut 1.5 "f"
+chk ((d:at 1.5) = "f") "hak finds a decimal key"
+chk (eql? (dic.get d 1.5) "f") "the vm finds a decimal key hak put"
+dic.put d -2.25 "g"
+chk ((d:at -2.25) = "g") "hak finds a decimal key the vm put"
+
+d := #{ -3: "a", 0.5: "b" }
+chk ((d:at -3) = "a") "hak finds a negative integer key in a literal"
+chk ((d:at 0.5) = "b") "...and a decimal key"
+
+s := (Set:new)
+s:add 1.5
+s:add -3
+chk (s:includes? 1.5) "a Set holds a decimal"
+chk (s:includes? -3) "...and a negative integer"

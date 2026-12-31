@@ -1000,6 +1000,12 @@ int hak_identityhashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 	return 0;
 }
 
+/* mix hv into seed - this is supposed to spread a small change over the bits */
+static HAK_INLINE hak_oow_t hash_combine (hak_oow_t seed, hak_oow_t hv)
+{
+	return seed ^ (hv + (hak_oow_t)0x9E3779B9 + (seed << 6) + (seed >> 2));
+}
+
 int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 {
 	hak_oow_t hv;
@@ -1023,7 +1029,9 @@ int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 	switch (HAK_OOP_GET_TAG(obj))
 	{
 		case HAK_OOP_TAG_SMOOI:
-			hv = HAK_OOP_TO_SMOOI(obj);
+			hv = (hak_oow_t)HAK_OOP_TO_SMOOI(obj) % (HAK_SMOOI_MAX + 1);
+			/* if the trailing part of HAK_SMOOI_MAX is all ones (which is true as of now, this would be simpler:
+			 * hv = (hak_oow_t)HAK_OOP_TO_SMOOI(obj) & HAK_SMOOI_MAX */
 			break;
 
 /*
@@ -1047,6 +1055,24 @@ int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 			int type;
 
 			HAK_ASSERT(hak, HAK_OOP_IS_POINTER(obj));
+
+			/* well-known composite objects first. each hashes what
+			 * hak_equalobjs() compares, so equal objects hash equal */
+			/* TODO: use BRAND if there are many objects to support.
+			 *       but i may discard the brand field */
+			if (HAK_IS_FPDEC(hak, obj))
+			{
+				hak_oop_fpdec_t f;
+				hak_oow_t h1;
+
+				f = (hak_oop_fpdec_t)obj;
+				if (hak_hashobj(hak, f->value, &h1) <= -1) return -1;
+				hv = hash_combine(h1, (hak_oow_t)HAK_OOP_TO_SMOOI(f->scale));
+				if (HAK_IS_NBIGINT(hak, f->value)) hv = hash_combine(hv, 1); /* to tell a large negative from a large positive */
+				hv = hv % ((hak_oow_t)HAK_SMOOI_MAX + 1);
+				goto done;
+			}
+
 			type = HAK_OBJ_GET_FLAGS_TYPE(obj);
 			switch (type)
 			{
@@ -1075,6 +1101,7 @@ int hak_hashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 		}
 	}
 
+done:
 	/* i assume that hak_hashxxx() functions limits the return value to fall
 	 * between 0 and HAK_SMOOI_MAX inclusive */
 	HAK_ASSERT(hak, hv >= 0 && hv <= HAK_SMOOI_MAX);
