@@ -70,11 +70,9 @@ class Apex {
 	fun ~= (oprnd) { return (not (self = oprnd)) }
 	fun != (oprnd) { return (self ~= oprnd) } ## another name for ~=
 
-	fun hash() {
-		## nil, true and false are objects but the vm hashes them by value
-		if (or (nil? self) (boolean? self)) { return (core.hash self) }
-		return (core.identityHash self)
-	}
+	## the vm gives nil, true and false the same identity hash as their
+	## value hash - see hak_identityhashobj() in lib/obj.c.
+	fun hash() { return (core.identityHash self) }
 
 	fun identityHash() { return (core.identityHash self) }
 
@@ -125,4 +123,17 @@ class NilObject: Apex {
 }
 
 class Object: Apex {
+}
+
+## true and false are the only instances of True and False. the vm makes
+## both classes, as it does NilObject, and these complete them. the attributes
+## must match the ones in lib/gc.c, or loading fails with an incompatible
+## redefinition. #limited says no other instance is to be made and #final
+## says neither is to be subclassed. the vm records both but does not check
+## them yet. there is no Boolean class above them; each is a direct subclass
+## of Object.
+class[#limited #final] True: Object {
+}
+
+class[#limited #final] False: Object {
 }

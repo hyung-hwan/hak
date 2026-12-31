@@ -211,3 +211,44 @@ s := (Set:new)
 s:add 3
 s:add 3.0
 chk (= (s:size) 1) "a Set holds one of 3 and 3.0"
+
+## --- nil, true and false ----------------------------------------------------------
+##
+## nil, true and false are pointers, but each is the only object of its value.
+## the vm hashes them by value, and core.identityHash gives the same hash, so
+## Apex>>hash needs no case of its own for them and a Dictionary built on
+## either side finds them.
+
+chk (= (core.identityHash nil) (core.hash nil)) "nil has one identity hash and value hash"
+chk (= (core.identityHash true) (core.hash true)) "...and so does true"
+chk (= (core.identityHash false) (core.hash false)) "...and so does false"
+chk (= (nil:hash) (core.hash nil)) "the hash message agrees with the vm for nil"
+chk (= (true:hash) (core.hash true)) "...for true"
+chk (= (false:hash) (core.hash false)) "...and for false"
+chk (~= (core.hash true) (core.hash false)) "true and false hash apart"
+
+d := #{ true: "t", false: "f", nil: "n" }
+chk ((d:at true) = "t") "hak finds a true key the vm put"
+chk ((d:at false) = "f") "...a false key"
+chk ((d:at nil) = "n") "...and a nil key"
+
+d := (Dictionary:new)
+d:atPut true "T"
+d:atPut false "F"
+d:atPut nil "N"
+chk (eql? (dic.get d true) "T") "the vm finds a true key hak put"
+chk (eql? (dic.get d false) "F") "...a false key"
+chk (eql? (dic.get d nil) "N") "...and a nil key"
+
+s := (IdentitySet:new)
+s:add true
+s:add false
+chk (and (s:includes? true) (s:includes? false)) "an IdentitySet holds true and false"
+chk (= (s:size) 2) "...as two elements"
+
+## an ordinary object still hashes by identity
+a := (sprintf "%s" "same")
+b := (sprintf "%s" "same")
+chk (= (core.identityHash a) (core.identityHash a)) "an identity hash is stable"
+chk (~= (core.identityHash a) (core.identityHash b)) "equal strings made apart have different identity hashes"
+chk (= (a:hash) (b:hash)) "...but String>>hash is by value"

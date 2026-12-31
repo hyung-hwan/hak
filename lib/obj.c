@@ -990,8 +990,13 @@ hak_oop_t hak_reversecons (hak_t* hak, hak_oop_t cons)
 int hak_identityhashobj (hak_t* hak, hak_oop_t obj, hak_oow_t* xhv)
 {
 	/* an immediate value is its own identity. its hash must agree with
-	 * hak_hashobj() so that Object>>hash and the content hash meet there */
-	if (!HAK_OOP_IS_POINTER(obj)) return hak_hashobj(hak, obj, xhv);
+	 * hak_hashobj() so that Object>>hash and the content hash meet there.
+	 * nil, true and false are pointers, but each is the only object of its
+	 * value, so they hash the same way - by the value hak_hashobj() gives,
+	 * not by the address. a Dictionary built by C code and one in hak code
+	 * then probe the same slot for them */
+	if (!HAK_OOP_IS_POINTER(obj) || obj == hak->_nil || obj == hak->_true || obj == hak->_false)
+		return hak_hashobj(hak, obj, xhv);
 
 	/* the collector never moves an object, so its address is a stable
 	 * identity for the life of the object. revisit this when objects can
