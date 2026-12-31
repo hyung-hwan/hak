@@ -12,10 +12,11 @@ x :==1;  ##ERROR: syntax error - illegal identifier '==1'
 
 ---
 
-## '|' is a token of its own here. a variable declaration is valid only at
-## the beginning of a block, so the reader rejects it after 'x :='.
+## '|' is a token of its own here. it follows an operand, so the reader takes
+## it as the binary selector '|', as in (a | b). a binary selector is not
+## allowed right after 'x :='.
 
-x :=|1;  ##ERROR: syntax error - variable declaration disallowed
+x :=|1;  ##ERROR: syntax error - prohibited binary selector '|'
 
 ---
 

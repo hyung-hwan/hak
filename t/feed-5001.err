@@ -261,12 +261,13 @@ do ; ## this is ok
 do 1; ## this is ok
 
 k := (do 1 2 3); ## ok too
-## do doesn't allow variable declaration
+## do doesn't allow variable declaration. a '|' right after 'do' follows an
+## operand, so it is the binary selector '|' - do | k reads like do + k.
 do { | k | set k 10 };
-do | k | {set k 10;}; ##ERROR: syntax error - variable declaration disallowed
+do | k | {set k 10;}; ##ERROR: syntax error - 'do' prohibited in this context
 
 ---
-k := (do | k | {set k 10;}) ##ERROR: syntax error - variable declaration disallowed
+k := (do | k | {set k 10;}) ##ERROR: syntax error - 'do' prohibited in this context
 
 ---
 

@@ -94,7 +94,8 @@ check_ERRORS = \
 	var-5001.err \
 	var-5002.err \
 	var-5004.err \
-	var-5005.err
+	var-5005.err \
+	vbar-5001.err
 
 check_PROGRAMS = \
 	t-001 \

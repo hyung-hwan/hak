@@ -2722,6 +2722,21 @@ static int feed_process_token (hak_t* hak)
 					goto oops;
 				}
 
+				/* a '|' that follows an operand is the binary selector, as in
+				 * smalltalk - (a | b), and the method name in fun True: | (b).
+				 * it follows an operand when the current list already holds an
+				 * item and is not a block. inside a block, the item before it
+				 * is a whole statement or a vlist, and a fresh statement starts
+				 * with the '|'. everywhere else it opens a vlist or is refused
+				 * below. the lexer cannot tell the two apart, so it always
+				 * gives HAK_TOK_VBAR, and the reader decides here. */
+				if (hak->c->r.st && hak->c->r.st->count > 0 &&
+				    LIST_FLAG_GET_CONCODE(hak->c->r.st->flagv) != HAK_CONCODE_BLOCK)
+				{
+					SET_TOKEN_TYPE(hak, HAK_TOK_BINOP);
+					goto vbar_as_binop;
+				}
+
 				/* a vlist is valid only at the beginning of a block, before
 				 * any statement. more than one may sit there in a row:
 				 *   fun f() { | a b | | c | ... }
@@ -2730,11 +2745,11 @@ static int feed_process_token (hak_t* hak)
 				 * then be empty or hold vlists only, and since this rule holds
 				 * for every vlist added, checking the last item is enough.
 				 *
-				 * anywhere else - the top level, the middle of an expression,
-				 * after a statement - the '|' is refused here, before the reader
-				 * builds an expression around it:
+				 * anywhere else - the top level, the start of a list, after a
+				 * statement - the '|' is refused here, before the reader builds
+				 * an expression around it:
 				 *   | a |            at the top level
-				 *   k := 1 | a |     x := (| q | 1)     { a := 1; | b | }
+				 *   x := (| q | 1)   { a := 1; | b | }
 				 *
 				 * the class body is a block too, so a vlist there passes this
 				 * test. the compiler rejects it - "variable declaration
@@ -3040,6 +3055,7 @@ static int feed_process_token (hak_t* hak)
 			goto ok;
 
 		case HAK_TOK_BINOP:
+		vbar_as_binop:
 		{
 			int can = 0;
 			if (frd->level <= 0)

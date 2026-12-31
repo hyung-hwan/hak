@@ -129,6 +129,39 @@ chk (= (m1 + m2):amt() 15) "a binary operator method is sent by the operator"
 chk (= m1:#+(m2):amt() 15) "...and by its symbol literal with a glued '('"
 chk (= (m1:#+ m2):amt() 15) "...and by its symbol literal in the parenthesised form"
 
+## '|' is a binary selector too, as in smalltalk. the lexer gives every '|'
+## the same token, and the reader decides: after an operand it is the
+## selector, and at the beginning of a block it opens a variable declaration.
+## '|' is always a token of its own, so it cannot be part of a longer
+## selector such as '|>', and #| is not a symbol literal.
+class Flags: Object (_bits) {
+	fun[#ci] new(v) { self._bits := v; return self }
+	fun bits() { return self._bits }
+	fun | (other) { return Flags:new((bit-or self._bits other:bits())) }
+}
+fun Flags: & (other) { return Flags:new((bit-and self:bits() other:bits())) }
+
+f1 := Flags:new(1)
+f2 := Flags:new(2)
+f4 := Flags:new(4)
+chk (= (f1 | f2):bits() 3) "a '|' method defined in the class body is sent by '|'"
+chk (= (f1|f2):bits() 3) "...with no space around it"
+chk (= (f1 | f2 | f4):bits() 7) "...and chained left to right"
+chk (= ((f1 | f2) & f2):bits() 2) "...next to another binary selector"
+
+fun vbarmix() {
+	| a b |
+	| c |
+	a := f1
+	b := f2
+	c := (a | b)
+	return c:bits()
+}
+chk (= (vbarmix) 3) "declarations at the start of a block and '|' later in it"
+
+fun Flags: or2(x y) { return ((x | y) | self) }
+chk (= (f4:or2 f1 f2):bits() 7) "'|' inside a method defined out of the class"
+
 ## the spaced form still means what it always did
 chk (= (b:plus 7) 12) "the spaced send is unchanged"
 
