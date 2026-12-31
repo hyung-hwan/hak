@@ -376,11 +376,22 @@ hak_oop_t hak_eqnums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 #else
 	int n;
 
-	/* equality never fails on a type. a non-number is not equal to a number
-	 * or to another non-number - (= 1 "a") and (= "a" "a") are both false.
-	 * '=' is numeric equality. eql? compares anything. ordering is different:
-	 * (< 1 "a") has no answer, and comp_nums() reports it */
-	if (!hak_isnum(hak, x) || !hak_isnum(hak, y)) return hak->_false;
+	/* equality never fails on a type. when either side is not a number,
+	 * '=' answers what eql? answers - (= "a" "a") is true and (= 1 "a") is
+	 * false. two numbers take the faster paths below and give the same
+	 * answer eql? would. ordering is different: (< 1 "a") has no answer,
+	 * and comp_nums() reports it.
+	 *
+	 * this is a primitive, not a message send. it never calls a '=' that a
+	 * class redefines - hak_equalobjs() compares the class, the size and the
+	 * slots. only the message form, (a = b), reaches a redefined '='. see the
+	 * identity and equality notes in src/object.hak */
+	if (!hak_isnum(hak, x) || !hak_isnum(hak, y))
+	{
+		n = hak_equalobjs(hak, x, y, HAK_EQUAL_BY_VALUE);
+		if (n <= -1) return HAK_NULL;
+		return n? hak->_true: hak->_false;
+	}
 
 	/* without a decimal, comp_nums() calls hak_eqints() and allocates nothing */
 	if (!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) return comp_nums(hak, x, y, hak_eqints);
@@ -403,8 +414,13 @@ hak_oop_t hak_nenums (hak_t* hak, hak_oop_t x, hak_oop_t y)
 	int n;
 
 	/* the opposite of hak_eqnums(), on the same paths. see the comments
-	 * there - (!= 1 "a") and (!= 1.0 "a") are both true */
-	if (!hak_isnum(hak, x) || !hak_isnum(hak, y)) return hak->_true;
+	 * there - (~= 1 "a") is true and (~= "a" "a") is false, as nql? says */
+	if (!hak_isnum(hak, x) || !hak_isnum(hak, y))
+	{
+		n = hak_equalobjs(hak, x, y, HAK_EQUAL_BY_VALUE);
+		if (n <= -1) return HAK_NULL;
+		return n? hak->_false: hak->_true;
+	}
 	if (!HAK_IS_FPDEC(hak, x) && !HAK_IS_FPDEC(hak, y)) return comp_nums(hak, x, y, hak_neints);
 
 	n = hak_equalnums(hak, x, y);

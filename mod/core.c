@@ -886,10 +886,10 @@ static hak_pfrc_t pf_number_tdiv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
  *        entries sit at the end. '!' sorts before every other character, which
  *        is why '!=' sits at the start.
  *
- *        '=' and '~=' compare numbers by value. '==' and '~~' compare identity
- *        like eqv? and nqv?. '!=' is another name for '~='. they match the
- *        operators of the same names in lib/prim.c and the messages in
- *        src/object.hak. */
+ *        '=' and '~=' compare numbers by value and anything else like eql?
+ *        and nql?. '==' and '~~' compare identity like eqv? and nqv?. '!='
+ *        is another name for '~='. they match the operators of the same
+ *        names in lib/prim.c and the messages in src/object.hak. */
 static hak_pfinfo_t pfinfos[] =
 {
 	{ "!=",                   { HAK_PFBASE_FUNC, hak_pf_number_ne,              2, 2 } },

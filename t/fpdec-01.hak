@@ -114,21 +114,21 @@ chk (< -1.5 -1.4) "negative values order the right way round"
 ## ----------------------------------------------------------------------------
 ## a non-number in a comparison
 ##
-## '=' and '~=' never fail on a type. a non-number is not equal to anything
-## they compare - (= "a" "a") is false too, as '=' is numeric equality and
-## eql? compares the rest. ordering has no answer for a non-number, and every
+## '=' and '~=' never fail on a type. when either side is not a number they
+## answer what eql? and nql? answer, so a number is not equal to a string and
+## (= "a" "a") is true. ordering has no answer for a non-number, and every
 ## kind of number reports it with one message.
 
 chk (not (= 1 "a")) "= is false for a small integer and a string"
 chk (not (= 123456789012345678901234567890 "a")) "...for a big integer and a string"
 chk (not (= 1.0 "a")) "...for a decimal and a string"
 chk (not (= "a" 1.0)) "...the other way round"
-chk (not (= "a" "a")) "...and for two strings"
+chk (= "a" "a") "= is true for two equal strings, as eql? is"
 chk (not (= 1 nil)) "...and for nil"
 chk (~= 1 "a") "~= is true for a small integer and a string"
 chk (~= 123456789012345678901234567890 "a") "...for a big integer and a string"
 chk (~= 1.0 "a") "...for a decimal and a string"
-chk (~= "a" "a") "...and for two strings"
+chk (not (~= "a" "a")) "~= is false for two equal strings, as nql? is"
 
 fun ordmsg(f) {
 	| m |

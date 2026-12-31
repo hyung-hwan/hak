@@ -1,8 +1,9 @@
 ## equality and identity operators.
 ##
-##   =   ~=   equal and not equal. numbers compare by value, so 1, 1.0 and
-##            1.50 vs 1.5 follow the number, not the object. a non-number
-##            is not equal to anything (= "a" "a") is false for now.
+##   =   ~=   equal and not equal, like eql? and nql?. numbers compare by
+##            value, so 1, 1.0 and 1.50 vs 1.5 follow the number, not the
+##            object. anything else compares by contents - (= "a" "a") is
+##            true. a number is never equal to a non-number.
 ##   ==  ~~   the same object and not the same object, like eqv? and nqv?.
 ##            a small integer, a character, nil, true and false are each one
 ##            object per value. a big integer, a decimal and a string are
@@ -14,6 +15,10 @@
 ##
 ## the function forms, the core module entries and the message forms in
 ## src/object.hak all follow this split.
+##
+## the function forms are calls to the virtual machine, not messages. they
+## never call a = that a class redefines. only the message form (a = b)
+## does - see the last section.
 
 $include-once "kernel.hak"
 
@@ -36,7 +41,7 @@ fun dec() { return (* 1.5 1) }
 fun str() { return (sprintf "%s" "abc") }
 
 ## ----------------------------------------------------------------------------
-## = and ~= compare numbers by value
+## = and ~= compare numbers by value and the rest like eql? and nql?
 
 chk (= 1 1) "= on equal small integers"
 chk (= 1 1.0) "= on an integer and a decimal of the same value"
@@ -50,7 +55,28 @@ chk (~= (big) (+ (big) 1)) "~= on different big integers"
 chk (not (~= 1 1.0)) "~= is false on an integer and a decimal of the same value"
 chk (not (~= (big) (big))) "~= is false on two equal big integers made apart"
 chk (~= 1 "a") "~= is true for a number and a non-number"
-chk (~= "a" "a") "~= is true for two non-numbers, as = is false for them"
+chk (not (~= "a" "a")) "~= is false for two equal strings"
+chk (= "a" "a") "= is true for two equal strings"
+chk (= (str) (str)) "= is true for two equal strings made apart"
+chk (~= "abc" "abd") "~= is true for different strings"
+chk (not (= "a" #a)) "= is false for a string and a symbol of the same characters"
+chk (= #a #a) "= is true for a symbol and itself"
+chk (= nil nil) "= is true for nil and nil"
+chk (= true true) "...and for true and true"
+chk (~= true false) "~= is true for true and false"
+chk (= 'a' 'a') "= is true for equal characters"
+chk (= #[1, 2.0] #[1, 2.00]) "= on arrays compares the elements, numbers by value"
+chk (~= #[1, 2] #[1, 3]) "~= on arrays with a different element"
+chk (not (= 1 "1")) "a number is not equal to a string that prints the same"
+chk (not (= nil 0)) "...nor nil to zero"
+
+fun reflchk() {
+	| s |
+	s := (str)
+	chk (= s s) "= holds for a string and itself"
+	chk (not (~= s s)) "~= is false for a string and itself"
+}
+reflchk
 
 ## ----------------------------------------------------------------------------
 ## != is another name for ~=
@@ -109,9 +135,8 @@ fun pairchk() {
 		while (< j n) {
 			a := (core.basicAt vals i)
 			b := (core.basicAt vals j)
-			## the results are booleans, so they are compared with ~~. true and
-			## false are one object each. ~= and != would not work here: they
-			## compare numbers and are always true for two non-numbers.
+			## the results are booleans. true and false are one object each,
+			## so ~~ compares them exactly. ~= would work too now.
 			if (~~ (== a b) (eqv? a b)) { chk false (sprintf "== and eqv? differ on %O %O" a b) }
 			if (~~ (~~ a b) (nqv? a b)) { chk false (sprintf "~~ and nqv? differ on %O %O" a b) }
 			if (~~ (~~ a b) (not (== a b))) { chk false (sprintf "~~ is not the negation of == on %O %O" a b) }
@@ -122,9 +147,9 @@ fun pairchk() {
 			if (~~ (core.~~ a b) (~~ a b)) { chk false (sprintf "core.~~ and ~~ differ on %O %O" a b) }
 			if (~~ (!= a b) (~= a b)) { chk false (sprintf "!= and ~= differ on %O %O" a b) }
 			if (~~ (core.!= a b) (~= a b)) { chk false (sprintf "core.!= and ~= differ on %O %O" a b) }
-			if (and (== a b) (numeric? a)) {
-				if (not (= a b)) { chk false (sprintf "an identical number is not = to itself - %O" a) }
-			}
+			if (~~ (= a b) (eql? a b)) { chk false (sprintf "= and eql? differ on %O %O" a b) }
+			if (~~ (~= a b) (nql? a b)) { chk false (sprintf "~= and nql? differ on %O %O" a b) }
+			if (and (== a b) (not (= a b))) { chk false (sprintf "an object is not = to itself - %O" a) }
 			j := (+ j 1)
 		}
 		i := (+ i 1)
@@ -158,6 +183,45 @@ fun msgchk() {
 	chk (b != (+ (big) 1)) "...and true on different big integers"
 }
 msgchk
+
+## ----------------------------------------------------------------------------
+## the function form never calls a redefined =
+
+## P keeps Object>>=, which is identity.
+class P: Object {
+	var x y
+	fun[#ci] make(a b) { x := a; y := b }
+}
+
+## Q redefines = to look at x only, and hash to agree with it.
+class Q: Object {
+	var x y
+	fun[#ci] make(a b) { x := a; y := b }
+	fun getX() { return x }
+	fun = (other) { return (and (eqk? self other) (= x (other:getX))) }
+	fun hash() { return (core.hash x) }
+}
+
+fun redefchk() {
+	| p1 p2 q1 q2 |
+	p1 := (P:make 1 2)
+	p2 := (P:make 1 2)
+	chk (= p1 p2) "the = function compares the slots of two P's"
+	chk (not (p1 = p2)) "...while the = message is Object>>=, identity"
+	chk (p1 ~= p2) "...and so the ~= message is true"
+	chk (not (~= p1 p2)) "...while the ~= function is false"
+
+	q1 := (Q:make 1 2)
+	q2 := (Q:make 1 3)
+	chk (q1 = q2) "the redefined = message looks at x only"
+	chk (not (= q1 q2)) "the = function does not call it - y differs"
+	chk (not (core.= q1 q2)) "...nor does core.="
+	chk (~= q1 q2) "...nor the ~= function"
+	chk (not (q1 != q2)) "the != message follows the redefined ="
+	chk (#[q1] = #[q2]) "the Array = message sends = to each element"
+	chk (not (= #[q1] #[q2])) "...the = function on the arrays does not"
+}
+redefchk
 
 if (= fails 0) { printf "OK: %d checks passed\n" checks } \
 else { printf "ERROR: %d of %d checks failed\n" fails checks }

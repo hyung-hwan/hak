@@ -1675,10 +1675,14 @@ static pf_t builtin_prims[] =
 	{ 2, 2,                       hak_pf_number_ge,   2,  { '>','=' } },
 	{ 2, 2,                       hak_pf_number_lt,   1,  { '<' } },
 	{ 2, 2,                       hak_pf_number_le,   2,  { '<','=' } },
-	/* = and ~= compare numbers by value. == and ~~ compare identity like
-	 * eqv? and nqv?, as in smalltalk. != is another name for ~=, for those
-	 * who read != as 'not equal'. the message forms in src/object.hak follow
-	 * the same split, and so do the entries of the core module in mod/core.c. */
+	/* = and ~= compare numbers by value and anything else like eql? and
+	 * nql?. == and ~~ compare identity like eqv? and nqv?, as in smalltalk.
+	 * != is another name for ~=, for those who read != as 'not equal'. the
+	 * message forms in src/object.hak follow the same split, and so do the
+	 * entries of the core module in mod/core.c.
+	 *
+	 * these are functions, not messages. (= a b) never calls a '=' that the
+	 * class of a redefines. only the message form (a = b) does. */
 	{ 2, 2,                       hak_pf_number_eq,   1,  { '=' } },
 	{ 2, 2,                       hak_pf_number_ne,   2,  { '~','=' } },
 	{ 2, 2,                       hak_pf_number_ne,   2,  { '!','=' } },

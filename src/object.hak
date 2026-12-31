@@ -42,6 +42,23 @@ class Apex {
 	## leading ~ negates the operator it is put on. != is another name for ~=,
 	## so it follows a redefined = too.
 	##
+	## only the message form calls a redefined =. the function forms (= a b),
+	## (~= a b) and (!= a b), and core.= and the rest, are calls to the
+	## virtual machine, not messages. they never look at the class of their
+	## operands for a method. they compare numbers by value and everything
+	## else the way eql? does - the class, the size and every slot in turn,
+	## with each slot compared the same way. for an object of a class that
+	## does not redefine =, the two forms can differ:
+	##
+	##   p := (P:make 1 2)
+	##   q := (P:make 1 2)
+	##   (= p q)   ## true  - the slots are equal
+	##   (p = q)   ## false - Object>>= is identity
+	##
+	## send the message, (a = b), wherever a class's own = must count. the
+	## collections in collection.hak do. the function form is the built-in
+	## comparison, the way + is built in and Number>>+ calls it.
+	##
 	## hash must also agree with the virtual machine for the values it hashes
 	## itself (nil, true, false, small integers, characters, strings, symbols,
 	## byte arrays, big integers): a Dictionary built by C code for a #{ }
