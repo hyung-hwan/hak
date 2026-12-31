@@ -40,9 +40,9 @@ fun round(n) {
 	ready := (waitin outh 5)
 	buf := (core.basicNew ByteArray 8)
 	got := (sys.read outh buf)
-	chk (== ready 1) "the child's output was reported ready"
+	chk (= ready 1) "the child's output was reported ready"
 	## -1 here means the wakeup belonged to a previous round's pipe
-	chk (== got 3) "the ready descriptor really had the child's bytes"
+	chk (= got 3) "the ready descriptor really had the child's bytes"
 	sys.pclose (core.basicAt p 0)
 }
 

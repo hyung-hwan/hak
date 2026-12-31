@@ -883,9 +883,16 @@ static hak_pfrc_t pf_number_tdiv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 
 /* [NOTE] query() finds an entry by binary search, so this table has to stay
  *        sorted by name. '~' sorts after every letter, which is why the '~'
- *        entries sit at the end. */
+ *        entries sit at the end. '!' sorts before every other character, which
+ *        is why '!=' sits at the start.
+ *
+ *        '=' and '~=' compare numbers by value. '==' and '~~' compare identity
+ *        like eqv? and nqv?. '!=' is another name for '~='. they match the
+ *        operators of the same names in lib/prim.c and the messages in
+ *        src/object.hak. */
 static hak_pfinfo_t pfinfos[] =
 {
+	{ "!=",                   { HAK_PFBASE_FUNC, hak_pf_number_ne,              2, 2 } },
 	{ "*",                    { HAK_PFBASE_FUNC, hak_pf_number_mul,             1, HAK_TYPE_MAX(hak_oow_t) } },
 	{ "+",                    { HAK_PFBASE_FUNC, hak_pf_number_add,             1, HAK_TYPE_MAX(hak_oow_t) } },
 	{ "-",                    { HAK_PFBASE_FUNC, hak_pf_number_sub,             1, HAK_TYPE_MAX(hak_oow_t) } },
@@ -893,7 +900,7 @@ static hak_pfinfo_t pfinfos[] =
 	{ "<",                    { HAK_PFBASE_FUNC, hak_pf_number_lt,              2, 2 } },
 	{ "<=",                   { HAK_PFBASE_FUNC, hak_pf_number_le,              2, 2 } },
 	{ "=",                    { HAK_PFBASE_FUNC, hak_pf_number_eq,              2, 2 } },
-	{ "==",                   { HAK_PFBASE_FUNC, hak_pf_number_eq,              2, 2 } },
+	{ "==",                   { HAK_PFBASE_FUNC, hak_pf_eqv,                    2, 2 } },
 	{ ">",                    { HAK_PFBASE_FUNC, hak_pf_number_gt,              2, 2 } },
 	{ ">=",                   { HAK_PFBASE_FUNC, hak_pf_number_ge,              2, 2 } },
 
@@ -984,6 +991,7 @@ static hak_pfinfo_t pfinfos[] =
 	{ "~*",                   { HAK_PFBASE_FUNC, pf_number_tmul,                1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "~/",                   { HAK_PFBASE_FUNC, pf_number_tdiv,                1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "~=",                   { HAK_PFBASE_FUNC, hak_pf_number_ne,              2,  2 } },
+	{ "~~",                   { HAK_PFBASE_FUNC, hak_pf_nqv,                    2,  2 } },
 };
 
 /* ------------------------------------------------------------------------ */

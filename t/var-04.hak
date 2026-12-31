@@ -4,7 +4,7 @@
 
 var a
 a := 10
-if (!= a 10) { printf "ERROR: a is not 10\n" } \
+if (~= a 10) { printf "ERROR: a is not 10\n" } \
 else { printf "OK: %d\n" a };
 
 ## one declaration may name several variables
@@ -12,7 +12,7 @@ var b c d
 b := 1
 c := 2
 d := 3
-if (!= (+ b c d) 6) { printf "ERROR: b + c + d is not 6\n" } \
+if (~= (+ b c d) 6) { printf "ERROR: b + c + d is not 6\n" } \
 else { printf "OK: %d\n" (+ b c d) };
 
 ## the names may be comma-separated instead. the first two names fix the
@@ -21,14 +21,14 @@ var b2, c2, d2
 b2 := 1
 c2 := 2
 d2 := 3
-if (!= (+ b2 c2 d2) 6) { printf "ERROR: b2 + c2 + d2 is not 6\n" } \
+if (~= (+ b2 c2 d2) 6) { printf "ERROR: b2 + c2 + d2 is not 6\n" } \
 else { printf "OK: %d\n" (+ b2 c2 d2) };
 
 ## a trailing comma is allowed in the comma style
 var e2, f2,
 e2 := 4
 f2 := 5
-if (!= (+ e2 f2) 9) { printf "ERROR: e2 + f2 is not 9\n" } \
+if (~= (+ e2 f2) 9) { printf "ERROR: e2 + f2 is not 9\n" } \
 else { printf "OK: %d\n" (+ e2 f2) };
 
 ## a function body may mention a global declared further down. the mention
@@ -37,7 +37,7 @@ else { printf "OK: %d\n" (+ e2 f2) };
 fun f() { return g }
 var g
 g := 77
-if (!= (f) 77) { printf "ERROR: g read through f is not 77\n" } \
+if (~= (f) 77) { printf "ERROR: g read through f is not 77\n" } \
 else { printf "OK: %d\n" (f) };
 
 ## a declared global and a block-local of the same name stay apart
@@ -48,9 +48,9 @@ fun setter() {
 	s := 5
 	return s
 }
-if (!= (setter) 5) { printf "ERROR: local s is not 5\n" } \
+if (~= (setter) 5) { printf "ERROR: local s is not 5\n" } \
 else { printf "OK: %d\n" (setter) };
-if (!= s 100) { printf "ERROR: global s is not 100\n" } \
+if (~= s 100) { printf "ERROR: global s is not 100\n" } \
 else { printf "OK: %d\n" s };
 
 ## a declared global can be filled with a class
@@ -59,5 +59,5 @@ K := (class {
 	fun[#ci] new() { return self }
 	fun who() { return 4242 }
 })
-if (!= ((K:new):who) 4242) { printf "ERROR: K:who is not 4242\n" } \
+if (~= ((K:new):who) 4242) { printf "ERROR: K:who is not 4242\n" } \
 else { printf "OK: %d\n" ((K:new):who) };

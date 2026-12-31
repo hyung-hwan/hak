@@ -20,7 +20,7 @@ i := (K:make 7)
 j := (L:make 1 2)
 
 v := (i:one)
-if (== v 1) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 1\n" v }
+if (= v 1) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 1\n" v }
 
 ## ----------------------------------------
 ## reopening adds to the class. the instance made before it answers the new
@@ -36,19 +36,19 @@ class[#reopen] K (a) {
 }
 
 v := (i:two)
-if (== v 107) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 107\n" v }
+if (= v 107) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 107\n" v }
 
 ## what was there before the reopening is still there.
 v := (i:one)
-if (== v 1) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 1\n" v }
+if (= v 1) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 1\n" v }
 
 ## a subclass defined before the reopening inherits the added method, for the
 ## same reason - it holds the class object, not a copy of what it contained.
 v := (j:two)
-if (== v 101) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 101\n" v }
+if (= v 101) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 101\n" v }
 
 v := (j:elltwo)
-if (== v 3) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 3\n" v }
+if (= v 3) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 3\n" v }
 
 ## ----------------------------------------
 ## reopening also replaces a method body, which is the point of it in an
@@ -59,14 +59,14 @@ class[#reopen] K (a) {
 }
 
 v := (i:one)
-if (== v 11) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 11\n" v }
+if (= v 11) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 11\n" v }
 
 v := (j:one)
-if (== v 11) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 11\n" v }
+if (= v 11) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 11\n" v }
 
 ## ----------------------------------------
 ## a new instance is no different from an old one.
 
 k := (K:make 7)
 v := (k:two)
-if (== v 107) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 107\n" v }
+if (= v 107) { printf "OK - %d\n" v } else { printf "ERROR - %d, not 107\n" v }

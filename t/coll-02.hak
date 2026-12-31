@@ -56,7 +56,7 @@ s := (Set:new)
 chk (= (s:size) 300) "a Set grows"
 0:toDo 149 (fun(i) { s:remove (* i 2) })
 chk (= (s:size) 150) "removing half"
-chk ((0:to 299):allSatisfy? (fun(i) { return (eqv? (s:includes? i) (== (rem i 2) 1)) })) "...leaves exactly the odd numbers"
+chk ((0:to 299):allSatisfy? (fun(i) { return (eqv? (s:includes? i) (= (rem i 2) 1)) })) "...leaves exactly the odd numbers"
 
 ## --- IdentitySet --------------------------------------------------------------
 
@@ -114,7 +114,7 @@ chk ((d:at (Pt:make 3 4)) = "p") "a key with its own = and hash"
 d := (Dictionary:new)
 0:toDo 299 (fun(i) { d:atPut i (* i i) })
 0:toDo 149 (fun(i) { d:removeKey (* i 2) })
-chk ((0:to 299):allSatisfy? (fun(i) { return (eqv? (d:includesKey? i) (== (rem i 2) 1)) })) "a Dictionary grows and shrinks"
+chk ((0:to 299):allSatisfy? (fun(i) { return (eqv? (d:includesKey? i) (= (rem i 2) 1)) })) "a Dictionary grows and shrinks"
 chk (= (d:at 299) 89401) "...and keeps the values"
 
 ## --- IdentityDictionary -------------------------------------------------------
@@ -146,8 +146,8 @@ d := #{}
 100:toDo 199 (fun(i) { d:atPut i i })
 0:toDo 49 (fun(i) { d:removeKey (* i 4) })
 0:toDo 49 (fun(i) { dic.delete d (+ (* i 4) 2) })
-chk ((0:to 199):allSatisfy? (fun(i) { return (eqv? (d:includesKey? i) (== (rem i 2) 1)) })) "hak sees the result of removals on both sides"
-chk ((0:to 199):allSatisfy? (fun(i) { return (eqv? (dic.has? d i) (== (rem i 2) 1)) })) "...and so does the vm"
+chk ((0:to 199):allSatisfy? (fun(i) { return (eqv? (d:includesKey? i) (= (rem i 2) 1)) })) "hak sees the result of removals on both sides"
+chk ((0:to 199):allSatisfy? (fun(i) { return (eqv? (dic.has? d i) (= (rem i 2) 1)) })) "...and so does the vm"
 chk (= (d:size) (dic.size d)) "...and they agree on the size"
 
 ## a key the vm cannot hash goes to _atPutLiteral

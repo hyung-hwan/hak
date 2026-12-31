@@ -61,7 +61,7 @@ class Collection: Object {
 	}
 
 	fun length() { return (self:size) }
-	fun isEmpty?() { return (== (self:size) 0) }
+	fun isEmpty?() { return (= (self:size) 0) }
 	fun notEmpty?() { return (> (self:size) 0) }
 
 	fun includes?(obj) {
@@ -216,12 +216,12 @@ class IndexedCollection: Collection {
 	}
 
 	fun first() {
-		if (== (self:size) 0) { throw "first of an empty collection" }
+		if (= (self:size) 0) { throw "first of an empty collection" }
 		return (self:at 0)
 	}
 
 	fun last() {
-		if (== (self:size) 0) { throw "last of an empty collection" }
+		if (= (self:size) 0) { throw "last of an empty collection" }
 		return (self:at (- (self:size) 1))
 	}
 
@@ -526,14 +526,14 @@ class OrderedCollection: IndexedCollection (_items _first _last) {
 	fun add(obj) { return (self:addLast obj) }
 
 	fun addLast(obj) {
-		if (== self._last (core.basicSize self._items)) { self:_grow }
+		if (= self._last (core.basicSize self._items)) { self:_grow }
 		core.basicAtPut self._items self._last obj
 		self._last := (+ self._last 1)
 		return obj
 	}
 
 	fun addFirst(obj) {
-		if (== self._first 0) { self:_grow }
+		if (= self._first 0) { self:_grow }
 		self._first := (- self._first 1)
 		core.basicAtPut self._items self._first obj
 		return obj
@@ -547,7 +547,7 @@ class OrderedCollection: IndexedCollection (_items _first _last) {
 		if (or (< index 0) (> index (- self._last self._first))) {
 			throw (sprintf "index %O out of range" index)
 		}
-		if (== self._last (core.basicSize self._items)) { self:_grow }
+		if (= self._last (core.basicSize self._items)) { self:_grow }
 		i := self._last
 		while (> i (+ self._first index)) {
 			core.basicAtPut self._items i (core.basicAt self._items (- i 1))
@@ -560,7 +560,7 @@ class OrderedCollection: IndexedCollection (_items _first _last) {
 
 	fun removeFirst() {
 		| v |
-		if (== self._first self._last) { throw "removeFirst of an empty collection" }
+		if (= self._first self._last) { throw "removeFirst of an empty collection" }
 		v := (core.basicAt self._items self._first)
 		core.basicAtPut self._items self._first nil
 		self._first := (+ self._first 1)
@@ -569,7 +569,7 @@ class OrderedCollection: IndexedCollection (_items _first _last) {
 
 	fun removeLast() {
 		| v |
-		if (== self._first self._last) { throw "removeLast of an empty collection" }
+		if (= self._first self._last) { throw "removeLast of an empty collection" }
 		self._last := (- self._last 1)
 		v := (core.basicAt self._items self._last)
 		core.basicAtPut self._items self._last nil
@@ -837,7 +837,7 @@ class Set: Collection (_tally _bucket) {
 			if (nil? e) { return i }
 			if (self:_match key (self:_keyOf e)) { return i }
 			i := (+ i 1)
-			if (== i n) { i := 0 }
+			if (= i n) { i := 0 }
 		}
 	}
 
@@ -850,7 +850,7 @@ class Set: Collection (_tally _bucket) {
 		i := (rem (self:_hashOf key) n)
 		while (nqv? (core.basicAt b i) nil) {
 			i := (+ i 1)
-			if (== i n) { i := 0 }
+			if (= i n) { i := 0 }
 		}
 		return i
 	}
@@ -896,7 +896,7 @@ class Set: Collection (_tally _bucket) {
 		j := index
 		while true {
 			j := (+ j 1)
-			if (== j n) { j := 0 }
+			if (= j n) { j := 0 }
 			e := (core.basicAt b j)
 			if (nil? e) { break }
 			core.basicAtPut b j nil
@@ -1117,8 +1117,8 @@ class Dictionary: Set {
 		while (< i n) {
 			a := (self:_entryAt i)
 			if (nqv? a nil) {
-				if (== what 0) { core.basicAtPut r j (core.car a) } \
-				elif (== what 1) { core.basicAtPut r j (core.cdr a) } \
+				if (= what 0) { core.basicAtPut r j (core.car a) } \
+				elif (= what 1) { core.basicAtPut r j (core.cdr a) } \
 				else { core.basicAtPut r j a }
 				j := (+ j 1)
 			}
@@ -1196,8 +1196,8 @@ class Bag: Collection (_counts) {
 	fun removeIfAbsent(obj block) {
 		| c |
 		c := (self:occurrencesOf obj)
-		if (== c 0) { return (block) }
-		if (== c 1) { self._counts:removeKey(obj) } else { self._counts:atPut(obj, (- c 1)) }
+		if (= c 0) { return (block) }
+		if (= c 1) { self._counts:removeKey(obj) } else { self._counts:atPut(obj, (- c 1)) }
 		return obj
 	}
 

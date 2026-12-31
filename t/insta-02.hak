@@ -7,7 +7,10 @@ fun Number: < (oprnd) { return (< self oprnd) }
 fun Number: >= (oprnd) { return (>= self oprnd) }
 fun Number: <= (oprnd) { return (<= self oprnd) }
 fun Number: == (oprnd) { return (== self oprnd) }
+fun Number: ~~ (oprnd) { return (~~ self oprnd) }
 fun Number: != (oprnd) { return (!= self oprnd) }
+fun Number: = (oprnd) { return (= self oprnd) }
+fun Number: ~= (oprnd) { return (~= self oprnd) }
 
 ## --------------------------------------------------------------
 set t (
@@ -197,5 +200,5 @@ X11 := (class:X10 {
 
 v := (X11:make)
 v := (v:get-x)
-if (== v 1234) { printf "OK: v is %d\n" v } \
+if (= v 1234) { printf "OK: v is %d\n" v } \
 else {printf "ERROR: v is %d, not 1234\n" v }

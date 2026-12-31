@@ -47,8 +47,8 @@ chks 1.5 "1.5" "a literal keeps its scale"
 chks 1.50 "1.50" "a trailing zero is part of the scale"
 chks 0.005 "0.005" "a value shorter than its scale is padded"
 chks -0.005 "-0.005" "...and so is a negative one"
-chk (== 1.5 1.50) "equal values at different scales are equal"
-chk (== 1.0 1) "a fixed-point decimal equals the integer it names"
+chk (= 1.5 1.50) "equal values at different scales are equal"
+chk (= 1.0 1) "a fixed-point decimal equals the integer it names"
 chk (not (< 1.5 1.50)) "...and is not less than it"
 
 ## ----------------------------------------------------------------------------
@@ -70,7 +70,7 @@ chks (* 10 4.00) "40.00" "an integer times a decimal keeps the decimal scale"
 chks (* 1.005 1.004) "1.009" "the digits past the wider scale are dropped"
 chks (* -1.005 1.004) "-1.009" "...toward zero, not downward"
 chks (core.~* 1.5 1.5) "2.2" "core.~* truncates to the first scale"
-chk (== (* 1.5 2) 3) "a product that lands on a whole number is still equal to it"
+chk (= (* 1.5 2) 3) "a product that lands on a whole number is still equal to it"
 
 ## ----------------------------------------------------------------------------
 ## division. the exact quotient of two decimals usually does not terminate, so
@@ -89,8 +89,8 @@ chks (/ 1.0 3.000) "0.333" "a quotient that does not terminate is truncated"
 chks (core.~/ 1.0 3.000) "0.3" "...to the dividend's scale under core.~/"
 chks (/ -10 4.00) "-2.50" "a negative quotient keeps its sign and scale"
 chks (core.~/ -10 4.00) "-2" "...and truncates toward zero, not downward"
-chk (== (/ 1 3) 0) "two integers still divide as integers"
-chk (== (/ 100 5 2) 10) "a fold over more than two operands still works"
+chk (= (/ 1 3) 0) "two integers still divide as integers"
+chk (= (/ 100 5 2) 10) "a fold over more than two operands still works"
 
 ## ----------------------------------------------------------------------------
 ## comparison is exact once the scales are brought together
@@ -99,22 +99,22 @@ chk (> 2.5 1.50) "greater across scales"
 chk (< 1.50 2.5) "less across scales"
 chk (>= 1.5 1.50) "greater or equal across scales"
 chk (<= 1.5 1.50) "less or equal across scales"
-chk (!= 1.5 1.51) "a digit past the shorter scale still counts"
-chk (== 1.5 1.50) "equal across scales"
-chk (not (!= 1.5 1.50)) "...and not unequal"
-chk (== 2 2.000) "an integer equals a decimal of the same value"
-chk (!= 2 2.001) "...and not one a digit off"
-chk (== -0.5 -0.50) "negative values compare equal across scales"
-chk (!= 0.5 -0.5) "...and differ from their negation"
-chk (== 0 0.000) "zero equals zero at any scale"
-chk (== 123456789012345678901234567890 123456789012345678901234567890.00) "a big integer equals a decimal of the same value"
-chk (== 7 7.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) "a scale far wider than the value compares without trouble"
+chk (~= 1.5 1.51) "a digit past the shorter scale still counts"
+chk (= 1.5 1.50) "equal across scales"
+chk (not (~= 1.5 1.50)) "...and not unequal"
+chk (= 2 2.000) "an integer equals a decimal of the same value"
+chk (~= 2 2.001) "...and not one a digit off"
+chk (= -0.5 -0.50) "negative values compare equal across scales"
+chk (~= 0.5 -0.5) "...and differ from their negation"
+chk (= 0 0.000) "zero equals zero at any scale"
+chk (= 123456789012345678901234567890 123456789012345678901234567890.00) "a big integer equals a decimal of the same value"
+chk (= 7 7.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000) "a scale far wider than the value compares without trouble"
 chk (< -1.5 -1.4) "negative values order the right way round"
 
 ## ----------------------------------------------------------------------------
 ## a non-number in a comparison
 ##
-## '=' and '!=' never fail on a type. a non-number is not equal to anything
+## '=' and '~=' never fail on a type. a non-number is not equal to anything
 ## they compare - (= "a" "a") is false too, as '=' is numeric equality and
 ## eql? compares the rest. ordering has no answer for a non-number, and every
 ## kind of number reports it with one message.
@@ -125,10 +125,10 @@ chk (not (= 1.0 "a")) "...for a decimal and a string"
 chk (not (= "a" 1.0)) "...the other way round"
 chk (not (= "a" "a")) "...and for two strings"
 chk (not (= 1 nil)) "...and for nil"
-chk (!= 1 "a") "!= is true for a small integer and a string"
-chk (!= 123456789012345678901234567890 "a") "...for a big integer and a string"
-chk (!= 1.0 "a") "...for a decimal and a string"
-chk (!= "a" "a") "...and for two strings"
+chk (~= 1 "a") "~= is true for a small integer and a string"
+chk (~= 123456789012345678901234567890 "a") "...for a big integer and a string"
+chk (~= 1.0 "a") "...for a decimal and a string"
+chk (~= "a" "a") "...and for two strings"
 
 fun ordmsg(f) {
 	| m |
@@ -208,5 +208,5 @@ chk (eql? (sprintf "%O" (litforms)) "#[1, 1.0, 1.00, 2.5, 2.50]") "equal literal
 fun litclass() { return #[1, (* 1.0 3)] }
 chk (eql? (sprintf "%O" (litclass)) "#[1, 3.0]") "...and the class - 1.0 next to 1 is still a decimal"
 
-if (== fails 0) { printf "OK: %d checks passed\n" checks } \
+if (= fails 0) { printf "OK: %d checks passed\n" checks } \
 else { printf "ERROR: %d of %d checks failed\n" fails checks }

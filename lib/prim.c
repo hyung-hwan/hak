@@ -1675,9 +1675,15 @@ static pf_t builtin_prims[] =
 	{ 2, 2,                       hak_pf_number_ge,   2,  { '>','=' } },
 	{ 2, 2,                       hak_pf_number_lt,   1,  { '<' } },
 	{ 2, 2,                       hak_pf_number_le,   2,  { '<','=' } },
+	/* = and ~= compare numbers by value. == and ~~ compare identity like
+	 * eqv? and nqv?, as in smalltalk. != is another name for ~=, for those
+	 * who read != as 'not equal'. the message forms in src/object.hak follow
+	 * the same split, and so do the entries of the core module in mod/core.c. */
 	{ 2, 2,                       hak_pf_number_eq,   1,  { '=' } },
-	{ 2, 2,                       hak_pf_number_eq,   2,  { '=', '=' } },
+	{ 2, 2,                       hak_pf_number_ne,   2,  { '~','=' } },
 	{ 2, 2,                       hak_pf_number_ne,   2,  { '!','=' } },
+	{ 2, 2,                       hak_pf_eqv,         2,  { '=','=' } },
+	{ 2, 2,                       hak_pf_nqv,         2,  { '~','~' } },
 
 	/* bitwise operations are supported for integers only */
 	{ 2, 2,                       hak_pf_integer_band, 7,  { 'b','i','t','-','a','n','d' } },

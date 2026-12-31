@@ -1,0 +1,163 @@
+## equality and identity operators.
+##
+##   =   ~=   equal and not equal. numbers compare by value, so 1, 1.0 and
+##            1.50 vs 1.5 follow the number, not the object. a non-number
+##            is not equal to anything (= "a" "a") is false for now.
+##   ==  ~~   the same object and not the same object, like eqv? and nqv?.
+##            a small integer, a character, nil, true and false are each one
+##            object per value. a big integer, a decimal and a string are
+##            heap objects, so two equal ones made apart are not identical.
+##   !=       another name for ~=, for those who read != as 'not equal'.
+##
+## the names follow smalltalk: a leading ~ negates the operator it is put
+## on, so ~= negates = and ~~ negates ==.
+##
+## the function forms, the core module entries and the message forms in
+## src/object.hak all follow this split.
+
+$include-once "kernel.hak"
+
+var fails checks
+fails := 0
+checks := 0
+
+fun chk(ok msg) {
+	checks := (+ checks 1)
+	if (not ok) {
+		fails := (+ fails 1)
+		printf "ERROR: %s\n" msg
+	}
+}
+
+## a big integer and a decimal built at run time are fresh objects. a literal
+## may be shared by the compiler, so these avoid literals on purpose.
+fun big() { return (* 123456789012345678901234567890 1) }
+fun dec() { return (* 1.5 1) }
+fun str() { return (sprintf "%s" "abc") }
+
+## ----------------------------------------------------------------------------
+## = and ~= compare numbers by value
+
+chk (= 1 1) "= on equal small integers"
+chk (= 1 1.0) "= on an integer and a decimal of the same value"
+chk (= 1.5 1.50) "= across scales"
+chk (= (big) (big)) "= on two equal big integers made apart"
+chk (= (dec) (dec)) "= on two equal decimals made apart"
+chk (not (= 1 2)) "= is false on different numbers"
+chk (~= 1 2) "~= on different small integers"
+chk (~= 1.5 1.51) "~= on different decimals"
+chk (~= (big) (+ (big) 1)) "~= on different big integers"
+chk (not (~= 1 1.0)) "~= is false on an integer and a decimal of the same value"
+chk (not (~= (big) (big))) "~= is false on two equal big integers made apart"
+chk (~= 1 "a") "~= is true for a number and a non-number"
+chk (~= "a" "a") "~= is true for two non-numbers, as = is false for them"
+
+## ----------------------------------------------------------------------------
+## != is another name for ~=
+
+chk (!= 1 2) "!= on different small integers"
+chk (not (!= 1 1.0)) "!= is false on an integer and a decimal of the same value"
+chk (not (!= (big) (big))) "!= is false on two equal big integers made apart - it is not identity"
+chk (not (!= (dec) (dec))) "...nor on two equal decimals made apart"
+chk (!= 1 "a") "!= is true for a number and a non-number, as ~= is"
+chk (not (core.!= (big) (big))) "core.!= is ~= too"
+
+## ----------------------------------------------------------------------------
+## == and ~~ compare identity
+
+fun idchk() {
+	| s b d |
+	s := (str)
+	b := (big)
+	d := (dec)
+	chk (== s s) "== on the same string"
+	chk (== b b) "== on the same big integer"
+	chk (== d d) "== on the same decimal"
+	chk (not (~~ s s)) "~~ is false on the same string"
+	chk (not (~~ b b)) "~~ is false on the same big integer"
+}
+idchk
+
+chk (== 3 3) "== on equal small integers - one object per value"
+chk (== -3 -3) "== on equal negative small integers"
+chk (== 'a' 'a') "== on equal characters"
+chk (== nil nil) "== on nil"
+chk (== true true) "== on true"
+chk (== #abc #abc) "== on equal symbols - symbols are interned"
+chk (not (== (str) (str))) "== is false on equal strings made apart"
+chk (not (== (big) (big))) "== is false on equal big integers made apart"
+chk (not (== (dec) (dec))) "== is false on equal decimals made apart"
+chk (not (== 1 1.0)) "== is false on an integer and a decimal of the same value"
+chk (~~ (str) (str)) "~~ on equal strings made apart"
+chk (~~ (big) (big)) "~~ on equal big integers made apart"
+chk (~~ 1 1.0) "~~ on an integer and a decimal of the same value"
+chk (~~ 1 "a") "~~ on a number and a string"
+chk (not (~~ nil nil)) "~~ is false on nil"
+chk (not (~~ 7 7)) "~~ is false on equal small integers"
+
+## ----------------------------------------------------------------------------
+## each operator agrees with its named predicate, its negation and the core
+## module entry, over every pair of these values
+
+fun pairchk() {
+	| vals n i j a b |
+	vals := #[1, 1, 1.0, 1.00, 2, 1.5, 1.50, (big), (big), (dec), (dec), (str), (str), "abc", 'a', 'a', #abc, nil, true, false]
+	n := (core.basicSize vals)
+	i := 0
+	while (< i n) {
+		j := 0
+		while (< j n) {
+			a := (core.basicAt vals i)
+			b := (core.basicAt vals j)
+			## the results are booleans, so they are compared with ~~. true and
+			## false are one object each. ~= and != would not work here: they
+			## compare numbers and are always true for two non-numbers.
+			if (~~ (== a b) (eqv? a b)) { chk false (sprintf "== and eqv? differ on %O %O" a b) }
+			if (~~ (~~ a b) (nqv? a b)) { chk false (sprintf "~~ and nqv? differ on %O %O" a b) }
+			if (~~ (~~ a b) (not (== a b))) { chk false (sprintf "~~ is not the negation of == on %O %O" a b) }
+			if (~~ (~= a b) (not (= a b))) { chk false (sprintf "~= is not the negation of = on %O %O" a b) }
+			if (~~ (core.= a b) (= a b)) { chk false (sprintf "core.= and = differ on %O %O" a b) }
+			if (~~ (core.~= a b) (~= a b)) { chk false (sprintf "core.~= and ~= differ on %O %O" a b) }
+			if (~~ (core.== a b) (== a b)) { chk false (sprintf "core.== and == differ on %O %O" a b) }
+			if (~~ (core.~~ a b) (~~ a b)) { chk false (sprintf "core.~~ and ~~ differ on %O %O" a b) }
+			if (~~ (!= a b) (~= a b)) { chk false (sprintf "!= and ~= differ on %O %O" a b) }
+			if (~~ (core.!= a b) (~= a b)) { chk false (sprintf "core.!= and ~= differ on %O %O" a b) }
+			if (and (== a b) (numeric? a)) {
+				if (not (= a b)) { chk false (sprintf "an identical number is not = to itself - %O" a) }
+			}
+			j := (+ j 1)
+		}
+		i := (+ i 1)
+	}
+	chk true "every pair agrees"
+}
+pairchk
+
+## ----------------------------------------------------------------------------
+## the message forms follow the same split
+
+fun msgchk() {
+	| s t b |
+	s := (str)
+	t := (str)
+	b := (big)
+	chk (s == s) "the == message on the same string"
+	chk (not (s == t)) "the == message on equal strings made apart"
+	chk (s ~~ t) "the ~~ message on equal strings made apart"
+	chk (s = t) "the = message on equal strings - String compares the characters"
+	chk (not (s ~= t)) "the ~= message on equal strings"
+	chk (b = (big)) "the = message on equal big integers"
+	chk (not (b == (big))) "the == message on equal big integers made apart"
+	chk (1 = 1.0) "the = message on an integer and a decimal of the same value"
+	chk (1 ~~ 1.0) "the ~~ message on an integer and a decimal"
+	chk (== (b == (big)) (== b (big))) "the == message and the == function agree"
+	chk (== (b ~~ (big)) (~~ b (big))) "the ~~ message and the ~~ function agree"
+	chk (not (s != t)) "the != message is ~= - false on equal strings made apart"
+	chk (not (1 != 1.0)) "...and false on an integer and a decimal of the same value"
+	chk (s != "abd") "...and true on different strings"
+	chk (b != (+ (big) 1)) "...and true on different big integers"
+}
+msgchk
+
+if (= fails 0) { printf "OK: %d checks passed\n" checks } \
+else { printf "ERROR: %d of %d checks failed\n" fails checks }

@@ -36,9 +36,11 @@ class Apex {
 
 	## --- identity and equality -------------------------------------------
 	##
-	## == and != are identity. = and ~= are equality, which is identity
+	## == and ~~ are identity. = and ~= are equality, which is identity
 	## unless a class says otherwise; a class that redefines = must redefine
-	## hash so that equal objects hash alike.
+	## hash so that equal objects hash alike. the names follow smalltalk: a
+	## leading ~ negates the operator it is put on. != is another name for ~=,
+	## so it follows a redefined = too.
 	##
 	## hash must also agree with the virtual machine for the values it hashes
 	## itself (nil, true, false, small integers, characters, strings, symbols,
@@ -46,9 +48,10 @@ class Apex {
 	## literal is read by the hak code in collection.hak and the other way
 	## round, and both must probe the same slot.
 	fun == (oprnd) { return (eqv? self oprnd) }
-	fun != (oprnd) { return (nqv? self oprnd) }
+	fun ~~ (oprnd) { return (nqv? self oprnd) }
 	fun = (oprnd) { return (eqv? self oprnd) }
 	fun ~= (oprnd) { return (not (self = oprnd)) }
+	fun != (oprnd) { return (self ~= oprnd) } ## another name for ~=
 
 	fun hash() {
 		## nil, true and false are objects but the vm hashes them by value

@@ -34,11 +34,11 @@ p := (core.fork setter)
 ## produces a small count too, so on a slow enough machine the test failed
 ## while preemption was working perfectly. An OpenVMS VAX reaches a few hundred
 ## iterations per 40ms tick where a modern machine reaches a hundred thousand.
-chk (== flag 0) "core.fork did not switch to the new process immediately"
+chk (= flag 0) "core.fork did not switch to the new process immediately"
 
 i := 0
 while (< i 3000000) {
-	if (== flag 1) { break }
+	if (= flag 1) { break }
 	i := (+ i 1)
 }
 
@@ -47,7 +47,7 @@ while (< i 3000000) {
 ## it is minutes on something as slow as a VAX. A broken tick path therefore
 ## fails quickly on the machines most likely to be running this, and looks
 ## like a hang on the slowest ones.
-chk (== flag 1) "a process that never yields is preempted so another can run"
+chk (= flag 1) "a process that never yields is preempted so another can run"
 
 ## The preempted process must be resumed, not abandoned - and the loop must
 ## have left through the break rather than by exhausting its bound.

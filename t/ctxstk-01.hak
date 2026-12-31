@@ -57,7 +57,7 @@ fun deep(d blk) { if (> d 0) { return (deep (- d 1) blk) }; return (each 10 blk)
 fun finder(target) {
 	| hits |
 	hits := 0
-	deep 5 (fun(x) { hits := (+ hits 1); if (== x target) { revert (+ (* x 100) hits) } })
+	deep 5 (fun(x) { hits := (+ hits 1); if (= x target) { revert (+ (* x 100) hits) } })
 	return -99
 }
 i := 0
@@ -76,10 +76,10 @@ fun fibc(n) {
 	r := (+ (f (- n 1)) (fibc (- n 2)))
 	return r
 }
-chk (== (fibc 18) 2584) "recursion that makes closures"
+chk (= (fibc 18) 2584) "recursion that makes closures"
 i := 0
 while (< i 50) { fibc 12; i := (+ i 1) }
-chk (== (fibc 15) 610) "...repeatedly"
+chk (= (fibc 15) 610) "...repeatedly"
 
 ## 4. a closure and its home share variables after reification
 fun shared() {
@@ -93,7 +93,7 @@ fun shared() {
 	inc
 	return (+ (* (get) 1000) x)
 }
-chk (== (shared) 113113) "home and closure see one set of variables"
+chk (= (shared) 113113) "home and closure see one set of variables"
 
 ## 5. variadic calls before and after closures
 fun vf(...) { return (va-count) }
@@ -106,7 +106,7 @@ fun mix() {
 	c := (vf)
 	return (+ (* (f) 100) (* b 10) c)
 }
-chk (== (mix) 380) "va-count and va-get around closures"
+chk (= (mix) 380) "va-count and va-get around closures"
 
 fun ctxuser(p q ...) {
 	| c n |
@@ -115,7 +115,7 @@ fun ctxuser(p q ...) {
 	n := (va-count c)
 	return (+ (* p 10) n)
 }
-chk (== (ctxuser 4 0 9 9 9) 53) "va-context reifies and the function carries on in the copy"
+chk (= (ctxuser 4 0 9 9 9) 53) "va-context reifies and the function carries on in the copy"
 
 ## 6. many calls that each reify, interleaved with plain recursion
 fun plain(n) { if (> n 0) { return (+ 1 (plain (- n 1))) }; return 0 }
@@ -123,7 +123,7 @@ fun makes(n) { | f | f := (fun() { return n }); return (+ (f) (plain 20)) }
 i := 0
 s := 0
 while (< i 20000) { s := (+ s (makes 1)); i := (+ i 1) }
-chk (== s 420000) "reifying calls interleaved with stack recursion"
+chk (= s 420000) "reifying calls interleaved with stack recursion"
 
 ## 7. an exception unwinding many frames into a handler whose context is a
 ##    stack frame that keeps running. the frames between the thrower and the
@@ -143,7 +143,7 @@ fun catcher(times) {
 	}
 	return r
 }
-chk (== (catcher 20000) 20000) "exceptions unwinding many frames into a running stack handler"
+chk (= (catcher 20000) 20000) "exceptions unwinding many frames into a running stack handler"
 
 ## a handler in the middle of the frame stack: the inner handler rethrows to
 ## the outer one in the same function, each throw crossing several frames
@@ -167,4 +167,4 @@ fun nested(times) {
 	}
 	return outer
 }
-chk (== (nested 10000) 10000) "nested handlers and a rethrow across frames"
+chk (= (nested 10000) 10000) "nested handlers and a rethrow across frames"

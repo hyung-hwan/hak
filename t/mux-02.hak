@@ -52,7 +52,7 @@ fun expect(want h name) {
 	chk (eqv? s want) name
 	buf := (core.basicNew ByteArray 8)
 	got := (sys.read h buf)
-	chk (== got 4) "the woken handle carried its child's bytes"
+	chk (= got 4) "the woken handle carried its child's bytes"
 }
 
 ## unbinding sa frees the first slot, so the last entry migrates into it and

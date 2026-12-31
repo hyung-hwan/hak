@@ -54,33 +54,33 @@ fun report(n d q r why) {
 }
 
 var n d q r nk
-while (or (== ROUNDS 0) (< rounds ROUNDS)) {
+while (or (= ROUNDS 0) (< rounds ROUNDS)) {
 	rounds := (+ rounds 1)
 
 	nk := (+ 1 (rem (sys.random) 30))
 	n := (rndint nk)
 	d := (rndint (+ 1 (rem (sys.random) nk)))
-	if (== d 0) { d := 1 }
+	if (= d 0) { d := 1 }
 
 	## all four sign combinations, rotated so none is left out
 	if (>= (rem rounds 4) 2) { n := (- 0 n) }
-	if (== (rem rounds 2) 1) { d := (- 0 d) }
+	if (= (rem rounds 2) 1) { d := (- 0 d) }
 
 	q := (/ n d)
 	r := (rem n d)
 
-	if (!= n (+ (* q d) r)) { report n d q r "q * d + r is not the dividend" }
+	if (~= n (+ (* q d) r)) { report n d q r "q * d + r is not the dividend" }
 	if (>= (abs r) (abs d)) { report n d q r "the remainder is not smaller than the divisor" }
-	if (!= r 0) {
+	if (~= r 0) {
 		if (not (eqv? (< r 0) (< n 0))) { report n d q r "the remainder does not carry the sign of the dividend" }
 	}
 	if (>= (abs (mod n d)) (abs d)) { report n d q r "the floored remainder is not smaller than the divisor" }
-	if (!= n (core.basicAt (sscanf "%d" (sprintf "%d" n)) 0)) { report n d q r "the dividend does not survive a decimal round trip" }
+	if (~= n (core.basicAt (sscanf "%d" (sprintf "%d" n)) 0)) { report n d q r "the dividend does not survive a decimal round trip" }
 
-	if (!= REPORT 0) {
-		if (== (rem rounds REPORT) 0) { printf "%d rounds, %d failures\n" rounds fails }
+	if (~= REPORT 0) {
+		if (= (rem rounds REPORT) 0) { printf "%d rounds, %d failures\n" rounds fails }
 	}
 }
 
-if (== fails 0) { printf "OK: %d rounds, no failures (seed %d)\n" rounds seed } \
+if (= fails 0) { printf "OK: %d rounds, no failures (seed %d)\n" rounds seed } \
 else { printf "ERROR: %d failures in %d rounds (seed %d)\n" fails rounds seed }

@@ -77,7 +77,7 @@ ba := #B[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 i := 0
 while (< i 15) {
 	x := (+ i 1)
-	if (== (ba:at i) x) { printf "OK: (ba:at %d) is %O\n" i (ba:at i) } \
+	if (= (ba:at i) x) { printf "OK: (ba:at %d) is %O\n" i (ba:at i) } \
 	else { printf "ERROR: (ba:at %d) is not %d\n" i x }
 	i := x
 }
@@ -114,23 +114,23 @@ m := 16rAbCd93481FFAABBCCDDEeFa12837281
 n := 36rMVV36DNKTQ0Z2Q3L027T3NGH
 o := +35r18Q4OPTU2KRS7FVR09B5MORY3
 
-if (== i j) { printf "OK: i is equal to j\n" } \
+if (= i j) { printf "OK: i is equal to j\n" } \
 else { printf "ERROR: i is not equal to j\n" }
-if (== i k) { printf "OK: i is equal to k\n" } \
+if (= i k) { printf "OK: i is equal to k\n" } \
 else { printf "ERROR: i is not equal to k\n" }
-if (== i l) { printf "OK: i is equal to l\n" } \
+if (= i l) { printf "OK: i is equal to l\n" } \
 else { printf "ERROR: i is not equal to l\n" }
-if (== i m) { printf "OK: i is equal to m\n" } \
+if (= i m) { printf "OK: i is equal to m\n" } \
 else { printf "ERROR: i is not equal to m\n" }
-if (== i n) { printf "OK: i is equal to n\n" } \
+if (= i n) { printf "OK: i is equal to n\n" } \
 else { printf "ERROR: i is not equal to n\n" }
-if (== i o) { printf "OK: i is equal to o\n" } \
+if (= i o) { printf "OK: i is equal to o\n" } \
 else { printf "ERROR: i is not equal to o\n" }
 
 
 i := (- -16r123abcd128738279878172387123aabbea19849d8282882822332332 123)
 k := -1919784483373631008405784517212288102153752573650638404319957951405
-if (== i k) { printf "OK: i is %d\n" i k } \
+if (= i k) { printf "OK: i is %d\n" i k } \
 else { printf "ERROR: i is not equal to %d\n" k }
 
 
@@ -141,9 +141,9 @@ a := #{
 }
 b := (dic.get a true)
 c := (dic.get a false)
-if (== b 20) { printf "OK: b is %d\n" b } \
+if (= b 20) { printf "OK: b is %d\n" b } \
 else { printf "ERROR: b is %d, not 20\n" b }
-if (== c 10) { printf "OK: b is %d\n" b } \
+if (= c 10) { printf "OK: b is %d\n" b } \
 else { printf "ERROR: b is %d, not 10\n" b }
 
 }  ## END

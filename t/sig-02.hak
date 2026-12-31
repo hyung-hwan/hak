@@ -42,20 +42,20 @@ isnum sys.SIGWINCH  "sys.SIGWINCH"
 
 ## the constants must be distinct from one another - a table entry pointing at
 ## the wrong value would otherwise pass every check above
-chk (not (== sys.SIGKILL sys.SIGSTOP)) "SIGKILL and SIGSTOP differ"
-chk (not (== sys.SIGUSR1 sys.SIGUSR2)) "SIGUSR1 and SIGUSR2 differ"
-chk (not (== sys.SIGCHLD sys.SIGSTOP)) "SIGCHLD and SIGSTOP differ"
-chk (not (== sys.SIGBUS  sys.SIGUSR1)) "SIGBUS and SIGUSR1 differ"
+chk (not (= sys.SIGKILL sys.SIGSTOP)) "SIGKILL and SIGSTOP differ"
+chk (not (= sys.SIGUSR1 sys.SIGUSR2)) "SIGUSR1 and SIGUSR2 differ"
+chk (not (= sys.SIGCHLD sys.SIGSTOP)) "SIGCHLD and SIGSTOP differ"
+chk (not (= sys.SIGBUS  sys.SIGUSR1)) "SIGBUS and SIGUSR1 differ"
 
 ## these three are the same number everywhere hak runs, so they can be pinned
-chk (== sys.SIGKILL 9)  "SIGKILL is 9"
-chk (== sys.SIGSEGV 11) "SIGSEGV is 11"
-chk (== sys.SIGTERM 15) "SIGTERM is 15"
+chk (= sys.SIGKILL 9)  "SIGKILL is 9"
+chk (= sys.SIGSEGV 11) "SIGSEGV is 11"
+chk (= sys.SIGTERM 15) "SIGTERM is 15"
 
 ## and the constants behave: a routable one can be caught, an unroutable one
 ## cannot, whatever the numbers happen to be here
-chk (== (sys.sig-catch sys.SIGUSR1) sys.SIGUSR1) "SIGUSR1 is catchable"
-chk (== (sys.sig-uncatch sys.SIGUSR1) sys.SIGUSR1) "SIGUSR1 is uncatchable again"
+chk (= (sys.sig-catch sys.SIGUSR1) sys.SIGUSR1) "SIGUSR1 is catchable"
+chk (= (sys.sig-uncatch sys.SIGUSR1) sys.SIGUSR1) "SIGUSR1 is uncatchable again"
 raised := false
 try { sys.sig-catch sys.SIGKILL } catch (e) { raised := true }
 chk raised "SIGKILL is refused"
