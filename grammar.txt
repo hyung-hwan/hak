@@ -428,19 +428,20 @@ that function.
 
 3.5 Separators
 
-    ","     in a glued call, and in ARRAY, BYTEARRAY, CHARARRAY, DIC, TUPLE,
-            VLIST, a declaration list and after "var". mandatory as the
-            element boundary in the first five. optional in the rest, which
-            hold names, but one style per list - see 3.5.1
-    "."     only in QLIST, as the cdr marker: #(1 2 . 3)
+    ","     in a glued call, and in ARRAY, BYTEARRAY, CHARARRAY, QLIST, DIC,
+            TUPLE, VLIST, a declaration list and after "var". mandatory as
+            the element boundary in the first six. optional in the rest,
+            which hold names, but one style per list - see 3.5.1
+    "."     only in QLIST, before the tail, in place of the last comma:
+            #(1, 2 . 3). see 5
     "|"     opens and closes a VLIST; may hold only identifiers and commas,
             may not nest, and is prohibited inside a data list. a "|" that
             follows an operand is the binary selector instead - see 6.5
 
 3.5.1 The comma and comma runs                                        [R]
 
-In a glued call and in ARRAY, BYTEARRAY and CHARARRAY the comma is the ONLY
-element boundary. Each run of items between two commas is one element.
+In a glued call and in ARRAY, BYTEARRAY, CHARARRAY and QLIST the comma is the
+ONLY element boundary. Each run of items between two commas is one element.
 
 THE RULE: a call written without parentheses is a whole statement only - at
 the top level or in a {} block. Everywhere else a position holds one item, so
@@ -613,7 +614,6 @@ that applies wins. Every message ends with the kind of list (comma_list_desc()):
         printf "%d\n", 1                statement
         (printf "%d\n", 1)              parenthesized expression
         k := 1, 2                       assignment
-        #(1, 2)                         data list #( )
     no element between commas in <list> #[1,, 2], f(1,, 2), [a,, b]
     no value after ':' in dictionary    #{1:, 3:4}
     no <element|argument|name> before comma in <list>
@@ -922,12 +922,41 @@ comma like any other argument: "g(a, ...)". "g(a ...)" is "no comma before
     bytearray   = "#b[" [element ("," element)* [","]] "]"
     chararray   = "#c[" [element ("," element)* [","]] "]"
     dictionary  = "#{" [key ":" value ("," key ":" value)* [","]] "}"
-    qlist       = "#(" element* ["." element] ")"
+    qlist       = "#(" [element ("," element)* ("." element | [","])] ")"
     tuple       = "[" [item+ | item ("," item)* [","]] "]"
                     (* one style per tuple - see 3.5.1 *)
 
-A QLIST is pure data. Keywords inside one are rejected, not quoted:
-"#(1 fun 2)" is "'fun' prohibited in this context".
+A QLIST is a chain of Cons cells. Its elements are evaluated one by one, like
+those of an array, and the comma separates them: "#((+ 1 2), 3)" is #(3, 3)
+and "#(1, if c 2 else 3)" holds what the "if" answers. A dot takes the place
+of the last comma before a tail that is not another cell, as in Prolog and
+Erlang a "|" does - "[1, 2 | T]":
+
+    #(1, 2, 3)              three elements, ending in nil
+    #(1, 2 . 3)             two elements and the tail 3
+    #(1 . 2)                one element and a tail - no comma needed
+    #(1, 2,)                a trailing comma, as in any data list
+    #(1 . #(2, 3))          the same list as #(1, 2, 3)
+    #(1, 2. 3)              "2." is 2 and a dot - the same as #(1, 2 . 3)
+    #(1, 2.5)               one number
+
+can_dot_list() and can_comma_list() refuse the rest, and leave_list() a dot
+with no tail after it:
+
+    #(1 2 3)                "no comma before '2' in data list #( )"
+    #(1, 2, . 3)            "comma prohibited before '.' in data list #( ) -
+                            the dot takes its place"
+    #(1, 2 .)               "no tail after '.' in data list #( )". It used
+                            to be dropped quietly, reading as #(1, 2).
+    #(. 3)                  "no element before '.' in data list #( )"
+    #(1 . 2 . 3)            "second '.' in data list #( )"
+    #(1 . 2 3)              "one tail only after '.' - ) expected around '3'"
+    #(1 . 2,)               "comma prohibited after the tail in data list #( )"
+
+The tail hangs off the cdr of the last cell as soon as it is read, so
+leave_list() takes it off around fold_comma_runs() and hangs it off the new
+last cell after. A QLIST used to separate its elements with spaces, and was
+the only data list that refused a comma.
 
 A TUPLE is used for attribute lists and for multi-value assignment lvalues.
 In a value position it is "tuple disallowed".
@@ -942,8 +971,10 @@ same value (hak_fmt_object() in print.c):
     #[1] #[] #{}            printed as written - nothing to separate
 
 The dictionary puts ": " between a key and its value and ", " between pairs.
-Its pairs come out in bucket order, not source order. A QLIST takes no comma,
-so "#(1 2 . 3)" still prints with spaces, and so does a cons list. JSON output
+Its pairs come out in bucket order, not source order. A QLIST and any chain
+of cells made at run time print the same way - "#(1, 2, 3)", with " . "
+before a tail: "#(1, 2 . 3)". A code list, such as one that a block holds,
+keeps spaces. JSON output
 ("%J") keeps its own compact separators: "[1,2]" and "{"a":1,"b":2}".
 
 The items print so that they read back too:
@@ -971,8 +1002,8 @@ had no brand and the printer never reached its error case.
 JSON has no symbol or character type, so "%J" prints both as strings:
 "#[#abc, 'a']" is ["abc","a"] and "#c['a', 'b']" is ["a","b"].
 
-A quoted list prints as a JSON array too: "#(1 2 3)" is [1,2,3]. JSON has no
-pair, so the tail of a dotted list prints as the last item. "#(1 2 . 3)" is
+A quoted list prints as a JSON array too: "#(1, 2, 3)" is [1,2,3]. JSON has no
+pair, so the tail of a dotted list prints as the last item. "#(1, 2 . 3)" is
 also [1,2,3], and the two cannot be told apart in JSON.
 
 JSON spells nil as null: "#[nil, true]" is [null,true]. The empty list "#()"

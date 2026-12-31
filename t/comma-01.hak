@@ -89,8 +89,48 @@ chk (eqv? (core.basicAt k 0) 3) "...the value that the call answers"
 d := #b[ 1, 2, 3 ]
 chk (eqv? (core.basicSize d) 3) "a byte array takes commas"
 
+## the quoted list #( ) takes commas like the other data lists. it is a chain
+## of Cons cells, and a dot takes the place of the last comma before a tail
+## that is not another cell
+
+q := #(1, 2, 3)
+chk (eqv? (core.car q) 1) "a quoted list holds one element per comma"
+chk (eqv? (core.car (core.cdr (core.cdr q))) 3) "...the last"
+chk (eqv? (core.cdr (core.cdr (core.cdr q))) nil) "...and ends in nil"
+
+q := #(1, 2 . 3)
+chk (eqv? (core.car (core.cdr q)) 2) "the dot takes the place of the last comma"
+chk (eqv? (core.cdr (core.cdr q)) 3) "...and the item after it is the tail"
+
+q := #(1 . 2)
+chk (and (eqv? (core.car q) 1) (eqv? (core.cdr q) 2)) "one element and a tail need no comma"
+
+q := #(1 . #(2, 3))
+chk (eql? (sprintf "%O" q) "#(1, 2, 3)") "a tail that is a list continues the list"
+
+q := #(1, 2 . #[3, 4])
+chk (eql? (sprintf "%O" q) "#(1, 2 . #[3, 4])") "a tail may be another kind of data list"
+
+q := #((add2 1 2), if (> 1 2) 10 else 20, 5,)
+chk (eql? (sprintf "%O" q) "#(3, 20, 5)") "an element is one item or a keyword form, and a trailing comma is fine"
+
+q := #(1, 2. 3)
+chk (eql? (sprintf "%O" q) "#(1, 2 . 3)") "'2.' is 2 and a dot, as before"
+q := #(1, 2.5)
+chk (eql? (sprintf "%O" q) "#(1, 2.5)") "...while '2.5' is one number"
+
+q := #(
+	1,
+	2
+	. 3
+)
+chk (eql? (sprintf "%O" q) "#(1, 2 . 3)") "the commas and the dot may sit at line breaks"
+
+chk (eql? (sprintf "%O" (core.cons 1 (core.cons 2 nil))) "#(1, 2)") "a list made at run time prints with commas"
+chk (eql? (sprintf "%O" (core.cons 1 2)) "#(1 . 2)") "...and a pair with a dot"
+
 ## a data list is printed with commas, so the output reads back as the same
-## value. a quoted list takes no commas and still prints with spaces.
+## value. the quoted list #( ) is no exception, and its tail follows a dot.
 ## 'eql?' compares the printed string by its contents. 'eqv?' would compare
 ## identity, and sprintf answers a fresh string every time.
 
@@ -104,8 +144,8 @@ chk (eql? (sprintf "%O" #[1]) "#[1]") "a single item has no comma"
 chk (eql? (sprintf "%O" #[]) "#[]") "...and neither has an empty list"
 chk (eql? (sprintf "%O" #b[]) "#b[]") "...of any kind"
 chk (eql? (sprintf "%O" #{}) "#{}") "...including a dictionary"
-chk (eql? (sprintf "%O" #[#[1, 2], #b[3], #(4 5)]) "#[#[1, 2], #b[3], #(4 5)]") "a nested list keeps its own separator"
-chk (eql? (sprintf "%O" #(1 2 3)) "#(1 2 3)") "a quoted list still prints with spaces"
+chk (eql? (sprintf "%O" #[#[1, 2], #b[3], #(4, 5)]) "#[#[1, 2], #b[3], #(4, 5)]") "a nested list prints with commas too"
+chk (eql? (sprintf "%O" #(1, 2, 3)) "#(1, 2, 3)") "a quoted list prints with commas"
 chk (eql? (sprintf "%J" #[1, 2]) "[1,2]") "JSON output keeps its own commas"
 
 ## a symbol prints with its '#', so it reads back as a symbol rather than a
@@ -124,10 +164,10 @@ chk (eql? (sprintf "%O" #[0e0, 0e12]) "#[0e0, 0e12]") "an error value prints as 
 ## JSON has no symbol or character type, so both are strings there.
 chk (eql? (sprintf "%J" #c['a', 'b']) "[\"a\",\"b\"]") "a character array is a JSON array of strings"
 chk (eql? (sprintf "%J" #[#abc, 'a']) "[\"abc\",\"a\"]") "a symbol and a character are JSON strings"
-chk (eql? (sprintf "%J" #(1 2 3)) "[1,2,3]") "a quoted list is a JSON array"
-chk (eql? (sprintf "%J" #[#(1 2), 3]) "[[1,2],3]") "...nested in an array too"
-chk (eql? (sprintf "%J" #(1 2 . 3)) "[1,2,3]") "the tail of a dotted list is the last JSON item"
-chk (eql? (sprintf "%O" #(1 2 . 3)) "#(1 2 . 3)") "...while %O keeps the dot"
+chk (eql? (sprintf "%J" #(1, 2, 3)) "[1,2,3]") "a quoted list is a JSON array"
+chk (eql? (sprintf "%J" #[#(1, 2), 3]) "[[1,2],3]") "...nested in an array too"
+chk (eql? (sprintf "%J" #(1, 2 . 3)) "[1,2,3]") "the tail of a dotted list is the last JSON item"
+chk (eql? (sprintf "%O" #(1, 2 . 3)) "#(1, 2 . 3)") "...while %O keeps the dot"
 
 ## JSON spells nil as null. an empty list is nil, so it is null too.
 chk (eql? (sprintf "%J" #[nil, true, false]) "[null,true,false]") "nil is null in JSON"

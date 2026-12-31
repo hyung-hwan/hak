@@ -788,6 +788,9 @@ static HAK_INLINE int enter_list (hak_t* hak, const hak_loc_t* loc, int flagv)
  *   f(a, b)                 two arguments
  *   f(a b)                  error. it used to be one argument, the call (a b)
  *   f(if c 1 else 2, 3)     two arguments - a keyword form spans several items
+ *   #( 1, 2, 3 )            three elements of a data list
+ *   #( 1, 2 . 3 )           two elements and a tail - the dot takes the place
+ *                           of the last comma. see can_dot_list()
  *
  * the dictionary is left out. its items alternate between keys and values and
  * the colon already carries that structure, which a run has no way to express.
@@ -810,7 +813,7 @@ static HAK_INLINE int folds_comma_runs (int flagv)
 	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
 	if (cc == HAK_CONCODE_XLIST) return !!(flagv & CALL_ARGS);
 	return cc == HAK_CONCODE_ARRAY || cc == HAK_CONCODE_BYTEARRAY ||
-	       cc == HAK_CONCODE_CHARARRAY;
+	       cc == HAK_CONCODE_CHARARRAY || cc == HAK_CONCODE_QLIST;
 }
 
 /* the lists in which a comma may appear at all. the TUPLE is the one that
@@ -987,6 +990,30 @@ static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp
 	tok.len = vocas[VOCA_XLIST].len;
 
 	run = *headp;
+	if (skip_head && run) run = HAK_CNODE_CONS_CDR(run); /* the callee is an element of its own */
+
+	/* refuse a bad run before changing anything, so that the chain is still
+	 * whole for the caller to free. only a form led by a keyword spans
+	 * several items here */
+	while (run)
+	{
+		hak_cnode_t* last = run;
+		while (HAK_CNODE_CONS_CDR(last) &&
+		       !(HAK_CNODE_GET_FLAGS(HAK_CNODE_CONS_CDR(last)) & HAK_CNODE_COMMA_BEFORE))
+		{
+			last = HAK_CNODE_CONS_CDR(last);
+		}
+		if (run != last)
+		{
+			hak_bch_t where[64];
+			hak_copy_bcstr(where, HAK_COUNTOF(where), "in ");
+			hak_copy_bcstr(&where[3], HAK_COUNTOF(where) - 3, list_desc(flagv, 0));
+			if (refuse_unparenthesized_run(hak, run, where, 1) <= -1) return -1;
+		}
+		run = HAK_CNODE_CONS_CDR(last);
+	}
+
+	run = *headp;
 	if (skip_head && run)
 	{
 		/* the callee is an element of its own */
@@ -1012,12 +1039,6 @@ static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp
 		if (run != last)
 		{
 			hak_cnode_t* wrap;
-			hak_bch_t where[64];
-
-			/* only a form led by a keyword spans several items here */
-			hak_copy_bcstr(where, HAK_COUNTOF(where), "in ");
-			hak_copy_bcstr(&where[3], HAK_COUNTOF(where) - 3, list_desc(flagv, 0));
-			if (refuse_unparenthesized_run(hak, run, where, 1) <= -1) return -1;
 
 			HAK_CNODE_CONS_CDR(last) = HAK_NULL; /* detach the run */
 			HAK_CNODE_CONS_CONCODE(run) = HAK_CONCODE_XLIST;
@@ -1110,6 +1131,15 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 
 	hak->c->r.st = rstl->prev; /* pop off  */
 	hak_freemem(hak, rstl); /* dispose of the stack node */
+
+	if ((fv & DOTTED) && !(fv & CLOSED))
+	{
+		/* #(1 2 .) - a dot with nothing after it. it used to be dropped
+		 * quietly, reading as #(1 2) */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
+			"no tail after '.' in %hs", list_desc(fv, 0));
+		goto oops;
+	}
 
 	if ((fv & COMMAED) && !(fv & (COLONED | COLONEQED | BINOPED | RANGED | PIPOPED)))
 	{
@@ -1211,7 +1241,22 @@ static HAK_INLINE hak_cnode_t* leave_list (hak_t* hak, hak_loc_t* list_loc, int*
 			/* this list is comma-delimited. fold each run between two commas
 			 * into one element before anything below looks at the chain. a
 			 * list with no comma at all is one run, hence one element. */
-			if (fold_comma_runs(hak, &head, &tail, &count, !!(fv & CALL_ARGS), fv) <= -1) goto oops;
+			hak_cnode_t* dtail = HAK_NULL;
+
+			if (fv & CLOSED)
+			{
+				/* #(1, 2 . 3) - the tail hangs off the cdr of the last cell,
+				 * where the fold would take it for one more cell. keep it
+				 * out of the fold and hang it off the new last cell */
+				dtail = HAK_CNODE_CONS_CDR(tail);
+				HAK_CNODE_CONS_CDR(tail) = HAK_NULL;
+			}
+			if (fold_comma_runs(hak, &head, &tail, &count, !!(fv & CALL_ARGS), fv) <= -1)
+			{
+				if (dtail) hak_freecnode(hak, dtail);
+				goto oops;
+			}
+			if (dtail) HAK_CNODE_CONS_CDR(tail) = dtail;
 		}
 
 		if (concode == HAK_CONCODE_ALIST) /* assignment list */
@@ -1482,6 +1527,13 @@ oops:
 	return HAK_NULL;
 }
 
+/* accept a dot in the current list, or set an error and return 0. the dot
+ * comes only in a data list, before its tail, and takes the place of the
+ * comma there:
+ *   #(1, 2 . 3)      two elements and the tail 3
+ *   #(1 . 2)         one element and the tail 2
+ *   #(1, 2, . 3)     no - a comma and a dot in the same place
+ *   #(. 3)           no - no element before the dot */
 static HAK_INLINE int can_dot_list (hak_t* hak)
 {
 	hak_rstl_t* rstl;
@@ -1489,10 +1541,38 @@ static HAK_INLINE int can_dot_list (hak_t* hak)
 	HAK_ASSERT(hak, hak->c->r.st != HAK_NULL);
 	rstl = hak->c->r.st;
 
-	/* mark the state that a dot has appeared in the list */
-	if (rstl->count <= 0) return 0;
-	if (LIST_FLAG_GET_CONCODE(rstl->flagv) != HAK_CONCODE_QLIST) return 0;
+	if (LIST_FLAG_GET_CONCODE(rstl->flagv) != HAK_CONCODE_QLIST)
+	{
+		/* cannot have a period inside an array, a byte array, a
+		 * dictionary or an xlist */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
+			"prohibited dot around '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+		return 0;
+	}
 
+	if (rstl->count <= 0)
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
+			"no element before '.' in %hs", list_desc(rstl->flagv, rstl->decl_kind));
+		return 0;
+	}
+
+	if (rstl->flagv & (DOTTED | CLOSED))
+	{
+		/* #(1 . . 2) or #(1 . 2 . 3) */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
+			"second '.' in %hs", list_desc(rstl->flagv, rstl->decl_kind));
+		return 0;
+	}
+
+	if (rstl->flagv & COMMAED)
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
+			"comma prohibited before '.' in %hs - the dot takes its place", list_desc(rstl->flagv, rstl->decl_kind));
+		return 0;
+	}
+
+	/* mark the state that a dot has appeared in the list */
 	rstl->flagv |= DOTTED;
 	return 1;
 }
@@ -1549,6 +1629,22 @@ static HAK_INLINE int can_comma_list (hak_t* hak)
 	}
 
 	last = rstl->tail? HAK_CNODE_CONS_CAR(rstl->tail): HAK_NULL;
+
+	if (rstl->flagv & CLOSED)
+	{
+		/* #(1 . 2, 3) or #(1 . 2,) - the tail is the last thing in the list */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"comma prohibited after the tail in %hs", comma_list_desc(rstl));
+		return 0;
+	}
+
+	if (rstl->flagv & DOTTED)
+	{
+		/* #(1 ., 2) */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+			"no tail after '.' in %hs", comma_list_desc(rstl));
+		return 0;
+	}
 
 	if (rstl->flagv & COMMAED)
 	{
@@ -1928,7 +2024,7 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 		 * allowed. so i can safely hard-code the error code to
 		 * HAK_SYNERR_RPAREN */
 		hak_setsynerrbfmt(hak, HAK_SYNERR_RPAREN, TOKEN_LOC(hak),
-			") expected around '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
+			"one tail only after '.' - ) expected around '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 		return -1;
 	}
 	else if ((flagv & COLONED) && LIST_FLAG_GET_CONCODE(flagv) != HAK_CONCODE_DIC)
@@ -3223,16 +3319,15 @@ static int feed_process_token (hak_t* hak)
 			goto ok;
 
 		case HAK_TOK_DOT:
-			if (frd->level <= 0 || !can_dot_list(hak))
+			if (frd->level <= 0)
 			{
-				/* cannot have a period:
-				 *   1. at the top frd->level - not inside ()
-				 *   2. at the beginning of a list
-				 *   3. inside an array, byte-array, dictionary, xlist */
+				/* a period at the top level - not inside () */
 				hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
 					"prohibited dot around '%.*js'", TOKEN_NAME_LEN(hak), TOKEN_NAME_PTR(hak));
 				goto oops;
 			}
+			/* can_dot_list() sets the error, which names what is wrong */
+			if (!can_dot_list(hak)) goto oops;
 			goto ok;
 
 		case HAK_TOK_COLON:

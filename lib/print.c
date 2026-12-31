@@ -461,8 +461,8 @@ static int fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj, hak_oow_
 
 	static const hak_bch_t* breakers[][2] =
 	{
-		{ " ",       "," }, /* list item breaker - #(1 2), [1,2] in JSON */
-		{ ", ",      "," }, /* data list item breaker - #[1, 2], #b[1, 2], #c['a', 'b'], #{1: 2, 3: 4} */
+		{ " ",       "," }, /* code list item breaker - (f a b), [1,2] in JSON */
+		{ ", ",      "," }, /* data list item breaker - #(1, 2), #[1, 2], #b[1, 2], #c['a', 'b'], #{1: 2, 3: 4} */
 		{ ": ",      ":" }  /* dictionary key value breaker - #{1: 2} */
 	};
 
@@ -689,10 +689,10 @@ next:
 			int concode;
 
 			/* this part is to print a linked list of cells. JSON has no list
-			 * other than the array, so a list prints as one - #(1 2 3) is
+			 * other than the array, so a list prints as one - #(1, 2, 3) is
 			 * [1,2,3]. the QLIST entry of the tables holds the brackets.
 			 * JSON has no pair either. the tail of a dotted list prints as
-			 * the last item - #(1 2 . 3) is [1,2,3] too, and the two cannot
+			 * the last item - #(1, 2 . 3) is [1,2,3] too, and the two cannot
 			 * be told apart in JSON. */
 
 			concode = HAK_OBJ_GET_FLAGS_CONCODE(obj);
@@ -748,8 +748,10 @@ next:
 					goto next;
 				}
 
-				/* The CDR part points to a pair. proceed to it */
-				if (hak_bfmt_out(hak, fmtout, breakers[0][json]) <= -1) return -1;
+				/* The CDR part points to a pair. proceed to it. a list that
+				 * prints as #( ) takes commas, so the output reads back as the
+				 * same list. a code list, as in a {} block, keeps spaces */
+				if (hak_bfmt_out(hak, fmtout, breakers[(concode == HAK_CONCODE_XLIST || concode == HAK_CONCODE_QLIST)? 1: 0][json]) <= -1) return -1;
 			}
 			while (1);
 

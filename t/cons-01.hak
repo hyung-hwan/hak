@@ -1,6 +1,6 @@
 ## core.car / core.cdr / core.cons
 ##
-## A data list #(1 2 3) is a chain of Cons cells whose head and tail live in
+## A data list #(1, 2, 3) is a chain of Cons cells whose head and tail live in
 ## named instance variables, so basicAt and primAt cannot reach them. These
 ## three are what let the class library walk and build a list.
 
@@ -9,7 +9,7 @@ fun chk(ok msg) {
 	else { printf "ERROR: %s\n" msg }
 }
 
-l := #(1 2 3)
+l := #(1, 2, 3)
 chk (eqv? (core.classOf l) Cons) "a data list is a chain of Cons cells"
 chk (= (core.car l) 1) "car answers the head"
 chk (eqv? (core.classOf (core.cdr l)) Cons) "cdr answers the tail"
@@ -61,7 +61,7 @@ fun l-select(l blk) {
 	}
 	return (l-reverse out)
 }
-v := #(1 2 3 4 5 6)
+v := #(1, 2, 3, 4, 5, 6)
 r := (l-select v (fun(x) { return (= 0 (rem x 2)) }))
 chk (eqv? (core.classOf r) Cons) "select over a list answers a list"
 chk (= (core.car r) 2) "with the right first element"

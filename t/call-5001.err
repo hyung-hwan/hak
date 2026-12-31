@@ -192,7 +192,7 @@ fun[#c] X:* (a b) {} ##ERROR: syntax error - only one argument expected for 'X:*
 ## to come out blank. These show the description taken from the concode - the
 ## same table the reader uses to match closers. See hak_getcnodedesc().
 
-#(1 2 3)() ##ERROR: syntax error - invalid callable '#( )' in function call
+#(1, 2, 3)() ##ERROR: syntax error - invalid callable '#( )' in function call
 
 ---
 

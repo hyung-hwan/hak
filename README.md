@@ -105,7 +105,7 @@ are the function counterparts, which evaluate every argument - see
 - array `#[ ]`
 - byte array `#b[ ]`
 - character array `#c[ ]` - the elements are characters, as in `#c['a', 'b']`
-- list `#( )`
+- list `#( )`, a chain of cells - `#(1, 2, 3)`, or `#(1, 2 . 3)` with the tail 3
 - attribute list `[ ]`, as in `class[#b]` and `fun[#ci]`
 - destructuring assignment `[a b c] := (f 5)`, which takes the return variables
   of a call - see [Variadic arguments](#variadic-arguments)
@@ -114,8 +114,8 @@ are the function counterparts, which evaluate every argument - see
 - assignment `varname := value` or `set varname value`
 - return variables `::` in a parameter list, collected with `set-r`
 
-The elements of `#[ ]`, `#b[ ]`, `#c[ ]` and `#( )` are compiled, so an
-expression may stand in any of them:
+The elements of `#[ ]`, `#b[ ]`, `#c[ ]` and `#( )` are separated by commas
+and compiled, so an expression may stand in any of them:
 
 ```
 printf "%O\n" #[(+ 1 2), 4]       ## #[3, 4]

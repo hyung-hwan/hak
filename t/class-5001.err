@@ -50,7 +50,7 @@ class a: class { ##ERROR: syntax error - invalid superclass name 'class' after '
 
 ---
 
-class a: #(1 2) { ##ERROR: syntax error - no valid superclass name after ':' for 'class'
+class a: #(1, 2) { ##ERROR: syntax error - no valid superclass name after ':' for 'class'
 }
 
 ---

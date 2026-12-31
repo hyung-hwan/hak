@@ -5,7 +5,7 @@
 ## at all - 'invalid function name ''' - and the message named no culprit. The
 ## description now comes from the concode, through hak_getcnodedesc().
 
-fun #(1 2)() {} ##ERROR: syntax error - invalid function name '#( )' for 'fun'
+fun #(1, 2)() {} ##ERROR: syntax error - invalid function name '#( )' for 'fun'
 
 ---
 
@@ -19,7 +19,7 @@ fun #{1:2}() {} ##ERROR: syntax error - invalid function name '#{ }' for 'fun'
 
 ## the same, in the position after a class name and a colon
 
-fun X:#(1 2)() {} ##ERROR: syntax error - invalid function name '#( )' after 'X:' for 'fun'
+fun X:#(1, 2)() {} ##ERROR: syntax error - invalid function name '#( )' after 'X:' for 'fun'
 
 ---
 
