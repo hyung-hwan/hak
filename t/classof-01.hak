@@ -36,17 +36,24 @@ chk (eqv? (core.classOf (newLike #b[1] 2)) ByteArray) "a byte array can make a b
 chk (= (core.basicSize (newLike #[1] 5)) 5) "the new one has the requested size"
 
 ## true and false belong to True and False, which src/object.hak declares
-## to complete the classes the vm makes. each is a direct subclass of Object.
+## to complete the classes the vm makes. both are subclasses of Boolean, an
+## abstract class right under Object.
 chk (eqv? (core.classOf true) True) "true's class is True"
 chk (eqv? (core.classOf false) False) "false's class is False"
 chk (eqv? (core.classOf nil) NilObject) "nil's class is NilObject"
 chk (eqv? (core.className true) #True) "...and the class names agree"
 
 fun Object:fromObject() { return #object }
+fun Boolean:fromBoolean() { return #boolean }
 fun True:fromTrue() { return #yes }
 fun False:fromFalse() { return #no }
 chk (eqv? (true:fromObject) #object) "True inherits a method added to Object"
 chk (eqv? (false:fromObject) #object) "...and so does False"
+chk (eqv? (true:fromBoolean) #boolean) "a method added to Boolean reaches true"
+chk (eqv? (false:fromBoolean) #boolean) "...and false"
+chk (not (core.instRespondsTo nil #fromBoolean)) "...but not nil"
+chk (not (core.instRespondsTo 0 #fromBoolean)) "...nor a number"
+chk (class? Boolean) "Boolean is a class"
 chk (eqv? (true:fromTrue) #yes) "a method added to True reaches true"
 chk (eqv? (false:fromFalse) #no) "a method added to False reaches false"
 chk (core.instRespondsTo true #fromTrue) "true responds to a method of True"

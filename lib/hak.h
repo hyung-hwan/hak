@@ -1962,6 +1962,7 @@ struct hak_t
 	hak_oop_class_t c_process_scheduler; /* ProcessScheduler */
 
 	hak_oop_class_t c_error; /* Error */
+	hak_oop_class_t c_boolean; /* Boolean */
 	hak_oop_class_t c_true; /* True */
 	hak_oop_class_t c_false; /* False */
 	hak_oop_class_t c_magnitude; /* Magnitude */

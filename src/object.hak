@@ -125,15 +125,24 @@ class NilObject: Apex {
 class Object: Apex {
 }
 
-## true and false are the only instances of True and False. the vm makes
-## both classes, as it does NilObject, and these complete them. the attributes
-## must match the ones in lib/gc.c, or loading fails with an incompatible
-## redefinition. #limited says no other instance is to be made and #final
-## says neither is to be subclassed. the vm records both but does not check
-## them yet. there is no Boolean class above them; each is a direct subclass
-## of Object.
-class[#limited #final] True: Object {
+## true and false are the only instances of True and False, and Boolean is
+## the abstract class above both, as in smalltalk. the vm makes all three
+## classes, as it does NilObject, and these complete them. the superclass and
+## the attributes must match the ones in lib/gc.c, or loading fails with an
+## incompatible redefinition. #limited says no other instance is to be made
+## and #final says neither is to be subclassed. the vm records both but does
+## not check them yet.
+##
+## a method that is the same for true and false goes in Boolean. a method
+## that differs goes in True and False, each with its own answer, so that
+## neither has to test which one it is.
+class Boolean: Object {
 }
 
-class[#limited #final] False: Object {
+class[#limited #final] True: Boolean {
+	fun not() { return false }
+}
+
+class[#limited #final] False: Boolean {
+	fun not() { return true }
 }

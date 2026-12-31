@@ -49,6 +49,9 @@
  *      Class
  *      NilObject
  *      Object
+ *         Boolean
+ *            True
+ *            False
  *         Collection
  *            IndexedCollection
  *               FixedSizedCollection
@@ -121,6 +124,7 @@ enum {
 	KCI_SEMAPHORE_GROUP,
 	KCI_PROCESS_SCHEDULER,
 	KCI_ERROR,
+	KCI_BOOLEAN,
 	KCI_TRUE,
 	KCI_FALSE,
 	KCI_MAGNITUDE,
@@ -564,9 +568,23 @@ static kernel_class_info_t kernel_classes[__KCI_MAX__] =
 		HAK_OFFSETOF(hak_t, c_error)
 	},
 
+	/* the abstract superclass of True and False. it has no instance of its
+	 * own; true and false are the only instances of its two subclasses */
+	KCI(KCI_BOOLEAN) {
+		"Boolean",
+		KCI_OBJECT,
+		0, /* brand */
+		0,
+		0,
+		0,
+		0,
+		HAK_OBJ_TYPE_OOP,
+		HAK_OFFSETOF(hak_t, c_boolean)
+	},
+
 	KCI(KCI_TRUE) {
 		"True",
-		KCI_OBJECT,
+		KCI_BOOLEAN,
 		HAK_BRAND_TRUE,
 		HAK_CLASS_SELFSPEC_FLAG_LIMITED | HAK_CLASS_SELFSPEC_FLAG_FINAL,
 		0,
@@ -578,7 +596,7 @@ static kernel_class_info_t kernel_classes[__KCI_MAX__] =
 
 	KCI(KCI_FALSE) {
 		"False",
-		KCI_OBJECT,
+		KCI_BOOLEAN,
 		HAK_BRAND_FALSE,
 		HAK_CLASS_SELFSPEC_FLAG_LIMITED | HAK_CLASS_SELFSPEC_FLAG_FINAL,
 		0,
