@@ -14,7 +14,7 @@ fun chk(ok msg) {
 	else { printf "ERROR: %s\n" msg }
 }
 
-fun isnum(v name) { chk (integer? v) name }
+fun isnum(v name) { chk (core.integer? v) name }
 
 isnum sys.SIGABRT   "sys.SIGABRT"
 isnum sys.SIGALRM   "sys.SIGALRM"

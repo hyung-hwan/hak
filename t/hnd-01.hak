@@ -9,7 +9,7 @@ path := "/tmp/hak-hnd-01.tmp"
 
 ## --- write ---
 h := (sys.open path "w")
-chk (integer? h) "sys.open for write returns a handle id"
+chk (core.integer? h) "sys.open for write returns a handle id"
 
 buf := (core.basicNew ByteArray 5)
 core.basicAtPut buf 0 104
@@ -44,5 +44,5 @@ chk (nil? (sys.close h)) "sys.close returns nil"
 
 ## --- a fresh handle reuses the freed id ---
 h2 := (sys.open path "r")
-chk (integer? h2) "a handle id is handed out again after a close"
+chk (core.integer? h2) "a handle id is handed out again after a close"
 sys.close h2

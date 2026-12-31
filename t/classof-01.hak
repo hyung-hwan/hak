@@ -13,16 +13,16 @@ chk (eqv? (core.classOf #b[1, 2]) ByteArray) "a byte array's class is ByteArray"
 chk (eqv? (core.classOf "s") String) "a string's class is String"
 chk (eqv? (core.classOf #{}) Dictionary) "a dictionary's class is Dictionary"
 chk (eqv? (core.classOf #(1 2)) Cons) "a data list's class is Cons"
-chk (class? (core.classOf 42)) "a small integer has a class"
-chk (class? (core.classOf 'c')) "a character has a class"
-chk (class? (core.classOf nil)) "nil has a class"
-chk (class? (core.classOf true)) "true has a class"
-chk (class? (core.classOf (fun(x) { return x }))) "a block has a class"
+chk (core.class? (core.classOf 42)) "a small integer has a class"
+chk (core.class? (core.classOf 'c')) "a character has a class"
+chk (core.class? (core.classOf nil)) "nil has a class"
+chk (core.class? (core.classOf true)) "true has a class"
+chk (core.class? (core.classOf (fun(x) { return x }))) "a block has a class"
 
 ## a class is itself an object, so it has a class of its own. this is where
 ## classOf and className differ: className answers the receiver's own name
 ## when handed a class, classOf answers what the class is an instance of.
-chk (class? (core.classOf Array)) "a class has a class"
+chk (core.class? (core.classOf Array)) "a class has a class"
 ## className answers a symbol, not a string, and for a class it answers that
 ## class's own name - so an instance and its class agree
 chk (eqv? (core.className #[1, 2]) (core.className Array)) "className of an instance matches its class"
@@ -53,7 +53,7 @@ chk (eqv? (true:fromBoolean) #boolean) "a method added to Boolean reaches true"
 chk (eqv? (false:fromBoolean) #boolean) "...and false"
 chk (not (core.instRespondsTo nil #fromBoolean)) "...but not nil"
 chk (not (core.instRespondsTo 0 #fromBoolean)) "...nor a number"
-chk (class? Boolean) "Boolean is a class"
+chk (core.class? Boolean) "Boolean is a class"
 chk (eqv? (true:fromTrue) #yes) "a method added to True reaches true"
 chk (eqv? (false:fromFalse) #no) "a method added to False reaches false"
 chk (core.instRespondsTo true #fromTrue) "true responds to a method of True"

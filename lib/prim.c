@@ -867,7 +867,7 @@ hak_pfrc_t hak_pf_nqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 
 /* ------------------------------------------------------------------------- */
 
-static hak_pfrc_t pf_is_nil (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_nil (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv;
 	rv = (HAK_STACK_GETARG(hak, nargs, 0) == hak->_nil)? hak->_true: hak->_false;
@@ -876,7 +876,7 @@ static hak_pfrc_t pf_is_nil (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 }
 
 
-static hak_pfrc_t pf_is_boolean (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_boolean (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -885,7 +885,7 @@ static hak_pfrc_t pf_is_boolean (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_character (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_character (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -894,7 +894,7 @@ static hak_pfrc_t pf_is_character (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_error (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_error (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -903,7 +903,7 @@ static hak_pfrc_t pf_is_error (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_smptr (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_smptr (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -912,7 +912,7 @@ static hak_pfrc_t pf_is_smptr (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_integer (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_integer (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -921,7 +921,7 @@ static hak_pfrc_t pf_is_integer (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_numeric(hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_numeric (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -930,7 +930,7 @@ static hak_pfrc_t pf_is_numeric(hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_string (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_string (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -939,7 +939,7 @@ static hak_pfrc_t pf_is_string (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_array (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_array (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -948,7 +948,7 @@ static hak_pfrc_t pf_is_array (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_bytearray (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_bytearray (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -957,7 +957,7 @@ static hak_pfrc_t pf_is_bytearray (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_dictionary (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_dictionary (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t x, c;
 
@@ -974,7 +974,7 @@ static hak_pfrc_t pf_is_dictionary (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_compiled_block (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_compiled_block (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -983,7 +983,7 @@ static hak_pfrc_t pf_is_compiled_block (hak_t* hak, hak_mod_t* mod, hak_ooi_t na
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -992,7 +992,7 @@ static hak_pfrc_t pf_is_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_is_object (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_is_object (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv, x;
 	x = HAK_STACK_GETARG(hak, nargs, 0);
@@ -1004,7 +1004,7 @@ static hak_pfrc_t pf_is_object (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 
 /* ------------------------------------------------------------------------- */
 
-static hak_pfrc_t pf_not (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_not (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t arg, rv;
 
@@ -1021,7 +1021,7 @@ static hak_pfrc_t pf_not (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t arg, rv;
 	hak_ooi_t i;
@@ -1052,7 +1052,7 @@ static hak_pfrc_t pf_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_or (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_or (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t arg, rv;
 	hak_ooi_t i;
@@ -1156,7 +1156,7 @@ hak_pfrc_t hak_pf_number_div (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_integer_quo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_integer_quo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_ooi_t i;
 	hak_oop_t arg, ret;
@@ -1173,7 +1173,7 @@ static hak_pfrc_t pf_integer_quo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_integer_rem (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_integer_rem (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_ooi_t i;
 	hak_oop_t arg, ret, rem;
@@ -1191,7 +1191,7 @@ static hak_pfrc_t pf_integer_rem (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_integer_mquo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_integer_mquo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_ooi_t i;
 	hak_oop_t arg, ret;
@@ -1208,7 +1208,7 @@ static hak_pfrc_t pf_integer_mquo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_integer_mod (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_integer_mod (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_ooi_t i;
 	hak_oop_t arg, ret, rem;
@@ -1383,7 +1383,7 @@ hak_pfrc_t hak_pf_integer_brshift (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 }
 
 /* ------------------------------------------------------------------------- */
-static hak_pfrc_t pf_va_context (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_va_context (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_context_t ctx;
 
@@ -1398,7 +1398,7 @@ static hak_pfrc_t pf_va_context (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 /* va-count and va-get read the active context where it is - in a stack frame
  * or in the heap - rather than reifying it. a reified copy of a frame that
  * carries on running would go stale. */
-static hak_pfrc_t pf_va_count (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_va_count (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t ctx;
 	hak_ooi_t attr_mask, /*va,*/ fixed_nargs, nrvars, nlvars, nvaargs;
@@ -1433,7 +1433,7 @@ static hak_pfrc_t pf_va_count (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_va_get (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+hak_pfrc_t hak_pf_va_get (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t ctx;
 	hak_ooi_t attr_mask, /*va,*/ fixed_nargs, nrvars, nlvars, nvaargs;
@@ -1639,34 +1639,25 @@ static pf_t builtin_prims[] =
 	 * sys.sig-set, sys.sig-catch and sys.sig-uncatch. the implementations stay
 	 * here and are declared in lib/hak-prv.h. */
 
-	{ 1, 1,                       pf_not,             3,  { 'n','o','t' } },
-	/* this is a long-circuit logical and the short-curcuit 'and' is treated as a special form */
-	{ 2, HAK_TYPE_MAX(hak_oow_t), pf_and,             4,  { '_','a','n','d' } },
-	/* this is a long-cirtuit logical or. the short-circuit 'or' is treated as a special form */
-	{ 2, HAK_TYPE_MAX(hak_oow_t), pf_or,              3,  { '_','o','r' } },
+	/* every primitive here is also registered by the core module, so that
+	 * each is reachable as core.xxx - see pfinfos[] in mod/core.c. the ones
+	 * used less often are registered there only and have no global name:
+	 *   core._and  core._or  core.eqk?  core.nqk?
+	 *   core.boolean?  core.character?  core.error?  core.smptr?
+	 *   core.integer?  core.numeric?  core.string?  core.array?
+	 *   core.bytearray?  core.dictionary?  core.fun?  core.class?
+	 *   core.object?
+	 * their implementations stay in this file and are declared in
+	 * lib/hak-prv.h. */
+
+	{ 1, 1,                       hak_pf_not,         3,  { 'n','o','t' } },
 
 	{ 2, 2,                       hak_pf_eqv,         4,  { 'e','q','v','?' } },
 	{ 2, 2,                       hak_pf_eql,         4,  { 'e','q','l','?' } },
-	{ 2, 2,                       hak_pf_eqk,         4,  { 'e','q','k','?' } },
 	{ 2, 2,                       hak_pf_nqv,         4,  { 'n','q','v','?' } },
 	{ 2, 2,                       hak_pf_nql,         4,  { 'n','q','l','?' } },
-	{ 2, 2,                       hak_pf_nqk,         4,  { 'n','q','k','?' } },
 
-	{ 1, 1,                       pf_is_nil,          4,  { 'n','i','l','?' } },
-	{ 1, 1,                       pf_is_boolean,      8,  { 'b','o','o','l','e','a','n','?' } },
-	{ 1, 1,                       pf_is_character,   10,  { 'c','h','a','r','a','c','t','e','r','?' } },
-	{ 1, 1,                       pf_is_error,        6,  { 'e','r','r','o','r','?' } },
-	{ 1, 1,                       pf_is_smptr,        6,  { 's','m','p','t','r','?' } },
-	{ 1, 1,                       pf_is_integer,      8,  { 'i','n','t','e','g','e','r','?' } },
-	{ 1, 1,                       pf_is_numeric,      8,  { 'n','u','m','e','r','i','c','?' } },
-	{ 1, 1,                       pf_is_string,       7,  { 's','t','r','i','n','g','?' } },
-	{ 1, 1,                       pf_is_array,        6,  { 'a','r','r','a','y','?' } },
-	{ 1, 1,                       pf_is_bytearray,   10,  { 'b','y','t','e','a','r','r','a','y','?' } },
-	{ 1, 1,                       pf_is_dictionary,  11,  { 'd','i','c','t','i','o','n','a','r','y','?' } },
-	{ 1, 1,                       pf_is_compiled_block, 4,  { 'f','u','n','?' } },
-	{ 1, 1,                       pf_is_class,        6,  { 'c','l','a','s','s','?' } },
-	{ 1, 1,                       pf_is_object,       7,  { 'o','b','j','e','c','t','?' } },
-
+	{ 1, 1,                       hak_pf_is_nil,      4,  { 'n','i','l','?' } },
 
 	{ 1, HAK_TYPE_MAX(hak_oow_t), hak_pf_number_add,  1,  { '+' } },
 	{ 1, HAK_TYPE_MAX(hak_oow_t), hak_pf_number_sub,  1,  { '-' } },
@@ -1702,14 +1693,14 @@ static pf_t builtin_prims[] =
 	{ 2, 2,                       hak_pf_integer_blshift, 14,  { 'b','i','t','-','l','e','f','t','-','s','h','i','f','t'  } },
 	{ 2, 2,                       hak_pf_integer_brshift, 15,  { 'b','i','t','-','r','i','g','h','t','-','s','h','i','f','t'  } },
 
-	{ 1, HAK_TYPE_MAX(hak_oow_t), pf_integer_quo,     3,  { 'd','i','v' } },
-	{ 2, HAK_TYPE_MAX(hak_oow_t), pf_integer_rem,     3,  { 'r','e','m' } },
-	{ 1, HAK_TYPE_MAX(hak_oow_t), pf_integer_mquo,    4,  { 'm','d','i','v' } },
-	{ 2, HAK_TYPE_MAX(hak_oow_t), pf_integer_mod,     3,  { 'm','o','d' } },
+	{ 1, HAK_TYPE_MAX(hak_oow_t), hak_pf_integer_quo,     3,  { 'd','i','v' } },
+	{ 2, HAK_TYPE_MAX(hak_oow_t), hak_pf_integer_rem,     3,  { 'r','e','m' } },
+	{ 1, HAK_TYPE_MAX(hak_oow_t), hak_pf_integer_mquo,    4,  { 'm','d','i','v' } },
+	{ 2, HAK_TYPE_MAX(hak_oow_t), hak_pf_integer_mod,     3,  { 'm','o','d' } },
 
-	{ 0, 0,                       pf_va_context,      10, { 'v','a','-','c','o','n','t','e','x','t' } },
-	{ 0, 1,                       pf_va_count,        8,  { 'v','a','-','c','o','u','n','t' } },
-	{ 1, 2,                       pf_va_get,          6,  { 'v','a','-','g','e','t' } }
+	{ 0, 0,                       hak_pf_va_context,      10, { 'v','a','-','c','o','n','t','e','x','t' } },
+	{ 0, 1,                       hak_pf_va_count,        8,  { 'v','a','-','c','o','u','n','t' } },
+	{ 1, 2,                       hak_pf_va_get,          6,  { 'v','a','-','g','e','t' } }
 };
 
 int hak_addbuiltinprims (hak_t* hak)

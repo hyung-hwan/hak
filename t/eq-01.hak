@@ -198,7 +198,7 @@ class Q: Object {
 	var x y
 	fun[#ci] make(a b) { x := a; y := b }
 	fun getX() { return x }
-	fun = (other) { return (and (eqk? self other) (= x (other:getX))) }
+	fun = (other) { return (and (core.eqk? self other) (= x (other:getX))) }
 	fun hash() { return (core.hash x) }
 }
 

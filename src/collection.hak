@@ -724,7 +724,7 @@ class Interval: IndexedCollection (_start _stop _step _kind) {
 	## the doubling.
 	fun _floorquo(span step) {
 		| lo hi mid |
-		if (and (integer? span) (integer? step)) { return (div span step) }
+		if (and (core.integer? span) (core.integer? step)) { return (div span step) }
 		lo := 0
 		hi := 1
 		while (<= (* hi step) span) {

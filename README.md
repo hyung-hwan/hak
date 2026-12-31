@@ -49,6 +49,38 @@ do 10;
 do { | k | set k 20; printf "k=%d\n" k; };
 ```
 
+### and, or
+
+`and` and `or` evaluate their expressions from left to right and stop as soon
+as the answer is known. They are special forms, not functions, so nothing
+after the deciding expression runs:
+
+```
+and false (printf "never\n")    ## false - printf does not run
+or true (printf "never\n")      ## true
+```
+
+The answer is the value that decided it, not a fresh boolean:
+
+```
+(and 1 2 3)          ## 3
+(or false false 7)   ## 7
+```
+
+Only `false` counts as false. `nil` and every other value count as true:
+
+```
+(and nil 1)          ## 1
+(or nil 1)           ## nil
+```
+
+`(and)` and `(or)` with no expression are syntax errors.
+
+A special form cannot be passed around as a value. `core._and` and `core._or`
+are the function counterparts, which evaluate every argument - see
+[Builtin functions](#builtin-functions). For booleans, the messages `&` and
+`|` evaluate both sides too: `(a & b)`, `(a | b)`.
+
 ## Literals
 
 - integer `123`, `-45`
@@ -217,19 +249,40 @@ A quotient is the one case where the scale is a choice rather than a
 consequence: `1/3` does not terminate, so unlike a sum or a product there is
 no scale that falls out of the operands.
 
-Logic and equality - `and` and `or` are short-circuit special forms, while
-`_and` and `_or` are ordinary functions that evaluate every argument:
+Logic and equality:
 
 ```
-not  _and  _or
-eqv?  eql?  eqk?  nqv?  nql?  nqk?
+not  core._and  core._or
+eqv?  eql?  nqv?  nql?  core.eqk?  core.nqk?
 ```
 
-Type predicates:
+`not` negates a boolean and refuses anything else. `core._and` and `core._or`
+are the function counterparts of the `and` and `or` special forms (see
+[and, or](#and-or)), and they differ from them in every way but the name:
+
+- they evaluate every argument before deciding
+- they take two arguments or more
+- they accept booleans only
+- they answer `true` or `false`, not the deciding value
 
 ```
-nil?  boolean?  character?  error?  smptr?  integer?  numeric?  string?
-array?  bytearray?  dictionary?  fun?  class?  object?
+(core._and true false)    ## false
+(core._or false true)     ## true
+(core._and 1 true)        ## error - boolean parameter expected - 1
+```
+
+The underscore is there because `and` and `or` are reserved words.
+`(and ...)` always means the special form, and a reserved word cannot be a
+segment of a dotted name, so `core.and` is a syntax error.
+
+Type predicates - `nil?` has a plain name, and the rest are reached through
+`core.`:
+
+```
+nil?
+core.boolean?  core.character?  core.error?  core.smptr?  core.integer?
+core.numeric?  core.string?  core.array?  core.bytearray?  core.dictionary?
+core.fun?  core.class?  core.object?
 ```
 
 Input, output and the rest:
@@ -284,6 +337,9 @@ Further functions live in modules and are reached through a prefix: `core.` for
 the object primitives (`core.basicNew`, `core.classOf`, `core.+`, `core.gc`, the
 process and semaphore primitives), `dic.` for dictionaries (`dic.get`,
 `dic.put`, `dic.size`, `dic.has?`) and `sys.` for the operating system.
+
+Every function with a plain name is reachable through `core.` too, so
+`(core.not x)` is `(not x)` and `(core.printf ...)` is `(printf ...)`.
 
 ## Class library
 

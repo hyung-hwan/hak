@@ -568,6 +568,7 @@ check_SCRIPTS = \
 	coll-01.hak \
 	coll-02.hak \
 	cons-01.hak \
+	core-01.hak \
 	ctxstk-01.hak \
 	dic-01.hak \
 	eq-01.hak \

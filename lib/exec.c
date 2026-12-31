@@ -4687,7 +4687,7 @@ static int execute (hak_t* hak)
 					if (nspread < 0) nspread = 0;
 					/* a context's slot[] begins AFTER its named instance
 					 * variables, so it is indexed from the fixed arguments
-					 * onwards - the same way pf_va_get() reaches them */
+					 * onwards - the same way hak_pf_va_get() reaches them */
 					vp = &c->slot[base];
 				}
 				else if (HAK_IS_ARRAY(hak, src))

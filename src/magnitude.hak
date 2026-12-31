@@ -20,7 +20,7 @@ class[#limited] Number: Magnitude {
 
 	## the comparison primitives refuse a non-number, so = answers false for
 	## one rather than failing - 1 = "1" is a question with an answer.
-	fun =  (oprnd) { return (and (numeric? oprnd) (= self oprnd)) }
+	fun =  (oprnd) { return (and (core.numeric? oprnd) (= self oprnd)) }
 	fun <  (oprnd) { return (< self oprnd) }
 	fun >  (oprnd) { return (> self oprnd) }
 	fun <= (oprnd) { return (<= self oprnd) }

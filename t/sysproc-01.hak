@@ -50,10 +50,10 @@ buf := (core.basicNew ByteArray 64)
 
 ## --- stdout and the exit status ---
 p := (sys.popen "printf abc; exit 3" "r")
-chk (array? p) "sys.popen returns a handle array"
-chk (integer? (core.basicAt p 0)) "slot 0 is the process handle"
+chk (core.array? p) "sys.popen returns a handle array"
+chk (core.integer? (core.basicAt p 0)) "slot 0 is the process handle"
 chk (nil? (core.basicAt p 1)) "stdin is nil when 'w' was not requested"
-chk (integer? (core.basicAt p 2)) "stdout is a handle when 'r' was requested"
+chk (core.integer? (core.basicAt p 2)) "stdout is a handle when 'r' was requested"
 chk (nil? (core.basicAt p 3)) "stderr is nil when 'e' was not requested"
 chk (= (rd (core.basicAt p 2) buf) 3) "the child's stdout is readable"
 chk (= (reap (core.basicAt p 0)) 3) "the exit status comes through"
@@ -63,7 +63,7 @@ sys.pclose (core.basicAt p 0)
 p    := (sys.popen "tr a-z A-Z" "rw")
 inh  := (core.basicAt p 1)
 outh := (core.basicAt p 2)
-chk (integer? inh) "stdin is a handle when 'w' was requested"
+chk (core.integer? inh) "stdin is a handle when 'w' was requested"
 wb := (core.basicNew ByteArray 3)
 core.basicAtPut wb 0 120
 core.basicAtPut wb 1 121

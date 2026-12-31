@@ -51,7 +51,7 @@ else {
 		}
 	})
 
-	chk (integer? xh) "sys.popen hands back an exit handle"
+	chk (core.integer? xh) "sys.popen hands back an exit handle"
 	core.fork waiter
 	core.fork ticker
 	core.sem-wait fin

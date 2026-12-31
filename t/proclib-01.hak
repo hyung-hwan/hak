@@ -15,7 +15,7 @@ a := (g:spawn "sleep 3; exit 11" "r")
 b := (g:spawn "sleep 1; exit 22" "r")
 c := (g:spawn "sleep 2; exit 33" "r")
 chk (= (g:count) 3) "spawn adds to the group"
-chk (integer? (a:proc)) "the process carries a process handle"
+chk (core.integer? (a:proc)) "the process carries a process handle"
 chk (nqv? (a:out) nil) "...and the requested stream"
 chk (nil? (a:in)) "...and nil for one not requested"
 chk (a:isRunning?) "...and reports itself still running"
@@ -90,7 +90,7 @@ chk (= (g3:count) 0) "g:done emptied a group that still held a running process"
 ## The layer is usable for a single process too: open it, read it, ask it for
 ## its status, close it. Nothing here touches a semaphore or a group.
 p1 := (ExternalProcess:open "echo hello; exit 5" "r")
-chk (integer? (p1:proc)) "an ungrouped process carries a process handle"
+chk (core.integer? (p1:proc)) "an ungrouped process carries a process handle"
 chk (nil? (p1:sem)) "...and no semaphore, since no group bound one"
 
 ## reading is plainly synchronous - no semaphore, no would-block, no retry.

@@ -96,6 +96,6 @@ chk (= (sz (sscanf "" "anything")) 0) "an empty format reads nothing"
 ## A format the scanner cannot make sense of is a different thing from input
 ## that does not match, and is reported as an error rather than an empty array.
 
-chk (error? (sscanf "%q" "x")) "an unknown conversion is an error"
-chk (error? (sscanf "%" "x")) "a trailing percent is an error"
-chk (error? (sscanf "%d" 5)) "a non-string input is an error"
+chk (core.error? (sscanf "%q" "x")) "an unknown conversion is an error"
+chk (core.error? (sscanf "%" "x")) "a trailing percent is an error"
+chk (core.error? (sscanf "%d" 5)) "a non-string input is an error"

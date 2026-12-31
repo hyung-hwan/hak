@@ -6,7 +6,7 @@ fun chk(ok msg) {
 }
 
 d := #{}
-chk (dictionary? d) "#{} is a dictionary"
+chk (core.dictionary? d) "#{} is a dictionary"
 chk (= (dic.size d) 0) "a new dictionary is empty"
 
 dic.put d "a" 1
@@ -14,7 +14,7 @@ dic.put d "b" 2
 dic.put d "c" 3
 chk (= (dic.size d) 3) "dic.size counts the pairs"
 chk (= (dic.get d "b") 2) "dic.get finds a value"
-chk (error? (dic.get d "z")) "dic.get answers with an error for a missing key"
+chk (core.error? (dic.get d "z")) "dic.get answers with an error for a missing key"
 chk (dic.has? d "b") "dic.has? is true for a present key"
 chk (not (dic.has? d "z")) "dic.has? is false for a missing key"
 
@@ -26,8 +26,8 @@ chk (= (dic.size d) 3) "replacing does not change the size"
 ## keys and values line up pair by pair, whatever order the buckets give
 ks := (dic.keys d)
 vs := (dic.values d)
-chk (array? ks) "dic.keys returns an array"
-chk (array? vs) "dic.values returns an array"
+chk (core.array? ks) "dic.keys returns an array"
+chk (core.array? vs) "dic.values returns an array"
 chk (= (core.basicSize ks) 3) "dic.keys has one entry per pair"
 chk (= (core.basicSize vs) 3) "dic.values has one entry per pair"
 aligned := 0
@@ -46,12 +46,12 @@ chk (= (core.basicSize (dic.keys d)) 2) "dic.keys reflects the removal"
 
 ## dic.make, for choosing a bucket size up front
 e := (dic.make 64)
-chk (dictionary? e) "dic.make returns a dictionary"
+chk (core.dictionary? e) "dic.make returns a dictionary"
 chk (= (dic.size e) 0) "dic.make starts empty"
 dic.put e 1 "one"
 chk (eql? (dic.get e 1) "one") "a dic.make dictionary works"
 f := (dic.make)
-chk (dictionary? f) "dic.make takes no argument too"
+chk (core.dictionary? f) "dic.make takes no argument too"
 
 ## non-string keys
 g := #{}
@@ -90,7 +90,7 @@ p2 := #{}
 dic.put p2 "x" 10
 dic.put p2 "y" 20
 ps := (dic.pairs p2)
-chk (array? ps) "dic.pairs returns an array"
+chk (core.array? ps) "dic.pairs returns an array"
 chk (= (core.basicSize ps) 2) "dic.pairs has one entry per pair"
 chk (eqv? (core.classOf (core.basicAt ps 0)) Cons) "each entry is an association"
 paired := 0
@@ -103,7 +103,7 @@ while (< i 2) {
 chk (= paired 2) "car and cdr of each association agree with dic.get"
 
 ## --- traversal that allocates nothing ---
-chk (integer? (dic.bucketSize p2)) "dic.bucketSize answers how many slots to walk"
+chk (core.integer? (dic.bucketSize p2)) "dic.bucketSize answers how many slots to walk"
 chk (>= (dic.bucketSize p2) (dic.size p2)) "the bucket is at least as big as the population"
 n := (dic.bucketSize p2)
 found := 0

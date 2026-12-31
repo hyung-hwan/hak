@@ -6,11 +6,11 @@ fun chk(ok msg) {
 }
 
 p := (sys.pipe)
-chk (array? p) "sys.pipe returns an array"
+chk (core.array? p) "sys.pipe returns an array"
 r := (core.basicAt p 0)
 w := (core.basicAt p 1)
-chk (integer? r) "the read end is a handle id"
-chk (integer? w) "the write end is a handle id"
+chk (core.integer? r) "the read end is a handle id"
+chk (core.integer? w) "the write end is a handle id"
 chk (not (= r w)) "the two ends are distinct handles"
 
 buf := (core.basicNew ByteArray 16)

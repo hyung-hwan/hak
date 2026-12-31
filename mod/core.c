@@ -905,10 +905,13 @@ static hak_pfinfo_t pfinfos[] =
 	{ ">=",                   { HAK_PFBASE_FUNC, hak_pf_number_ge,              2, 2 } },
 
 /* TODO: add more builtin primitives here... */
+	{ "_and",                 { HAK_PFBASE_FUNC, hak_pf_and,                    2,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "_or",                  { HAK_PFBASE_FUNC, hak_pf_or,                     2,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "abs",                  { HAK_PFBASE_FUNC, hak_pf_number_abs,             1,  1 } },
 
 	{ "active-process",       { HAK_PFBASE_FUNC, hak_pf_process_current,        0,  0 } },
 
+	{ "array?",               { HAK_PFBASE_FUNC, hak_pf_is_array,               1,  1 } },
 	{ "basicAt",              { HAK_PFBASE_FUNC, pf_core_basic_at,              2,  2 } },
 	{ "basicAtPut",           { HAK_PFBASE_FUNC, pf_core_basic_at_put,          3,  3 } },
 	{ "basicNew",             { HAK_PFBASE_FUNC, pf_core_basic_new,             1,  2 } },
@@ -922,22 +925,30 @@ static hak_pfinfo_t pfinfos[] =
 	{ "bit-shift",            { HAK_PFBASE_FUNC, hak_pf_integer_bshift,         2,  2 } },
 	{ "bit-xor",              { HAK_PFBASE_FUNC, hak_pf_integer_bxor,           2,  2 } },
 
+	{ "boolean?",             { HAK_PFBASE_FUNC, hak_pf_is_boolean,             1,  1 } },
+	{ "bytearray?",           { HAK_PFBASE_FUNC, hak_pf_is_bytearray,           1,  1 } },
 	{ "car",                  { HAK_PFBASE_FUNC, pf_core_car,                   1,  1 } },
 	{ "cdr",                  { HAK_PFBASE_FUNC, pf_core_cdr,                   1,  1 } },
 	{ "char-to-smooi",        { HAK_PFBASE_FUNC, pf_core_char_to_smooi,         1,  1 } },
+	{ "character?",           { HAK_PFBASE_FUNC, hak_pf_is_character,           1,  1 } },
+	{ "class?",               { HAK_PFBASE_FUNC, hak_pf_is_class,               1,  1 } },
 	{ "className",            { HAK_PFBASE_FUNC, pf_core_class_name,            1,  1 } },
 	{ "classOf",              { HAK_PFBASE_FUNC, pf_core_class_of,              1,  1 } },
 	{ "classRespondsTo",      { HAK_PFBASE_FUNC, pf_core_class_responds_to,     2,  2 } },
 	{ "cons",                 { HAK_PFBASE_FUNC, pf_core_cons,                  2,  2 } },
 
 	{ "decode-chars",         { HAK_PFBASE_FUNC, pf_core_decode_chars,          1,  4 } },
+	{ "dictionary?",          { HAK_PFBASE_FUNC, hak_pf_is_dictionary,          1,  1 } },
+	{ "div",                  { HAK_PFBASE_FUNC, hak_pf_integer_quo,            1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "encode-chars",         { HAK_PFBASE_FUNC, pf_core_encode_chars,          1,  4 } },
 
-	{ "eqk?",                 { HAK_PFBASE_FUNC, hak_pf_eqk,                    2,  2 } },
-	{ "eql?",                 { HAK_PFBASE_FUNC, hak_pf_eql,                    2,  2 } },
-	{ "eqv?",                 { HAK_PFBASE_FUNC, hak_pf_eqv,                    2,  2 } },
+	{ "eqk?",                 { HAK_PFBASE_FUNC, hak_pf_eqk,                    2,  2 } }, /* equal kind? */
+	{ "eql?",                 { HAK_PFBASE_FUNC, hak_pf_eql,                    2,  2 } }, /* equal by value */
+	{ "eqv?",                 { HAK_PFBASE_FUNC, hak_pf_eqv,                    2,  2 } }, /* equal by identity */
 
+	{ "error?",               { HAK_PFBASE_FUNC, hak_pf_is_error,               1,  1 } },
 	{ "fork",                 { HAK_PFBASE_FUNC, hak_pf_process_fork,           1,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "fun?",                 { HAK_PFBASE_FUNC, hak_pf_is_compiled_block,      1,  1 } },
 	{ "gc",                   { HAK_PFBASE_FUNC, hak_pf_gc,                     0,  0 } },
 	{ "getb",                 { HAK_PFBASE_FUNC, hak_pf_getb,                   0,  0 } },
 	{ "getc",                 { HAK_PFBASE_FUNC, hak_pf_getc,                   0,  0 } },
@@ -946,14 +957,21 @@ static hak_pfinfo_t pfinfos[] =
 	{ "identityHash",         { HAK_PFBASE_FUNC, pf_core_identity_hash,         1,  1 } },
 	{ "instRespondsTo",       { HAK_PFBASE_FUNC, pf_core_inst_responds_to,      2,  2 } },
 
+	{ "integer?",             { HAK_PFBASE_FUNC, hak_pf_is_integer,             1,  1 } },
 	{ "log",                  { HAK_PFBASE_FUNC, hak_pf_log,                    0,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "logf",                 { HAK_PFBASE_FUNC, hak_pf_logf,                   1,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "mdiv",                 { HAK_PFBASE_FUNC, hak_pf_integer_mquo,           1,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "mod",                  { HAK_PFBASE_FUNC, hak_pf_integer_mod,            2,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "nil?",                 { HAK_PFBASE_FUNC, hak_pf_is_nil,                 1,  1 } },
+	{ "not",                  { HAK_PFBASE_FUNC, hak_pf_not,                    1,  1 } },
 	{ "nqk?",                 { HAK_PFBASE_FUNC, hak_pf_nqk,                    2,  2 } },
 	{ "nql?",                 { HAK_PFBASE_FUNC, hak_pf_nql,                    2,  2 } },
 	{ "nqv?",                 { HAK_PFBASE_FUNC, hak_pf_nqv,                    2,  2 } },
 
-     { "object-new",           { HAK_PFBASE_FUNC, hak_pf_object_new,             1,  2 } },
+	{ "numeric?",             { HAK_PFBASE_FUNC, hak_pf_is_numeric,             1,  1 } },
+	{ "object-new",           { HAK_PFBASE_FUNC, hak_pf_object_new,             1,  2 } },
 
+	{ "object?",              { HAK_PFBASE_FUNC, hak_pf_is_object,              1,  1 } },
 	{ "primAt",               { HAK_PFBASE_FUNC, pf_core_prim_at,               2,  2 } },
 	{ "primAtPut",            { HAK_PFBASE_FUNC, pf_core_prim_at_put,           3,  3 } },
 
@@ -961,6 +979,7 @@ static hak_pfinfo_t pfinfos[] =
 	{ "putb",                 { HAK_PFBASE_FUNC, hak_pf_putb,                   1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "putc",                 { HAK_PFBASE_FUNC, hak_pf_putc,                   1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "puts",                 { HAK_PFBASE_FUNC, hak_pf_puts,                   1,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "rem",                  { HAK_PFBASE_FUNC, hak_pf_integer_rem,            2,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "resume",               { HAK_PFBASE_FUNC, hak_pf_process_resume,         1,  1 } },
 
 	{ "scanf",                { HAK_PFBASE_FUNC, hak_pf_scanf,                  1,  1 } },
@@ -979,13 +998,18 @@ static hak_pfinfo_t pfinfos[] =
 
 	{ "slice",                { HAK_PFBASE_FUNC, pf_core_slice,                 3,  3 } },
 	{ "smooi-to-char",        { HAK_PFBASE_FUNC, pf_core_smooi_to_char,         1,  1 } },
+	{ "smptr?",               { HAK_PFBASE_FUNC, hak_pf_is_smptr,               1,  1 } },
 	{ "sprintf",              { HAK_PFBASE_FUNC, hak_pf_sprintf,                1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "sqrt",                 { HAK_PFBASE_FUNC, hak_pf_number_sqrt,            1,  1 } },
 
 	{ "sscanf",               { HAK_PFBASE_FUNC, hak_pf_sscanf,                 2,  2 } },
+	{ "string?",              { HAK_PFBASE_FUNC, hak_pf_is_string,              1,  1 } },
 	{ "suspend",              { HAK_PFBASE_FUNC, hak_pf_process_suspend,        0,  1 } },
 	{ "terminate",            { HAK_PFBASE_FUNC, hak_pf_process_terminate,      0,  1 } },
 	{ "terminate-all",        { HAK_PFBASE_FUNC, hak_pf_process_terminate_all,  0,  0 } },
+	{ "va-context",           { HAK_PFBASE_FUNC, hak_pf_va_context,             0,  0 } },
+	{ "va-count",             { HAK_PFBASE_FUNC, hak_pf_va_count,               0,  1 } },
+	{ "va-get",               { HAK_PFBASE_FUNC, hak_pf_va_get,                 1,  2 } },
 	{ "yield",                { HAK_PFBASE_FUNC, hak_pf_process_yield,          0,  0 } },
 
 	{ "~*",                   { HAK_PFBASE_FUNC, pf_number_tmul,                1,  HAK_TYPE_MAX(hak_oow_t) } },

@@ -100,12 +100,12 @@ chk (= (d:removeKey "two") 2) "removeKey answers the value"
 chk (not (d:includesKey? "two")) "...and the key is gone"
 chk (= (d:removeKeyIfAbsent "two" (fun() { return 0 })) 0) "removeKeyIfAbsent"
 chk (= (d:keys):size() 2) "keys"
-chk (= (d:injectInto 0 (fun(acc v) { if (numeric? v) { return (+ acc v) }; return acc })) 11) "iterate sees the values"
+chk (= (d:injectInto 0 (fun(acc v) { if (core.numeric? v) { return (+ acc v) }; return acc })) 11) "iterate sees the values"
 n := 0
 d:keysAndValuesDo (fun(k v) { n := (+ n 1) })
 chk (= n 2) "keysAndValuesDo"
-chk (= ((d:select (fun(v) { return (numeric? v) })):size) 1) "select answers a dictionary"
-chk (dictionary? (d:select (fun(v) { return true }))) "...that is a Dictionary"
+chk (= ((d:select (fun(v) { return (core.numeric? v) })):size) 1) "select answers a dictionary"
+chk (core.dictionary? (d:select (fun(v) { return true }))) "...that is a Dictionary"
 
 d := (Dictionary:new)
 d:atPut (Pt:make 3 4) "p"

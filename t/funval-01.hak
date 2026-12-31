@@ -50,7 +50,7 @@ chk (= ((Holder:newNoArg):callNoArg) 99) "...with no arguments too"
 ## reading the ivar gives the function itself, which is then callable
 h := (Holder:new)
 f := h:peek()
-chk (fun? f) "reading the instance variable yields the function"
+chk (core.fun? f) "reading the instance variable yields the function"
 chk (= (f 5 6) 11) "...and it is callable once held elsewhere"
 
 ## --- a class variable holding a function ------------------------------------
