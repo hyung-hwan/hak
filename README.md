@@ -74,6 +74,7 @@ Only `false` counts as false. `nil` and every other value count as true:
 (or nil 1)           ## nil
 ```
 
+With one expression, the answer is that expression: `(or 5)` is `5`.
 `(and)` and `(or)` with no expression are syntax errors.
 
 A special form cannot be passed around as a value. `core._and` and `core._or`

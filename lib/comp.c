@@ -2053,7 +2053,7 @@ static int compile_or (hak_t* hak, hak_cnode_t* src)
 	obj = HAK_CNODE_CONS_CDR(obj);
 
 	SWITCH_TOP_CFRAME(hak, COP_COMPILE_OBJECT, expr); /* 1 */
-	PUSH_SUBCFRAME(hak, COP_COMPILE_OR_P1, obj); /* 2 */
+	if (obj) PUSH_SUBCFRAME(hak, COP_COMPILE_OR_P1, obj); /* 2 */
 
 	return 0;
 }
