@@ -123,6 +123,25 @@ and compiled, so an expression may stand in any of them:
 printf "%O\n" #[(+ 1 2), 4]       ## #[3, 4]
 ```
 
+### Where a comma is required
+
+A comma is required in a list of expressions and optional in a list of names.
+
+- Expressions: the arguments of a glued call `f(a, b)`, the elements of `#[ ]`,
+  `#b[ ]`, `#c[ ]`, `#l[ ]` and `#( )`, and the pairs of `#{ }`. An element may
+  be an expression, so the comma is the only thing that shows where one ends.
+  `#[1 2]` is an error.
+- Names: the destructuring tuple `[a b] :=`, the attribute list `class[#a #b]`,
+  the variable lists `| a b |` and `var a b`, and the parameter and variable
+  lists of `fun f(a b)` and `class X(a b)`. A name can't be read two ways, so
+  the comma is optional. `[a b]` and `[a, b]` are the same. One list keeps one
+  style, though: `[a, b c]` is an error.
+
+A dictionary pairs a key with its value by a colon and separates the pairs by
+commas, `#{ "a": 1, "b": 2 }`. Any of these lists may end with a comma. A
+`var` line is the exception: a comma at its end continues the list on the next
+line. The whitespace call `(f a b)` takes no comma at all.
+
 ## Calls and message sends
 
 `( )` is a call everywhere but the declaration positions - the parameter list

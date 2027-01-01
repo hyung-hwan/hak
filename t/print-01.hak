@@ -1,0 +1,70 @@
+## printing data that refers back to itself - see is_open() and
+## count_chain_cells() in lib/print.c.
+##
+## where the data comes round again, #<CYCLE> is printed in place of it. a
+## chain whose tail leads back into it shows the marker as its tail. printing
+## such data used to go on for ever.
+
+$include-once "kernel.hak"
+
+fun is(got want msg) {
+	if (= got want) { printf "OK: %s\n" msg } \
+	else { printf "ERROR: %s - got %s\n" msg got }
+}
+
+## --- chains looping along the cdr --------------------------------------------
+r := #(1, 2, 3)
+(core.cdr (core.cdr r)):setCdr r
+is (sprintf "%O" r) "#(1, 2, 3 . #<CYCLE>)" "a ring prints each cell once"
+
+r2 := #(0, 1, 2, 3)
+(core.cdr (core.cdr (core.cdr r2))):setCdr (core.cdr r2)
+is (sprintf "%O" r2) "#(0, 1, 2, 3 . #<CYCLE>)" "...and so does a chain that loops back into its middle"
+
+s := #(9)
+s:setCdr s
+is (sprintf "%O" s) "#(9 . #<CYCLE>)" "...and a cell whose cdr is itself"
+
+is (sprintf "%J" r) "[1,2,3,#<CYCLE>]" "the JSON form marks the loop too"
+
+## --- data containing itself ---------------------------------------------------
+k := #(1)
+k:setCar k
+is (sprintf "%O" k) "#(#<CYCLE>)" "a cell whose car is itself"
+
+a := #[1, 2]
+core.object-at-put a 1 a
+is (sprintf "%O" a) "#[1, #<CYCLE>]" "an array that holds itself"
+
+d := #{1: 2}
+d:atPut 1 d
+is (sprintf "%O" d) "#{1: #<CYCLE>}" "a dictionary that holds itself"
+
+l := #l[1, 2]
+l:add l
+is (sprintf "%O" l) "#l[1, 2, #<CYCLE>]" "a List that holds itself"
+
+## the third element is the second cell, whose cdr is the cell being printed
+m := #(1, 2, 3)
+(core.cdr (core.cdr m)):setCar (core.cdr m)
+is (sprintf "%O" m) "#(1, 2, #(2 . #<CYCLE>))" "a car that points back into the chain"
+
+## --- shared but not cyclic ----------------------------------------------------
+## the same object twice is not a loop. it prints in full each time
+is (sprintf "%O" #[a, a]) "#[#[1, #<CYCLE>], #[1, #<CYCLE>]]" "the same array twice prints twice"
+p := #(1, 2)
+is (sprintf "%O" #[p, p]) "#[#(1, 2), #(1, 2)]" "...and so does the same chain"
+is (sprintf "%O" #(1, #(2, 3), 4 . 5)) "#(1, #(2, 3), 4 . 5)" "a dotted chain prints as before"
+
+## --- long and deep data ------------------------------------------------------
+n := 200000
+big := (core.object-new Array n)
+i := 0
+while (< i n) { core.object-at-put big i i; i := (+ i 1) }
+l1 := #(...big)
+is ((sprintf "%O" l1):size) 1488891 "a chain of 200000 cells prints in full"
+
+nest := #[0]
+i := 0
+while (< i 5000) { nest := #[nest]; i := (+ i 1) }
+is ((sprintf "%O" nest):size) 15004 "an array nested 5000 deep prints in full"

@@ -1171,7 +1171,8 @@ done:
 static int equal_objs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mode, hak_oow_t depth)
 {
 	/* the pair that Brent's algorithm holds on to while following the last
-	 * slot, and how many steps the loop has gone since it was taken */
+	 * slot, how many steps to watch it for, and how many steps the loop has
+	 * gone since it was taken. see where the last slot is followed below */
 	hak_oop_t trcv = HAK_NULL, targ = HAK_NULL;
 	hak_oow_t power = 1, steps = 0;
 	int rtag;
@@ -1266,8 +1267,47 @@ next:
 					rcv = ((hak_oop_oop_t)rcv)->slot[size - 1];
 					arg = ((hak_oop_oop_t)arg)->slot[size - 1];
 
-					/* back at the pair taken earlier, with no difference found
-					 * on the way - the same pairs follow for ever */
+					/* Brent's cycle detection.
+					 *
+					 * this loop walks a path of pairs. a pair is the two
+					 * objects compared, (rcv, arg). the next pair is the last
+					 * slots of the two. it depends on nothing but the current
+					 * pair. so once a pair comes round a second time, the path
+					 * repeats from there for ever.
+					 *
+					 * checking each new pair against every pair seen before
+					 * would need room for all of them. Brent's algorithm holds
+					 * one pair only, (trcv, targ), and checks each new pair
+					 * against it. when 'steps' reaches 'power', the held pair
+					 * is replaced by the current one and 'power' doubles. the
+					 * 2nd, 4th, 8th, 16th pair and so on are held in turn. each
+					 * is watched for 2, 4, 8, 16 steps and so on - twice as
+					 * long as the one before it.
+					 *
+					 * say the path runs mu pairs before it enters a loop, and
+					 * the loop is lambda pairs long. a pair held on the loop
+					 * comes round again lambda steps after it is taken. the
+					 * check sees that if it watches for lambda steps or more.
+					 * both hold once 'power' is at least the larger of mu and
+					 * lambda, so the loop is found within about three times
+					 * mu + lambda steps. a path without a loop ends by itself,
+					 * at a difference or at a slot that is not an object to
+					 * follow.
+					 *
+					 * the two sides may loop with different lengths - a ring
+					 * of two cells against a ring of one. the pairs then
+					 * repeat with a period that is a multiple of both lengths,
+					 * and the same check finds it.
+					 *
+					 * when the held pair comes round, every pair from it back
+					 * to itself compared without a difference. otherwise the
+					 * comparison would have returned already. the pairs after
+					 * it are the same ones over again, so no difference can
+					 * ever turn up, and the two objects are equal.
+					 *
+					 * no object is allocated while comparing, so the garbage
+					 * collector can't move one. comparing the pointers of the
+					 * held pair stays valid for the whole walk. */
 					if (rcv == trcv && arg == targ) return 1;
 					if (steps == power)
 					{

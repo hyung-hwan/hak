@@ -49,6 +49,7 @@ struct print_stack_t
 	hak_oop_t obj2;
 	hak_oow_t idx;
 	hak_oow_t idx2;
+	hak_oop_t container; /* the object whose element is being printed */
 };
 
 static HAK_INLINE int push (hak_t* hak, print_stack_t* info)
@@ -77,6 +78,82 @@ static HAK_INLINE void pop (hak_t* hak, print_stack_t* info)
 	HAK_ASSERT(hak, hak->p.s.size > 0);
 	hak->p.s.size--;
 	*info = ((print_stack_t*)hak->p.s.ptr)[hak->p.s.size];
+}
+
+/* ------------------------------------------------------------------------ *
+ * CYCLIC DATA
+ *
+ * data can refer back to itself - an array holding itself, a cell whose car
+ * is the cell, a chain whose last cdr leads back into the chain. printing it
+ * used to go on for ever. it now prints #<CYCLE> where the data comes round
+ * again:
+ *
+ *   #[1, #<CYCLE>]          an array that holds itself
+ *   #(1, 2 . #<CYCLE>)      a chain whose tail leads back into it
+ *
+ * every entry on the printing stack records the container whose element is
+ * being printed. an object that is one of those containers already is not
+ * printed again - is_open() tells. a chain is different. its cells follow
+ * one another at the same level rather than nest, so a loop along the cdrs
+ * never puts a cell on the stack twice. count_chain_cells() finds such a loop
+ * before the chain is printed, and the chain stops after its last distinct
+ * cell.
+ *
+ * is_open() looks through the whole stack, so printing data nested n levels
+ * deep costs n steps per object.
+ * ------------------------------------------------------------------------ */
+
+static int is_open (hak_t* hak, hak_oop_t obj)
+{
+	hak_oow_t i;
+	print_stack_t* s = (print_stack_t*)hak->p.s.ptr;
+	for (i = 0; i < hak->p.s.size; i++)
+	{
+		if (s[i].container == obj) return 1;
+	}
+	return 0;
+}
+
+/* how many distinct cells a chain has if its cdrs loop back into it, or 0 if
+ * the chain ends. Brent's algorithm finds the length of the loop first, then
+ * where the loop starts */
+static hak_oow_t count_chain_cells (hak_t* hak, hak_oop_t head)
+{
+	hak_oop_t tortoise, hare;
+	hak_oow_t power, lam, mu, i;
+
+	power = lam = 1;
+	tortoise = head;
+	hare = HAK_CONS_CDR(head);
+	while (hare != tortoise)
+	{
+		if (!HAK_IS_CONS(hak, hare)) return 0; /* the chain ends */
+		if (power == lam)
+		{
+			tortoise = hare;
+			power <<= 1;
+			lam = 0;
+		}
+		hare = HAK_CONS_CDR(hare);
+		lam++;
+	}
+
+	tortoise = hare = head;
+	for (i = 0; i < lam; i++) hare = HAK_CONS_CDR(hare);
+	mu = 0;
+	while (tortoise != hare)
+	{
+		tortoise = HAK_CONS_CDR(tortoise);
+		hare = HAK_CONS_CDR(hare);
+		mu++;
+	}
+
+	return mu + lam;
+}
+
+static int print_cycle_tail (hak_t* hak, hak_fmtout_t* fmtout, int json)
+{
+	return hak_bfmt_out(hak, fmtout, (json? ",#<CYCLE>": " . #<CYCLE>"));
 }
 
 enum
@@ -473,6 +550,13 @@ static int fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj, hak_oow_
 	json = !!(fmtout->mask & HAK_LOG_PREFER_JSON);
 
 next:
+	if (HAK_OOP_IS_POINTER(obj) && is_open(hak, obj))
+	{
+		/* the object is being printed already - it contains itself */
+		if (hak_bfmt_out(hak, fmtout, "#<CYCLE>") <= -1) return -1;
+		goto done;
+	}
+
 	_class = (hak_oop_class_t)HAK_CLASSOF(hak, obj);
 	brand = HAK_OOP_TO_SMOOI(_class->ibrand);
 	switch (brand)
@@ -691,6 +775,7 @@ next:
 		case HAK_BRAND_CONS:
 		{
 			int concode;
+			hak_oow_t ncells; /* distinct cells left if the chain loops. HAK_TYPE_MAX otherwise */
 
 			/* this part is to print a linked list of cells. JSON has no list
 			 * other than the array, so a list prints as one - #(1, 2, 3) is
@@ -702,6 +787,8 @@ next:
 			concode = HAK_OBJ_GET_FLAGS_CONCODE(obj);
 			if (hak_bfmt_out(hak, fmtout, opening_parens[json? HAK_CONCODE_QLIST: concode][json]) <= -1) return -1;
 			cur = obj;
+			ncells = count_chain_cells(hak, cur);
+			if (ncells == 0) ncells = HAK_TYPE_MAX(hak_oow_t);
 
 			/* TODO: for ALIST, print := after the first element */
 			do
@@ -713,6 +800,8 @@ next:
 				ps.type = PRINT_STACK_CONS;
 				ps.obj = HAK_CONS_CDR(cur);
 				ps.idx = concode; /* this is not an index but use this field to restore concode */
+				ps.idx2 = (ncells == HAK_TYPE_MAX(hak_oow_t))? ncells: (ncells - 1);
+				ps.container = cur;
 				x = push(hak, &ps);
 				if (x <= -1) return -1;
 
@@ -727,6 +816,7 @@ next:
 				HAK_ASSERT(hak, ps.type == PRINT_STACK_CONS);
 				cur = ps.obj; /* Get back the CDR pushed */
 				concode = ps.idx; /* restore the concode */
+				ncells = ps.idx2;
 				if (HAK_IS_NIL(hak,cur))
 				{
 					/* The CDR part points to a NIL object, which
@@ -750,6 +840,14 @@ next:
 					/* Make a jump to 'next' to print the CDR part */
 					obj = cur;
 					goto next;
+				}
+
+				if (ncells == 0 || is_open(hak, cur))
+				{
+					/* the cdr leads back to a cell printed already - of this
+					 * chain or of one that contains it */
+					if (print_cycle_tail(hak, fmtout, json) <= -1) return -1;
+					break;
 				}
 
 				/* The CDR part points to a pair. proceed to it. a list that
@@ -792,6 +890,7 @@ next:
 					HAK_ASSERT(hak, ps.type == PRINT_STACK_ARRAY);
 					ps.obj = obj;
 				}
+				ps.container = obj;
 
 				x = push(hak, &ps);
 				if (x <= -1) return -1;
@@ -842,6 +941,7 @@ next:
 				ps.idx = ividx + 1;
 				if (ps.idx >= nslots) ps.type = PRINT_STACK_INTERVAL_END;
 				else ps.obj = obj;
+				ps.container = obj;
 
 				x = push(hak, &ps);
 				if (x <= -1) return -1;
@@ -872,7 +972,8 @@ next:
 		{
 			/* #l[1, 2, 3] - the elements are the cars of the chain the
 			 * List holds. the chain is proper, so no tail is printed */
-			hak_oop_t cell;
+			hak_oop_t cell, lst;
+			hak_oow_t ncells; /* as in the chain above */
 
 			if (hak_bfmt_out(hak, fmtout, opening_parens[HAK_CONCODE_LIST][json]) <= -1) return -1;
 
@@ -882,6 +983,9 @@ next:
 				if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_LIST][json]) <= -1) return -1;
 				break;
 			}
+			lst = obj;
+			ncells = count_chain_cells(hak, cell);
+			if (ncells == 0) ncells = HAK_TYPE_MAX(hak_oow_t);
 
 			do
 			{
@@ -898,6 +1002,9 @@ next:
 				{
 					ps.type = PRINT_STACK_LIST_END;
 				}
+				ps.idx2 = (ncells == HAK_TYPE_MAX(hak_oow_t))? ncells: (ncells - 1);
+				ps.obj2 = lst;
+				ps.container = lst;
 				x = push(hak, &ps);
 				if (x <= -1) return -1;
 
@@ -907,6 +1014,15 @@ next:
 			resume_list:
 				HAK_ASSERT(hak, ps.type == PRINT_STACK_LIST);
 				cell = ps.obj;
+				ncells = ps.idx2;
+				lst = ps.obj2;
+				if (ncells == 0 || is_open(hak, cell))
+				{
+					/* the chain of the List loops back */
+					if (print_cycle_tail(hak, fmtout, json) <= -1) return -1;
+					if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_LIST][json]) <= -1) return -1;
+					break;
+				}
 				if (hak_bfmt_out(hak, fmtout, breakers[1][json]) <= -1) return -1;
 			}
 			while (1);
@@ -965,6 +1081,7 @@ next:
 			buctally = 0;
 			ps.type = PRINT_STACK_DIC;
 			ps.obj2 = (hak_oop_t)dic;
+			ps.container = (hak_oop_t)dic;
 
 			do
 			{
