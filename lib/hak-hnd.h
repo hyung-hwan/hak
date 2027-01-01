@@ -139,7 +139,7 @@ struct hak_hnd_t
 
 	/* id of the node that owns this one, or -1. closing an owner closes
 	 * everything it owns. */
-	hak_ooi_t      owner;
+	hak_ooi_t      owner_id;
 
 	union
 	{
@@ -177,18 +177,6 @@ extern "C" {
 #endif
 
 /* ========================================================================= */
-/* TABLE LIFECYCLE - called by hak_init()/hak_fini(), not by modules         */
-/* ========================================================================= */
-
-int  hak_inithndtab (hak_t* hak);
-
-/**
- * Closes every handle still open and frees the table. Handles that outlive
- * the hak instance would otherwise leak descriptors and child processes.
- */
-void hak_finihndtab (hak_t* hak);
-
-/* ========================================================================= */
 /* CREATION                                                                  */
 /* ========================================================================= */
 
@@ -207,7 +195,7 @@ void hak_finihndtab (hak_t* hak);
  *
  * \return node pointer on success, #HAK_NULL on failure
  */
-hak_hnd_t* hak_wrapfd (
+HAK_EXPORT hak_hnd_t* hak_wrapfd (
 	hak_t*         hak,
 	int            fd,
 	hak_hnd_type_t type_hint,
@@ -223,7 +211,7 @@ hak_hnd_t* hak_wrapfd (
  * #HAK_NULL means the pointer is owned elsewhere and this node must not
  * release it.
  */
-hak_hnd_t* hak_wrapptr (
+HAK_EXPORT hak_hnd_t* hak_wrapptr (
 	hak_t*         hak,
 	void*          ptr,
 	hak_hnd_type_t type,
@@ -239,7 +227,7 @@ hak_hnd_t* hak_wrapptr (
  *
  * Pass #HAK_HND_OPEN_KEEPOPEN for anything the handle table must not close.
  */
-hak_hnd_t* hak_wrapfd_once (
+HAK_EXPORT hak_hnd_t* hak_wrapfd_once (
 	hak_t*         hak,
 	int            fd,
 	hak_hnd_type_t type_hint,
@@ -248,8 +236,15 @@ hak_hnd_t* hak_wrapfd_once (
 
 /**
  * Makes \a hnd owned by \a owner, so that closing \a owner closes \a hnd too.
+ * Pass #HAK_NULL for \a owner to make \a hnd owned by nothing.
+ *
+ * Fails if \a owner is \a hnd or is owned by \a hnd, directly or further up,
+ * because hak_closehnd() would then close the two in a loop. On failure the
+ * ownership of \a hnd is left as it was.
+ *
+ * \return 0 on success, -1 on failure with the hak error set
  */
-void hak_ownhnd (
+HAK_EXPORT int hak_ownhnd (
 	hak_t*     hak,
 	hak_hnd_t* hnd,
 	hak_hnd_t* owner
@@ -265,7 +260,7 @@ void hak_ownhnd (
  * is out of range, refers to no live node, or refers to a node of the wrong
  * kind - so a caller can simply return HAK_PF_FAILURE.
  */
-hak_hnd_t* hak_gethnd (
+HAK_EXPORT hak_hnd_t* hak_gethnd (
 	hak_t*     hak,
 	hak_ooi_t  id,
 	int        acceptable_types
@@ -275,7 +270,7 @@ hak_hnd_t* hak_gethnd (
  * Like hak_gethnd() but takes the id as an object, which is what a primitive
  * has at hand. Rejects anything that is not a small integer.
  */
-hak_hnd_t* hak_gethndwithoop (
+HAK_EXPORT hak_hnd_t* hak_gethndwithoop (
 	hak_t*     hak,
 	hak_oop_t  id,
 	int        acceptable_types
@@ -294,7 +289,7 @@ hak_hnd_t* hak_gethndwithoop (
  * \return 0 on success, -1 if the underlying close failed (the node is
  *         released either way)
  */
-int hak_closehnd (
+HAK_EXPORT int hak_closehnd (
 	hak_t*     hak,
 	hak_hnd_t* hnd
 );
@@ -313,7 +308,7 @@ int hak_closehnd (
  *
  * \return 0 on success, -1 on failure
  */
-int hak_bindhnd (
+HAK_EXPORT int hak_bindhnd (
 	hak_t*                  hak,
 	hak_hnd_t*              hnd,
 	hak_oop_semaphore_t     sem,
@@ -324,14 +319,14 @@ int hak_bindhnd (
 /* I/O                                                                       */
 /* ========================================================================= */
 
-hak_ooi_t hak_readhnd (
+HAK_EXPORT hak_ooi_t hak_readhnd (
 	hak_t*     hak,
 	hak_hnd_t* hnd,
 	void*      buf,
 	hak_oow_t  len
 );
 
-hak_ooi_t hak_writehnd (
+HAK_EXPORT hak_ooi_t hak_writehnd (
 	hak_t*      hak,
 	hak_hnd_t*  hnd,
 	const void* buf,

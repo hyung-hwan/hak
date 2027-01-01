@@ -162,8 +162,6 @@ static hak_hnd_t* alloc_node (hak_t* hak)
 	{
 		hak_ooi_t id;
 
-		/* NOTE: the condition is >=, not <=. hawk's idmap-imp.h uses <=,
-		 * which reallocates on every single node creation. */
 		if (tab->map.high >= tab->map.capa)
 		{
 			hak_ooi_t newcapa, inc;
@@ -205,7 +203,7 @@ static hak_hnd_t* alloc_node (hak_t* hak)
 	tab->map.tab[node->id] = node;
 	chain_to_used(tab, node);
 
-	node->owner = -1;
+	node->owner_id = -1;
 	return node;
 }
 
@@ -219,7 +217,7 @@ static void free_node (hak_t* hak, hak_hnd_t* node)
 
 	node->type = 0;
 	node->flags = 0;
-	node->owner = -1;
+	node->owner_id = -1;
 	node->u.ptr = HAK_NULL;
 	node->dtor = HAK_NULL;
 
@@ -231,7 +229,8 @@ static void free_node (hak_t* hak, hak_hnd_t* node)
 	}
 	else
 	{
-		node->id = id; /* keep the id for reuse */
+		/* node->id stays as it is. alloc_node() reuses it. */
+		HAK_ASSERT(hak, node->id == id);
 		chain_to_free(tab, node);
 	}
 }
@@ -497,10 +496,30 @@ hak_hnd_t* hak_wrapfd_once (hak_t* hak, int fd, hak_hnd_type_t type_hint, int fl
 	return hak_wrapfd(hak, fd, type_hint, flags);
 }
 
-void hak_ownhnd (hak_t* hak, hak_hnd_t* hnd, hak_hnd_t* owner)
+int hak_ownhnd (hak_t* hak, hak_hnd_t* hnd, hak_hnd_t* owner)
 {
-	HAK_ASSERT(hak, hnd != owner);
-	hnd->owner = owner? owner->id: -1;
+	if (owner)
+	{
+		hak_hndtab_t* tab = hak->hndtab;
+		hak_hnd_t* p;
+
+		/* refuse a link that would close a loop. hak_closehnd() closes what a
+		 * node owns before the node itself, so a loop would recurse without
+		 * end. every link is checked here, so the existing links never form
+		 * a loop and walking up from owner always ends at a node with no
+		 * owner. starting at owner itself also refuses hnd == owner. */
+		for (p = owner; p; p = (p->owner_id >= 0)? tab->map.tab[p->owner_id]: HAK_NULL)
+		{
+			if (p == hnd)
+			{
+				hak_seterrbfmt(hak, HAK_EINVAL, "ownership loop - handle %zd cannot be owned by handle %zd", hnd->id, owner->id);
+				return -1;
+			}
+		}
+	}
+
+	hnd->owner_id = owner? owner->id: -1;
+	return 0;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -550,7 +569,7 @@ int hak_closehnd (hak_t* hak, hak_hnd_t* hnd)
 	for (p = tab->used.next; p != &tab->used; p = next)
 	{
 		next = p->next;
-		if (p != hnd && p->owner == id) hak_closehnd(hak, p);
+		if (p != hnd && p->owner_id == id) hak_closehnd(hak, p);
 	}
 
 	/* 2. drop any multiplexer registration while the handle is still valid.

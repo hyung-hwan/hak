@@ -2607,8 +2607,22 @@ hak_pfrc_t hak_pf_putb (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_putc (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_puts (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 
+
 /* ========================================================================= */
-/* std.c                                                                    */
+/* hnd.c                                                                     */
+/* ========================================================================= */
+
+/* TABLE LIFECYCLE - called by hak_init()/hak_fini(), not by modules */
+int  hak_inithndtab (hak_t* hak);
+
+/**
+ * Closes every handle still open and frees the table. Handles that outlive
+ * the hak instance would otherwise leak descriptors and child processes.
+ */
+void hak_finihndtab (hak_t* hak);
+
+/* ========================================================================= */
+/* std.c                                                                     */
 /* ========================================================================= */
 hak_errnum_t hak_syserrstrb (hak_t* hak, int syserr_type, int syserr_code, hak_bch_t* buf, hak_oow_t len);
 

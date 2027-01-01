@@ -583,7 +583,7 @@ static void stream_dtor (hak_t* hak, hak_hnd_t* hnd)
 
 	/* the owner is still alive here: hak_closehnd() closes what a node owns
 	 * before closing the node itself */
-	ph = hak_gethnd(hak, hnd->owner, HAK_HND_TYPE_PROC);
+	ph = hak_gethnd(hak, hnd->owner_id, HAK_HND_TYPE_PROC);
 	if (ph)
 	{
 		hak_pio_t* pio = (hak_pio_t*)ph->u.ptr;
@@ -612,7 +612,14 @@ static hak_hnd_t* wrap_stream (hak_t* hak, hak_pio_t* pio, hak_pio_hid_t hid, ha
 	h = hak_wrapfd(hak, (int)hak_pio_gethnd(pio, hid), HAK_HND_TYPE_PIPE, 0);
 	if (HAK_UNLIKELY(!h)) return HAK_NULL;
 
-	hak_ownhnd(hak, h, owner);
+	if (hak_ownhnd(hak, h, owner) <= -1)
+	{
+		/* the descriptor is still pio's, and pio closes it when the owner
+		 * goes. drop the node only, so that it is not closed twice. */
+		h->flags |= HAK_HND_FLAG_KEEPOPEN;
+		hak_closehnd(hak, h);
+		return HAK_NULL;
+	}
 	h->dtor = stream_dtor;
 	return h;
 }
@@ -713,7 +720,14 @@ static hak_pfrc_t pf_sys_popen (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 				close(xfd);
 				goto oops;
 			}
-			hak_ownhnd(hak, xh, ph);
+			if (hak_ownhnd(hak, xh, ph) <= -1)
+			{
+				/* the node holds the descriptor now, so closing the node
+				 * closes it too */
+				hak_closehnd(hak, xh);
+				xh = HAK_NULL;
+				goto oops;
+			}
 		}
 		/* a failure here is not fatal: an older kernel simply means no exit
 		 * handle, and the caller polls sys.pwait instead. */
@@ -734,7 +748,14 @@ static hak_pfrc_t pf_sys_popen (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 				close(xfd);
 				goto oops;
 			}
-			hak_ownhnd(hak, xh, ph);
+			if (hak_ownhnd(hak, xh, ph) <= -1)
+			{
+				/* the node holds the descriptor now, so closing the node
+				 * closes it too */
+				hak_closehnd(hak, xh);
+				xh = HAK_NULL;
+				goto oops;
+			}
 		}
 	}
 #endif
