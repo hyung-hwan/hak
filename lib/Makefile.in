@@ -102,8 +102,7 @@ host_triplet = @host@
 @WIN32_TRUE@	poll-msw.c \
 @WIN32_TRUE@	poll-msw.h
 
-@ENABLE_STATIC_MODULE_TRUE@am__append_8 = ../mod/libhak-core.la \
-@ENABLE_STATIC_MODULE_TRUE@	../mod/libhak-dic.la \
+@ENABLE_STATIC_MODULE_TRUE@am__append_8 = ../mod/libhak-dic.la \
 @ENABLE_STATIC_MODULE_TRUE@	../mod/libhak-sys.la
 @ENABLE_HAKX_TRUE@am__append_9 = libhakx.la
 @ENABLE_HAKX_TRUE@am__append_10 = hak-x.h hak-tmr.h hak-json.h
@@ -164,8 +163,10 @@ am__libhak_la_SOURCES_DIST = hak-prv.h bigint.c chr.c cmgr.c cnode.c \
 	gc.c hak.c heap.c hnd.c htb.c mb8.c number.c obj.c opt-impl.h \
 	opt.c pio.c poll-prv.h prim.c print.c rbt.c read.c sha256.c \
 	std.c str.c sym.c uch-case.h uch-prop.h utf16.c utf8.c utl.c \
-	xchg.c xma.c poll-msw.c poll-msw.h
+	xchg.c xma.c poll-msw.c poll-msw.h ../mod/core.c \
+	../mod/_core.h
 @WIN32_TRUE@am__objects_1 = libhak_la-poll-msw.lo
+am__dirstamp = $(am__leading_dot)dirstamp
 am_libhak_la_OBJECTS = libhak_la-bigint.lo libhak_la-chr.lo \
 	libhak_la-cmgr.lo libhak_la-cnode.lo libhak_la-comp.lo \
 	libhak_la-debug.lo libhak_la-decode.lo libhak_la-dic.lo \
@@ -177,7 +178,8 @@ am_libhak_la_OBJECTS = libhak_la-bigint.lo libhak_la-chr.lo \
 	libhak_la-rbt.lo libhak_la-read.lo libhak_la-sha256.lo \
 	libhak_la-std.lo libhak_la-str.lo libhak_la-sym.lo \
 	libhak_la-utf16.lo libhak_la-utf8.lo libhak_la-utl.lo \
-	libhak_la-xchg.lo libhak_la-xma.lo $(am__objects_1)
+	libhak_la-xchg.lo libhak_la-xma.lo $(am__objects_1) \
+	../mod/libhak_la-core.lo
 libhak_la_OBJECTS = $(am_libhak_la_OBJECTS)
 AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
@@ -215,10 +217,10 @@ am__v_at_1 =
 DEFAULT_INCLUDES = 
 depcomp = $(SHELL) $(top_srcdir)/ac/depcomp
 am__maybe_remake_depfiles = depfiles
-am__depfiles_remade = ./$(DEPDIR)/libhak_la-bigint.Plo \
-	./$(DEPDIR)/libhak_la-chr.Plo ./$(DEPDIR)/libhak_la-cmgr.Plo \
-	./$(DEPDIR)/libhak_la-cnode.Plo ./$(DEPDIR)/libhak_la-comp.Plo \
-	./$(DEPDIR)/libhak_la-debug.Plo \
+am__depfiles_remade = ../mod/$(DEPDIR)/libhak_la-core.Plo \
+	./$(DEPDIR)/libhak_la-bigint.Plo ./$(DEPDIR)/libhak_la-chr.Plo \
+	./$(DEPDIR)/libhak_la-cmgr.Plo ./$(DEPDIR)/libhak_la-cnode.Plo \
+	./$(DEPDIR)/libhak_la-comp.Plo ./$(DEPDIR)/libhak_la-debug.Plo \
 	./$(DEPDIR)/libhak_la-decode.Plo ./$(DEPDIR)/libhak_la-dic.Plo \
 	./$(DEPDIR)/libhak_la-err.Plo ./$(DEPDIR)/libhak_la-exec.Plo \
 	./$(DEPDIR)/libhak_la-fmt.Plo ./$(DEPDIR)/libhak_la-gc.Plo \
@@ -467,12 +469,17 @@ pkginclude_HEADERS = hak.h hak-chr.h hak-cmgr.h hak-cmn.h hak-fmt.h \
 	hak-rbt.h hak-sha256.h hak-str.h hak-upac.h hak-utl.h \
 	hak-xma.h $(am__append_10)
 pkglib_LTLIBRARIES = libhak.la $(am__append_9)
+
+# the core module calls functions private to libhak - the hak_pf_xxx
+# primitives in prim.c among them. a separate shared object could not
+# link to them where only exported symbols are visible, so core is always
+# compiled into libhak regardless of --enable-static-module.
 libhak_la_SOURCES = hak-prv.h bigint.c chr.c cmgr.c cnode.c comp.c \
 	debug.c decode.c dic.c err.c exec.c fmt-imp.h fmt.c gc.c hak.c \
 	heap.c hnd.c htb.c mb8.c number.c obj.c opt-impl.h opt.c pio.c \
 	poll-prv.h prim.c print.c rbt.c read.c sha256.c std.c str.c \
 	sym.c uch-case.h uch-prop.h utf16.c utf8.c utl.c xchg.c xma.c \
-	$(am__append_7)
+	$(am__append_7) ../mod/core.c ../mod/_core.h
 
 # OpenVMS is built with vms/build.com rather than through configure, so
 # poll-vms.c is never compiled here. It still has to ship in the tarball.
@@ -581,6 +588,14 @@ clean-pkglibLTLIBRARIES:
 	      sort -u`; \
 	echo rm -f $${locs}; \
 	$(am__rm_f) $${locs}
+../mod/$(am__dirstamp):
+	@$(MKDIR_P) ../mod
+	@: >>../mod/$(am__dirstamp)
+../mod/$(DEPDIR)/$(am__dirstamp):
+	@$(MKDIR_P) ../mod/$(DEPDIR)
+	@: >>../mod/$(DEPDIR)/$(am__dirstamp)
+../mod/libhak_la-core.lo: ../mod/$(am__dirstamp) \
+	../mod/$(DEPDIR)/$(am__dirstamp)
 
 libhak.la: $(libhak_la_OBJECTS) $(libhak_la_DEPENDENCIES) $(EXTRA_libhak_la_DEPENDENCIES) 
 	$(AM_V_CCLD)$(libhak_la_LINK) -rpath $(pkglibdir) $(libhak_la_OBJECTS) $(libhak_la_LIBADD) $(LIBS)
@@ -590,10 +605,13 @@ libhakx.la: $(libhakx_la_OBJECTS) $(libhakx_la_DEPENDENCIES) $(EXTRA_libhakx_la_
 
 mostlyclean-compile:
 	-rm -f *.$(OBJEXT)
+	-rm -f ../mod/*.$(OBJEXT)
+	-rm -f ../mod/*.lo
 
 distclean-compile:
 	-rm -f *.tab.c
 
+@AMDEP_TRUE@@am__include@ @am__quote@../mod/$(DEPDIR)/libhak_la-core.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhak_la-bigint.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhak_la-chr.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhak_la-cmgr.Plo@am__quote@ # am--include-marker
@@ -912,6 +930,13 @@ libhak_la-poll-msw.lo: poll-msw.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhak_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libhak_la-poll-msw.lo `test -f 'poll-msw.c' || echo '$(srcdir)/'`poll-msw.c
 
+../mod/libhak_la-core.lo: ../mod/core.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhak_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT ../mod/libhak_la-core.lo -MD -MP -MF ../mod/$(DEPDIR)/libhak_la-core.Tpo -c -o ../mod/libhak_la-core.lo `test -f '../mod/core.c' || echo '$(srcdir)/'`../mod/core.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) ../mod/$(DEPDIR)/libhak_la-core.Tpo ../mod/$(DEPDIR)/libhak_la-core.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='../mod/core.c' object='../mod/libhak_la-core.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhak_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o ../mod/libhak_la-core.lo `test -f '../mod/core.c' || echo '$(srcdir)/'`../mod/core.c
+
 libhakx_la-json.lo: json.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhakx_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libhakx_la-json.lo -MD -MP -MF $(DEPDIR)/libhakx_la-json.Tpo -c -o libhakx_la-json.lo `test -f 'json.c' || echo '$(srcdir)/'`json.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libhakx_la-json.Tpo $(DEPDIR)/libhakx_la-json.Plo
@@ -966,6 +991,7 @@ mostlyclean-libtool:
 
 clean-libtool:
 	-rm -rf .libs _libs
+	-rm -rf ../mod/.libs ../mod/_libs
 install-pkgincludeHEADERS: $(pkginclude_HEADERS)
 	@$(NORMAL_INSTALL)
 	@list='$(pkginclude_HEADERS)'; test -n "$(pkgincludedir)" || list=; \
@@ -1106,6 +1132,8 @@ clean-generic:
 distclean-generic:
 	-$(am__rm_f) $(CONFIG_CLEAN_FILES)
 	-test . = "$(srcdir)" || $(am__rm_f) $(CONFIG_CLEAN_VPATH_FILES)
+	-$(am__rm_f) ../mod/$(DEPDIR)/$(am__dirstamp)
+	-$(am__rm_f) ../mod/$(am__dirstamp)
 
 maintainer-clean-generic:
 	@echo "This command is intended for maintainers to use"
@@ -1116,6 +1144,7 @@ clean-am: clean-generic clean-libtool clean-pkglibLTLIBRARIES \
 	mostlyclean-am
 
 distclean: distclean-am
+	-rm -f ../mod/$(DEPDIR)/libhak_la-core.Plo
 	-rm -f ./$(DEPDIR)/libhak_la-bigint.Plo
 	-rm -f ./$(DEPDIR)/libhak_la-chr.Plo
 	-rm -f ./$(DEPDIR)/libhak_la-cmgr.Plo
@@ -1204,6 +1233,7 @@ install-ps-am:
 installcheck-am:
 
 maintainer-clean: maintainer-clean-am
+	-rm -f ../mod/$(DEPDIR)/libhak_la-core.Plo
 	-rm -f ./$(DEPDIR)/libhak_la-bigint.Plo
 	-rm -f ./$(DEPDIR)/libhak_la-chr.Plo
 	-rm -f ./$(DEPDIR)/libhak_la-cmgr.Plo

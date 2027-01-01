@@ -117,6 +117,14 @@ libhak_la_SOURCES += \
 	poll-msw.h
 endif
 
+# the core module calls functions private to libhak - the hak_pf_xxx
+# primitives in prim.c among them. a separate shared object could not
+# link to them where only exported symbols are visible, so core is always
+# compiled into libhak regardless of --enable-static-module.
+libhak_la_SOURCES += \
+	../mod/core.c \
+	../mod/_core.h
+
 # OpenVMS is built with vms/build.com rather than through configure, so
 # poll-vms.c is never compiled here. It still has to ship in the tarball.
 EXTRA_DIST = \
@@ -128,7 +136,6 @@ libhak_la_LDFLAGS = $(LDFLAGS_LIB_COMMON)
 libhak_la_LIBADD = $(LIBADD_LIB_COMMON)
 
 if ENABLE_STATIC_MODULE
-libhak_la_LIBADD += ../mod/libhak-core.la
 libhak_la_LIBADD += ../mod/libhak-dic.la
 libhak_la_LIBADD += ../mod/libhak-sys.la
 endif

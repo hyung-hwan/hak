@@ -898,16 +898,22 @@ void hak_freemem (hak_t* hak, void* ptr)
 #define MOD_PREFIX "hak_mod_"
 #define MOD_PREFIX_LEN 8
 
-#if defined(HAK_ENABLE_STATIC_MODULE)
-
+/* core is always compiled into libhak - see lib/Makefile.am. dic and sys
+ * join it only with --enable-static-module. */
 #if defined(__VMS)
 #include "[-.mod]_core.h"
+#else
+#include "../mod/_core.h"
+#endif
+
+#if defined(HAK_ENABLE_STATIC_MODULE)
+#if defined(__VMS)
 #include "[-.mod]_dic.h"
 #include "[-.mod]_sys.h"
 #else
-#include "../mod/_core.h"
 #include "../mod/_dic.h"
 #include "../mod/_sys.h"
+#endif
 #endif
 
 static struct
@@ -918,10 +924,11 @@ static struct
 static_modtab[] =
 {
 	{ "core",     hak_mod_core },
+#if defined(HAK_ENABLE_STATIC_MODULE)
 	{ "dic",      hak_mod_dic },
 	{ "sys",      hak_mod_sys }
-};
 #endif
+};
 
 int hak_addstaticmodwithbcstr (hak_t* hak, const hak_bch_t* name, hak_mod_load_t load)
 {
@@ -992,9 +999,7 @@ hak_mod_data_t* hak_openmod (hak_t* hak, const hak_ooch_t* name, hak_oow_t namel
 	hak_mod_data_t md;
 	hak_mod_load_t load = HAK_NULL;
 	int symmiss = 0;
-#if defined(HAK_ENABLE_STATIC_MODULE)
 	int n;
-#endif
 
 	/* maximum module name length is HAK_MOD_NAME_LEN_MAX.
 	 *   MOD_PREFIX_LEN for MOD_PREFIX
@@ -1018,8 +1023,8 @@ hak_mod_data_t* hak_openmod (hak_t* hak, const hak_ooch_t* name, hak_oow_t namel
 	hak_copy_oochars(&buf[MOD_PREFIX_LEN], name, namelen);
 	buf[MOD_PREFIX_LEN + namelen] = '\0';
 
-#if defined(HAK_ENABLE_STATIC_MODULE)
-	/* attempt to find a statically linked module */
+	/* attempt to find a statically linked module. the table always holds
+	 * core, so this runs with or without HAK_ENABLE_STATIC_MODULE. */
 
 	/* TODO: binary search ... */
 	for (n = 0; n < HAK_COUNTOF(static_modtab); n++)
@@ -1077,7 +1082,6 @@ hak_mod_data_t* hak_openmod (hak_t* hak, const hak_ooch_t* name, hak_oow_t namel
 		return HAK_NULL;
 	#endif
 	}
-#endif
 
 #if !defined(HAK_ENABLE_DYNAMIC_MODULE)
 	HAK_DEBUG2(hak, "Cannot open module [%.*js] - module loading disabled\n", namelen, name);

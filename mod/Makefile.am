@@ -10,6 +10,9 @@ CPPFLAGS_COMMON = \
 
 CFLAGS_COMMON = 
 
+# core.c is not built here. it needs functions private to libhak, so it is
+# always compiled into libhak itself. see lib/Makefile.am.
+
 if ENABLE_STATIC_MODULE
 
 ##################################################
@@ -20,7 +23,6 @@ LIBADD_COMMON =
 
 noinst_LTLIBRARIES =
 
-noinst_LTLIBRARIES += libhak-core.la
 noinst_LTLIBRARIES += libhak-dic.la
 noinst_LTLIBRARIES += libhak-sys.la
 
@@ -35,17 +37,10 @@ LIBADD_COMMON = -lhak
 pkgmodexecdir = $(libdir)
 pkgmodexec_LTLIBRARIES =
 
-pkgmodexec_LTLIBRARIES += libhak-core.la
 pkgmodexec_LTLIBRARIES += libhak-dic.la 
 pkgmodexec_LTLIBRARIES += libhak-sys.la 
 
 endif
-
-libhak_core_la_SOURCES = core.c _core.h
-libhak_core_la_CPPFLAGS = $(CPPFLAGS_COMMON)
-libhak_core_la_CFLAGS = $(CFLAGS_COMMON)
-libhak_core_la_LDFLAGS = $(LDFLAGS_COMMON)
-libhak_core_la_LIBADD = $(LIBADD_COMMON)
 
 libhak_dic_la_SOURCES = dic.c _dic.h
 libhak_dic_la_CPPFLAGS = $(CPPFLAGS_COMMON)
