@@ -39,17 +39,19 @@
  * method dictionary, and that is not guarded itself. the superclass walk makes
  * a subclass of Semaphore as safe as a Semaphore without asking the subclass
  * to repeat the attribute. */
-static int is_guarded (hak_t* hak, hak_oop_t obj)
+static int class_is_guarded (hak_t* hak, hak_oop_t c)
 {
-	hak_oop_t c;
-
-	if (!HAK_OOP_IS_POINTER(obj)) return 0;
-	for (c = HAK_CLASSOF(hak, obj); c != hak->_nil; c = ((hak_oop_class_t)c)->superclass)
+	for (; c != hak->_nil; c = ((hak_oop_class_t)c)->superclass)
 	{
 		hak_ooi_t selfspec = HAK_OOP_TO_SMOOI(((hak_oop_class_t)c)->selfspec);
 		if (HAK_CLASS_SELFSPEC_FLAGS(selfspec) & HAK_CLASS_SELFSPEC_FLAG_GUARDED) return 1;
 	}
 	return 0;
+}
+
+static int is_guarded (hak_t* hak, hak_oop_t obj)
+{
+	return HAK_OOP_IS_POINTER(obj) && class_is_guarded(hak, HAK_CLASSOF(hak, obj));
 }
 
 static hak_pfrc_t __object_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int span_fixed)
@@ -815,90 +817,121 @@ static hak_pfrc_t pf_core_encode_chars (hak_t* hak, hak_mod_t* mod, hak_ooi_t na
 	return HAK_PF_SUCCESS;
 }
 
-/* (core.object-slice obj pos len) -> a new object of the class of obj with the
- * len slots of obj from pos. it was called slice. */
+/* (core.object-slice obj pos len [class]) -> a new object of class with the len
+ * indexed slots of obj from position pos. it was called slice.
+ *
+ * it is strict like object-at and like smalltalk's copyFrom:to:. pos and len
+ * count over the indexed part only, as object-at does, and the range must lie
+ * within it. an empty range, pos up to the size and len 0, is allowed. the
+ * named instance variables of the new object are nil, as basicNew leaves them.
+ *
+ * class is the species of obj - the class of what is made from it. it is the
+ * class of obj if not given. IndexedCollection:slice passes (self:species), so
+ * that a slice of a Symbol is a String and not a Symbol nobody interned. the
+ * class must be indexed with the element type of obj, and neither #limited nor
+ * #guarded - a new Symbol, big integer or Process is not to be made this way. */
 static hak_pfrc_t pf_core_object_slice (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t src, slice, a1, a2;
-	hak_ooi_t size;
-	hak_ooi_t pos;
-	hak_ooi_t len;
-	hak_ooi_t i;
+	hak_oop_class_t src_class, dst_class;
+	hak_oow_t pos, len, flexi, sfix, dfix, i;
+	hak_ooi_t spec, selfspec;
 
 	src = HAK_STACK_GETARG(hak, nargs, 0);
 	a1 = HAK_STACK_GETARG(hak, nargs, 1);
 	a2 = HAK_STACK_GETARG(hak, nargs, 2);
 
-	if (!HAK_OOP_IS_POINTER(src))
-	{
-	unsliceable:
-		hak_seterrbfmt(hak, HAK_EINVAL, "source not sliceable - %O", src);
-		return HAK_PF_FAILURE;
-	}
-
-	/* a slice reads the slots of the source by position, and makes a new
-	 * object of the same class out of them - a second Process, say, that the
-	 * scheduler knows nothing of. see is_guarded() */
+	/* a slice reads the slots of the source by position - see is_guarded() */
 	if (is_guarded(hak, src))
 	{
-		hak_seterrbfmt(hak, HAK_EPERM, "source guarded - %O", src);
+		hak_seterrbfmt(hak, HAK_EPERM, "receiver guarded - %O", src);
 		return HAK_PF_FAILURE;
 	}
 
-	if (!HAK_OOP_IS_SMOOI(a1))
+	if (!HAK_OOP_IS_POINTER(src) || !HAK_OBJ_GET_FLAGS_FLEXI(src))
 	{
-		hak_seterrbfmt(hak, HAK_EINVAL, "position not numeric - %O", a1);
+		hak_seterrbfmt(hak, HAK_EINVAL, "receiver not indexable - %O", src);
 		return HAK_PF_FAILURE;
 	}
-	if (!HAK_OOP_IS_SMOOI(a2))
+
+	if (hak_inttooow_noseterr(hak, a1, &pos) <= 0)
 	{
-		hak_seterrbfmt(hak, HAK_EINVAL, "length not numeric - %O", a2);
+		hak_seterrbfmt(hak, HAK_EINVAL, "position not valid - %O", a1);
+		return HAK_PF_FAILURE;
+	}
+	if (hak_inttooow_noseterr(hak, a2, &len) <= 0)
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "length not valid - %O", a2);
 		return HAK_PF_FAILURE;
 	}
 
-	size = HAK_OBJ_GET_SIZE(src);
-	pos = HAK_OOP_TO_SMOOI(a1);
-	len = HAK_OOP_TO_SMOOI(a2);
+	src_class = (hak_oop_class_t)HAK_OBJ_GET_CLASS(src);
+	sfix = HAK_CLASS_SPEC_NAMED_INSTVARS(HAK_OOP_TO_SMOOI(src_class->spec));
+	flexi = HAK_OBJ_GET_SIZE(src) - sfix;
+	if (pos > flexi || len > flexi - pos)
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "position(%zu) and length(%zu) out of range - size %zu", pos, len, flexi);
+		return HAK_PF_FAILURE;
+	}
 
-	if (pos < 0) pos = 0;
-	else if (pos >= size) pos = size;
-	if (len >= size - pos) len = size - pos;
-	/* a length of its own can still be negative, and hak_instantiate() takes
-	 * an unsigned count - an unclamped -1 arrives there as 2^64-1 and comes
-	 * back as a complaint about flexi-fields rather than about the argument.
-	 * get_range_args() clamps the same way for decode-chars/encode-chars. */
-	if (len < 0) len = 0;
+	if (nargs >= 4)
+	{
+		hak_oop_t c = HAK_STACK_GETARG(hak, nargs, 3);
+		if (!HAK_IS_CLASS(hak, c))
+		{
+			hak_seterrbfmt(hak, HAK_EINVAL, "not a class - %O", c);
+			return HAK_PF_FAILURE;
+		}
+		dst_class = (hak_oop_class_t)c;
+	}
+	else dst_class = src_class;
 
-/* TODO: check if the object is an indexable object from the class spec... */
-	/* use HAK_OBJ_GET_CLASS() instead of HAK_CLASSOF() as we know it's an object */
-	slice = hak_instantiate(hak, (hak_oop_class_t)HAK_OBJ_GET_CLASS(src), HAK_NULL, len);
+	spec = HAK_OOP_TO_SMOOI(dst_class->spec);
+	selfspec = HAK_OOP_TO_SMOOI(dst_class->selfspec);
+	if ((HAK_CLASS_SELFSPEC_FLAGS(selfspec) & HAK_CLASS_SELFSPEC_FLAG_LIMITED) || class_is_guarded(hak, (hak_oop_t)dst_class))
+	{
+		/* #abc sliced into a Symbol, say. pass a class such as String */
+		hak_seterrbfmt(hak, HAK_EPERM, "class %O not to be instantiated by slicing", dst_class);
+		return HAK_PF_FAILURE;
+	}
+	if (!HAK_CLASS_SPEC_IS_INDEXED(spec) || HAK_CLASS_SPEC_INDEXED_TYPE(spec) != HAK_OBJ_GET_FLAGS_TYPE(src))
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "class %O not of the kind of %O", dst_class, src);
+		return HAK_PF_FAILURE;
+	}
+	dfix = HAK_CLASS_SPEC_NAMED_INSTVARS(spec);
+
+	slice = hak_instantiate(hak, dst_class, HAK_NULL, len);
 	if (HAK_UNLIKELY(!slice)) return HAK_PF_FAILURE;
+	src = HAK_STACK_GETARG(hak, nargs, 0); /* re-read - the gc may have run */
 
-/* OR if add by the number of fixed fields??? */
+	/* both indexed parts begin after the named instance variables, as the
+	 * positions of object-at do */
 	switch (HAK_OBJ_GET_FLAGS_TYPE(src))
 	{
 		case HAK_OBJ_TYPE_OOP:
-			for (i = 0; i < len; i++) HAK_OBJ_GET_OOP_VAL(slice, i) = HAK_OBJ_GET_OOP_VAL(src, pos + i);
+			for (i = 0; i < len; i++) HAK_OBJ_GET_OOP_VAL(slice, dfix + i) = HAK_OBJ_GET_OOP_VAL(src, sfix + pos + i);
 			break;
 
 		case HAK_OBJ_TYPE_CHAR:
-			for (i = 0; i < len; i++) HAK_OBJ_GET_CHAR_VAL(slice, i) = HAK_OBJ_GET_CHAR_VAL(src, pos + i);
+			for (i = 0; i < len; i++) HAK_OBJ_GET_CHAR_VAL(slice, dfix + i) = HAK_OBJ_GET_CHAR_VAL(src, sfix + pos + i);
 			break;
 
 		case HAK_OBJ_TYPE_BYTE:
-			for (i = 0; i < len; i++) HAK_OBJ_GET_BYTE_VAL(slice, i) = HAK_OBJ_GET_BYTE_VAL(src, pos + i);
+			for (i = 0; i < len; i++) HAK_OBJ_GET_BYTE_VAL(slice, dfix + i) = HAK_OBJ_GET_BYTE_VAL(src, sfix + pos + i);
 			break;
 
 		case HAK_OBJ_TYPE_HALFWORD:
-			for (i = 0; i < len; i++) HAK_OBJ_GET_HALFWORD_VAL(slice, i) = HAK_OBJ_GET_HALFWORD_VAL(src, pos + i);
+			for (i = 0; i < len; i++) HAK_OBJ_GET_HALFWORD_VAL(slice, dfix + i) = HAK_OBJ_GET_HALFWORD_VAL(src, sfix + pos + i);
 			break;
 
 		case HAK_OBJ_TYPE_WORD:
-			for (i = 0; i < len; i++) HAK_OBJ_GET_WORD_VAL(slice, i) = HAK_OBJ_GET_WORD_VAL(src, pos + i);
+			for (i = 0; i < len; i++) HAK_OBJ_GET_WORD_VAL(slice, dfix + i) = HAK_OBJ_GET_WORD_VAL(src, sfix + pos + i);
 			break;
 
 		default:
-			goto unsliceable;
+			hak_seterrbfmt(hak, HAK_EINVAL, "receiver not indexable - %O", src);
+			return HAK_PF_FAILURE;
 	}
 
 	HAK_STACK_SETRET(hak, nargs, slice);
@@ -1457,7 +1490,7 @@ static hak_pfinfo_t pfinfos[] =
 	{ "object-new",           { HAK_PFBASE_FUNC, pf_core_object_new,            1,  2 } },
 	{ "object-responds-to?",  { HAK_PFBASE_FUNC, pf_core_object_responds_to,    2,  2 } },
 	{ "object-size",          { HAK_PFBASE_FUNC, pf_core_object_size,           1,  1 } },
-	{ "object-slice",         { HAK_PFBASE_FUNC, pf_core_object_slice,          3,  3 } },
+	{ "object-slice",         { HAK_PFBASE_FUNC, pf_core_object_slice,          3,  4 } },
 	{ "object-slot-at",       { HAK_PFBASE_FUNC, pf_core_object_slot_at,        2,  2 } },
 	{ "object-slot-at-put",   { HAK_PFBASE_FUNC, pf_core_object_slot_at_put,    3,  3 } },
 	{ "object-slot-size",     { HAK_PFBASE_FUNC, pf_core_object_slot_size,      1,  1 } },

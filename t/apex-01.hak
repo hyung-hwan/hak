@@ -96,7 +96,7 @@ chk (= (try-it (fun() { return (g:slotAtPut 0 9) })) "receiver guarded - #INSTAN
 chk (= (try-it (fun() { return (g:basicAtPut 0 9) })) "receiver guarded - #INSTANCE OF G") "...and basicAtPut"
 chk (= (try-it (fun() { return (g:slotAt 0) })) "receiver guarded - #INSTANCE OF G") "...and slotAt"
 chk (= (try-it (fun() { return (g:basicAt 0) })) "receiver guarded - #INSTANCE OF G") "...and basicAt"
-chk (= (try-it (fun() { return (core.object-slice g 0 1) })) "source guarded - #INSTANCE OF G") "...and core.object-slice"
+chk (= (try-it (fun() { return (core.object-slice g 0 1) })) "receiver guarded - #INSTANCE OF G") "...and core.object-slice"
 chk (= (g:getA) 1) "its own methods still read its instance variables, which the refused write left alone"
 chk (= (g:basicSize) 2) "basicSize still answers"
 chk (= (g:slotSize) 3) "...and slotSize"
@@ -112,4 +112,30 @@ chk (= (try-it (fun() { return (core.object-slot-at-put some-fun 0 nil) })) (spr
 chk (= (some-fun) 1) "...and still runs"
 p := (core.fork (fun() { }))
 chk (= (try-it (fun() { return (core.object-slot-at-put p 0 nil) })) (sprintf "receiver guarded - %O" p)) "a process is guarded"
-chk (= (try-it (fun() { return (core.object-slice p 0 3) })) (sprintf "source guarded - %O" p)) "...and cannot be sliced into a second one"
+chk (= (try-it (fun() { return (core.object-slice p 0 3) })) (sprintf "receiver guarded - %O" p)) "...and cannot be sliced into a second one"
+
+## --- core.object-slice is strict ------------------------------------------------
+## like object-at and smalltalk's copyFrom:to:. positions count over the indexed
+## part, the range must lie within it, and the class of the result - the
+## species - must be indexed with the same element type and may be made.
+chk (= (core.object-slice #[1, 2, 3] 1 2) #[2, 3]) "a slice within range"
+chk (= (core.object-slice #[1, 2, 3] 3 0) #[]) "an empty slice at the end is allowed"
+chk (= (try-it (fun() { return (core.object-slice #[1, 2, 3] 1 5) })) "position(1) and length(5) out of range - size 3") "a length past the end is refused"
+chk (= (try-it (fun() { return (core.object-slice #[1, 2, 3] 4 0) })) "position(4) and length(0) out of range - size 3") "...and a position past it"
+chk (= (try-it (fun() { return (core.object-slice #[1, 2, 3] -1 1) })) "position not valid - -1") "...and a negative position"
+chk (= (try-it (fun() { return (core.object-slice #[1, 2, 3] 0 -1) })) "length not valid - -1") "...and a negative length"
+chk (= (try-it (fun() { return (core.object-slice #(1, 2) 0 1) })) "receiver not indexable - #(1, 2)") "...and an object with no indexed part"
+chk (= (try-it (fun() { return (core.object-slice #abc 0 2) })) "class Symbol not to be instantiated by slicing") "a Symbol is not made by slicing"
+chk (= (core.object-slice #abc 0 2 String) "ab") "...but a String is, given as the class"
+chk (= (try-it (fun() { return (core.object-slice (core.bit-shift 1 100) 0 1) })) "class LargePositiveInteger not to be instantiated by slicing") "nor is a big integer"
+chk (= (try-it (fun() { return (core.object-slice "abc" 0 1 Array) })) "class Array not of the kind of \"abc\"") "the class must hold the same kind of element"
+chk (= (try-it (fun() { return (core.object-slice #[1] 0 1 5) })) "not a class - 5") "...and be a class"
+
+v2 := ((V:basicNew 3):init)
+v2:basicAtPut 0 "a"
+v2:basicAtPut 1 "b"
+v2:basicAtPut 2 "c"
+s2 := (core.object-slice v2 1 2)
+chk (= (s2:basicSize) 2) "a slice counts over the indexed part"
+chk (= (s2:basicAt 0) "b") "...from the position given"
+chk (nil? (s2:slotAt 0)) "...and leaves the named instance variables nil"

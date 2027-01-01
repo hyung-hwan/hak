@@ -188,3 +188,28 @@ chk (((10:toBy 0 -5):toArray) = (Array:with 10 5 0)) "a negative step"
 chk (= ((5:to 1):size) 0) "an empty Interval"
 chk ((iv:reverse) = (Array:with 5 4 3 2 1)) "reverse of an Interval"
 chk (fails (fun() { iv:atPut 0 9 })) "an Interval cannot be changed"
+
+## --- slice is lenient --------------------------------------------------------
+## slice takes an index and a count and cuts them to fit, so it never fails on
+## the range. a fixed-size collection has the vm copy the elements in one go,
+## the others go through copyFromTo. either way the result is of the species
+## of the collection. see IndexedCollection:slice.
+ar := (Array:with 1 2 3)
+chk ((ar:slice 1 2) = (Array:with 2 3)) "slice of an Array"
+chk ((ar:slice 1 100) = (Array:with 2 3)) "a count past the end stops at the end"
+chk ((ar:slice -5 2) = (Array:with 1 2)) "a negative index counts as 0"
+chk (= ((ar:slice 9 2):size) 0) "an index past the end gives an empty slice"
+chk (= ((ar:slice 1 -1):size) 0) "...and so does a negative count"
+chk (= ("hello":slice 1 3) "ell") "slice of a String"
+chk (eqv? (core.object-class (#abc:slice 0 2)) String) "a slice of a Symbol is a String - its species"
+chk (= (#abc:slice 0 2) "ab") "...with the characters"
+chk (eqv? (#abc:species) String) "the species of a Symbol is String"
+chk (eqv? (ar:species) Array) "...and of an Array, Array"
+chk (= (#b[1, 2, 3]:slice 1 5) #b[2, 3]) "slice of a ByteArray"
+chk (((1:to 10):slice 2 3) = (Array:with 3 4 5)) "slice of an Interval is an Array"
+chk (((1:to 3):slice 1 9) = (Array:with 2 3)) "...and is lenient too"
+oc2 := (OrderedCollection:new)
+oc2:addLast 1; oc2:addLast 2; oc2:addLast 3
+chk (= ((oc2:slice 1 9):size) 2) "slice of an OrderedCollection is lenient"
+chk (= ((oc2:slice -1 1):first) 1) "...at the start too"
+chk (= (sprintf "%O" (#l[1, 2, 3]:slice 1 9)) "#l[2, 3]") "slice of a List is lenient"

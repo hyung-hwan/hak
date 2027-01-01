@@ -38,6 +38,11 @@ class Apex {
 		return core.object-class(self)
 	}
 
+	## the class of what is made from this object - a slice, a copy. it is the
+	## class of the object unless a class says otherwise, as Symbol does. the
+	## name is smalltalk's.
+	fun species() { return (core.object-class self) }
+
 	fun[#class] respondsTo(mthname) {
 		return (core.class-responds-to? self mthname)
 	}

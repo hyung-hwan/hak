@@ -180,17 +180,28 @@ class IndexedCollection: Collection {
 	fun at(index) { return (core.object-at self index) }
 	fun atPut(index value) { return (core.object-at-put self index value) }
 
-	## index and count, not start and stop - see copyFromTo for the latter
-	fun slice(index count) { return (core.object-slice self index count) }
-
-	## a new collection of the same kind that holds n elements. a Symbol is
-	## immutable, so what is made from one is a String.
-	fun _newOfSize(n) {
-		| c |
-		c := (core.object-class self)
-		if (eqv? c Symbol) { c := String }
-		return (core.object-new c n)
+	## index and count, not start and stop - see copyFromTo for the latter.
+	## it is lenient: the range is cut to fit the collection, so a negative
+	## index counts as 0 and a count that runs past the end stops there. what
+	## is left may be empty. _sliceAt, core.object-slice and copyFromTo are
+	## the strict ones, as smalltalk's copyFrom:to: is.
+	fun slice(index count) {
+		| n i k |
+		n := (self:size)
+		i := index
+		if (< i 0) { i := 0 } \
+		elif (> i n) { i := n }
+		k := count
+		if (< k 0) { k := 0 } \
+		elif (> k (- n i)) { k := (- n i) }
+		return (self:_sliceAt i k)
 	}
+
+	## the count elements from index, which must lie within the collection
+	fun _sliceAt(index count) { return (self:copyFromTo index (- (+ index count) 1)) }
+
+	## a new collection of the species of this one that holds n elements
+	fun _newOfSize(n) { return (core.object-new (self:species) n) }
 
 	fun iterate(block) {
 		| i n |
@@ -399,6 +410,9 @@ class FixedSizedCollection: IndexedCollection {
 
 	fun add(obj) { throw (sprintf "%O cannot grow" (core.object-class self)) }
 	fun removeIfAbsent(obj block) { throw (sprintf "%O cannot shrink" (core.object-class self)) }
+
+	## the elements are the indexed slots, so the vm copies them in one go
+	fun _sliceAt(index count) { return (core.object-slice self index count (self:species)) }
 }
 
 class[#varying] Array: FixedSizedCollection {
@@ -492,6 +506,11 @@ class[#char #varying] String: FixedSizedCollection {
 	}
 }
 
+## a Symbol is interned and immutable, so what is made from one - a slice, a
+## copy, a concatenation - is a String. the vm makes the class, so it has no
+## class body here.
+fun Symbol:species() { return String }
+
 ## ---------------------------------------------------------------------------
 ## The elements live in _items from _first up to, not including, _last, with
 ## room left at both ends so that adding at either end is cheap.
@@ -536,7 +555,6 @@ class OrderedCollection: IndexedCollection (_items _first _last) {
 		return (core.object-at-put self._items (+ self._first index) value)
 	}
 
-	fun slice(index count) { return (self:copyFromTo index (- (+ index count) 1)) }
 
 	fun iterate(block) {
 		| i |
@@ -815,10 +833,6 @@ class Interval: IndexedCollection (_start _stop _step _kind) {
 		throw "an Interval cannot shrink"
 	}
 
-	fun slice(index count) {
-		return (self:copyFromTo index (- (+ index count) 1))
-	}
-
 	fun _newOfSize(n) {
 		return (core.object-new Array n)
 	}
@@ -912,7 +926,6 @@ class List: IndexedCollection (_first _last _size) {
 	fun size() { return self._size }
 	fun at(index) { return (core.car (self:_cellAt index)) }
 	fun atPut(index value) { return ((self:_cellAt index):setCar value) }
-	fun slice(index count) { return (self:copyFromTo index (- (+ index count) 1)) }
 
 	fun first() {
 		if (= self._size 0) { throw "first of an empty collection" }
