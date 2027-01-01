@@ -803,6 +803,7 @@ Rules for a method:
                 | "hw"|"halfword" | "w"|"word"
                 | "v"|"var"|"varying"
                 | "final" | "limited" | "immutable" | "uncopyable"
+                | "guarded"                     (* no reads or writes by position *)
                 | "reopen"                      (* add to an existing class *)
 
     class Point(x y) { ... }
@@ -815,7 +816,18 @@ Rules for a method:
     class Y { ... }                     (* no variable list at all *)
 
 Parsed by compile_class(), attributes by check_class_attr_list(), and the
-variable list by collect_vardcl_for_class(). The names before "::" are
+variable list by collect_vardcl_for_class().
+
+"#guarded" sets HAK_CLASS_SELFSPEC_FLAG_GUARDED. basicAt, basicAtPut,
+slotAt, slotAtPut, core.slice and the core primitives behind them refuse an
+instance of the class, or of a subclass, with "receiver guarded" ("source
+guarded" from core.slice). A read is refused too, because it would hand out
+what the object holds - a class's method dictionary, a process's context -
+and that is not guarded itself. basicSize and slotSize still answer. The kernel marks
+the classes whose slots the virtual machine trusts: Class, Function,
+Primitive, CompiledBlock, BlockContext, Process, ProcessScheduler, Semaphore
+and SemaphoreGroup. The ones declared in src/*.hak repeat it, as a kernel
+class must repeat all its attributes. The names before "::" are
 instance variables and the names after it are class variables. This mirrors
 the parameter list of a fun, where "::" starts the return variables.
 

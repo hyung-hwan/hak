@@ -459,6 +459,14 @@ do { \
  * and class attributes as well as HAK_CLASS_SELFSPEC_FLAG_BITS. */
 #define HAK_CLASS_SELFSPEC_FLAG_FINAL   (1 << 0)
 #define HAK_CLASS_SELFSPEC_FLAG_LIMITED (1 << 1) /* not allowed to instantiate normally */
+/* the slots of an instance are not to be read or written from hak code by
+ * position - basicAt, basicAtPut, slotAt, slotAtPut, core.slice and the core
+ * primitives behind them refuse. the virtual machine reads and writes the
+ * slots of such an object itself and trusts what it finds there: a class, a
+ * context, a process. a read would hand out what such an object holds, such
+ * as a class's method dictionary, and that is not guarded itself. an instance
+ * of a subclass is guarded too. see is_guarded() in mod/core.c */
+#define HAK_CLASS_SELFSPEC_FLAG_GUARDED (1 << 2)
 
 
 #define HAK_MAX_CLASSVARS      HAK_BITS_MAX(hak_oow_t, HAK_CLASS_SELFSPEC_CLASSVAR_BITS)

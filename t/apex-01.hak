@@ -1,0 +1,115 @@
+## the basic and slot methods of Apex - see src/object.hak.
+##
+## the basic methods see the indexed part of an object only. the slot methods
+## see the whole object, its named instance variables first. neither reads nor
+## writes an instance of a #guarded class - see is_guarded() in mod/core.c.
+
+$include-once "kernel.hak"
+
+fun chk(ok msg) {
+	if ok { printf "OK: %s\n" msg } \
+	else { printf "ERROR: %s\n" msg }
+}
+
+fun try-it(blk) { | r | r := nil; try { r := (blk) } catch (ex) { r := ex }; return r }
+
+class[#varying] V: Object (x y) {
+	fun init() { self.x := 10; self.y := 20; return self }
+	fun getX() { return self.x }
+}
+
+v := (V:basicNew 3)
+v:init
+
+## --- sizes -------------------------------------------------------------------
+chk (= (v:basicSize) 3) "basicSize counts the indexed part"
+chk (= (v:slotSize) 5) "slotSize counts the named instance variables too"
+chk (= ((Object:basicNew 0):basicSize) 0) "an object with no indexed part has a basicSize of 0"
+chk (= (#(1, 2):slotSize) 2) "a Cons has two slots"
+
+## --- reading -------------------------------------------------------------------
+chk (nil? (v:basicAt 0)) "a new indexed slot is nil"
+chk (= (v:slotAt 0) 10) "slotAt 0 is the first named instance variable"
+chk (= (v:slotAt 1) 20) "...and slotAt 1 the second"
+v:basicAtPut 0 "a"
+chk (= (v:basicAt 0) "a") "basicAt 0 is the first indexed slot"
+chk (= (v:slotAt 2) "a") "...which slotAt reaches after the named instance variables"
+chk (= (#(1, 2):slotAt 0) 1) "slotAt reads a Cons"
+chk (= (#b[7]:basicAt 0) 7) "a byte comes back as a small integer"
+chk (= ("ab":basicAt 1) 'b') "a character comes back as a character"
+
+## --- writing -------------------------------------------------------------------
+chk (= (v:slotAtPut 0 11) 11) "slotAtPut answers the value"
+chk (= (v:getX) 11) "...and writes a named instance variable"
+v:slotAtPut 3 "b"
+chk (= (v:basicAt 1) "b") "slotAtPut reaches the indexed part after the named instance variables"
+
+## --- errors ------------------------------------------------------------------
+chk (= (try-it (fun() { return (v:basicAt 3) })) "position(3) out of range - negative or greater than or equal to 3") "basicAt stops at basicSize"
+chk (= (try-it (fun() { return (v:basicAtPut 3 1) })) "position(3) out of range - negative or greater than or equal to 3") "...and so does basicAtPut"
+chk (= (try-it (fun() { return (v:slotAt 5) })) "position(5) out of range - negative or greater than or equal to 5") "slotAt stops at slotSize"
+chk (= (try-it (fun() { return ((Object:basicNew 0):basicAt 0) })) "receiver not indexable - #INSTANCE OF Object") "basicAt wants an indexed part"
+chk (= (try-it (fun() { return (#(1, 2):slotAtPut 0 9) })) "receiver not indexable - #(1, 2)") "slotAtPut wants one too"
+chk (= (try-it (fun() { return ("abc":basicAtPut 0 'x') })) "receiver immutable - \"abc\"") "a literal string is immutable"
+chk (= (try-it (fun() { return (Object:basicNew 3) })) "flexi-fields(3) disallowed for class Object") "basicNew takes no size for a class that is not #varying"
+
+## --- a value that does not fit is refused, not cut down ------------------------
+class[#halfword #varying] HalfWords: Object { }
+class[#word #varying] Words: Object { }
+
+b := #b[1, 2]
+chk (= (try-it (fun() { return (b:basicAtPut 0 300) })) "not a byte or out of byte range - 300") "a byte over 255 is refused"
+chk (= (try-it (fun() { return (b:basicAtPut 0 -1) })) "not a byte or out of byte range - -1") "...and so is a negative one"
+chk (= (try-it (fun() { return (b:basicAtPut 0 "x") })) "not a byte or out of byte range - \"x\"") "...and a non-integer"
+chk (= (b:basicAt 0) 1) "...and the slot keeps its value"
+chk (= (b:basicAtPut 1 255) 255) "255 is a byte"
+chk (= (b:basicAt 1) 255) "...and is stored as it is"
+
+h := (HalfWords:basicNew 1)
+chk (= (h:basicAtPut 0 65535) 65535) "a half word takes 65535"
+chk (= (h:basicAt 0) 65535) "...and stores it as it is"
+big := (core.bit-shift 1 70)
+chk (= (try-it (fun() { return (h:basicAtPut 0 (core.bit-shift 1 40)) })) (sprintf "not a half word or out of half word range - %O" (core.bit-shift 1 40))) "a half word refuses a value too big for it"
+chk (= (try-it (fun() { return (h:basicAtPut 0 "x") })) "not a half word or out of half word range - \"x\"") "...and a non-integer"
+chk (= (h:basicAt 0) 65535) "...and the slot keeps its value"
+
+w := (Words:basicNew 1)
+chk (= (w:basicAtPut 0 7) 7) "a word takes a small integer"
+chk (= (try-it (fun() { return (w:basicAtPut 0 big) })) (sprintf "not a word or out of word range - %O" big)) "a word refuses a big integer too big for it"
+chk (= (try-it (fun() { return (w:basicAtPut 0 -1) })) "not a word or out of word range - -1") "...and a negative number"
+chk (= (try-it (fun() { return (w:basicAtPut 0 "x") })) "not a word or out of word range - \"x\"") "...and a non-integer"
+chk (= (w:basicAt 0) 7) "...and the slot keeps its value"
+
+## --- a #guarded class refuses reads and writes by position --------------------
+## the virtual machine trusts the slots of a class, a function, a context and a
+## process, so the basic and slot methods refuse them, before anything else is
+## checked. a read would hand out what the object holds - a class's method
+## dictionary, say - which is not guarded itself. the sizes still answer.
+class[#varying #guarded] G: Object (a) {
+	fun init() { self.a := 1; return self }
+	fun getA() { return self.a }
+}
+class[#varying] GSub: G { }
+
+g := ((G:basicNew 2):init)
+chk (= (try-it (fun() { return (g:slotAtPut 0 9) })) "receiver guarded - #INSTANCE OF G") "a #guarded instance refuses slotAtPut"
+chk (= (try-it (fun() { return (g:basicAtPut 0 9) })) "receiver guarded - #INSTANCE OF G") "...and basicAtPut"
+chk (= (try-it (fun() { return (g:slotAt 0) })) "receiver guarded - #INSTANCE OF G") "...and slotAt"
+chk (= (try-it (fun() { return (g:basicAt 0) })) "receiver guarded - #INSTANCE OF G") "...and basicAt"
+chk (= (try-it (fun() { return (core.slice g 0 1) })) "source guarded - #INSTANCE OF G") "...and core.slice"
+chk (= (g:getA) 1) "its own methods still read its instance variables, which the refused write left alone"
+chk (= (g:basicSize) 2) "basicSize still answers"
+chk (= (g:slotSize) 3) "...and slotSize"
+gs := (GSub:basicNew 1)
+chk (= (try-it (fun() { return (gs:basicAtPut 0 9) })) "receiver guarded - #INSTANCE OF GSub") "an instance of a subclass is guarded too"
+
+class Plain: Object { }
+chk (= (try-it (fun() { return (core.object-slot-at-put Plain 0 #Renamed) })) "receiver guarded - Plain") "a class is guarded"
+chk (eqv? (Plain:name) #Plain) "...and keeps its name"
+chk (= (try-it (fun() { return (core.object-slot-at Plain 1) })) "receiver guarded - Plain") "...and does not hand out its method dictionary"
+fun some-fun() { return 1 }
+chk (= (try-it (fun() { return (core.object-slot-at-put some-fun 0 nil) })) (sprintf "receiver guarded - %O" some-fun)) "a function is guarded, with no indexed part to refuse it first"
+chk (= (some-fun) 1) "...and still runs"
+p := (core.fork (fun() { }))
+chk (= (try-it (fun() { return (core.object-slot-at-put p 0 nil) })) (sprintf "receiver guarded - %O" p)) "a process is guarded"
+chk (= (try-it (fun() { return (core.slice p 0 3) })) (sprintf "source guarded - %O" p)) "...and cannot be sliced into a second one"

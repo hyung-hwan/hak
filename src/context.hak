@@ -2,7 +2,7 @@ $include-once "object.hak"
 
 
 ## hak_context_t
-class[#final #limited #varying] BlockContext: Object(
+class[#final #limited #varying #guarded] BlockContext: Object(
 	_req_nret	## small integers
 
 	_attr_mask ## small integerk
@@ -42,7 +42,7 @@ class[#final #limited #varying] BlockContext: Object(
 }
 
 ## hak_block_t
-class CompiledBlock: Object(
+class[#guarded] CompiledBlock: Object(
 	_attr_mask ## small integerk
 	_name ## symbol or nil
 	_home ## context or nil

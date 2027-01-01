@@ -1,8 +1,9 @@
 ## core.car / core.cdr / core.cons
 ##
 ## A data list #(1, 2, 3) is a chain of Cons cells whose head and tail live in
-## named instance variables, so basicAt and primAt cannot reach them. These
-## three are what let the class library walk and build a list.
+## named instance variables, so basicAt cannot reach them. slotAt reads them
+## but slotAtPut cannot write them. These three are what let the class library
+## walk and build a list.
 
 fun chk(ok msg) {
 	if ok { printf "OK: %s\n" msg } \

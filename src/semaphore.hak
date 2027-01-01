@@ -1,6 +1,6 @@
 $include-once "object.hak"
 
-class[#uncopyable] Semaphore: Object(
+class[#uncopyable #guarded] Semaphore: Object(
 	_waiting_first
 	_wait_last
 	_count
@@ -52,7 +52,7 @@ class[#uncopyable] Semaphore: Object(
 	}
 }
 
-class[#uncopyable] SemaphoreGroup: Object(
+class[#uncopyable #guarded] SemaphoreGroup: Object(
 	_waiting_first
 	_waiting_last
 	_sem_unsig_first

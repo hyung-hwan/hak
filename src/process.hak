@@ -1,6 +1,6 @@
 $include-once "object.hak"
 
-class[#uncopyable #final #limited #varying] Process: Object(
+class[#uncopyable #final #limited #varying #guarded] Process: Object(
 	_initial_context
      _current_context
      _id

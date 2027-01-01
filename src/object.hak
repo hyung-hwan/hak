@@ -2,6 +2,30 @@ class Apex {
 	fun isNil?() { return false }
 	fun notNil?() { return true }
 
+	## --- instances and slots -------------------------------------------
+	##
+	## an object has named instance variables first, then the indexed part
+	## if its class is #varying. the basic methods see the indexed part
+	## only, with 0 for its first slot, as at: and at:put: do for an Array.
+	## the slot methods see the whole object, named instance variables
+	## included, with 0 for the first of them. both go straight to the
+	## storage, so a class that redefines at or size can still use them.
+	## none of them reads or writes an instance of a #guarded class, such as
+	## a class, a function or a process, whose slots the virtual machine
+	## trusts. a read would hand out what it holds, such as a class's method
+	## dictionary. the sizes still answer.
+	##
+	##   class[#varying] V: Object (x y) { }
+	##   v := (V:basicNew 3)
+	##   v:basicSize    ## 3 - the indexed part
+	##   v:slotSize     ## 5 - x, y and the indexed part
+	##   v:basicAt 0    ## the first indexed slot
+	##   v:slotAt 0     ## x
+	##   v:slotAt 2     ## the first indexed slot again
+
+	## a new instance with size slots in its indexed part, all nil, 0 or the
+	## zero character by the class's kind. size must be 0 for a class that
+	## is not #varying. the named instance variables are nil.
 	fun[#class] basicNew(size) {
 		return (core.object-new self size)
 	}
@@ -22,24 +46,44 @@ class Apex {
 		return (core.object-responds-to? self mthname)
 	}
 
-	fun primAt(pos) {
-		return (core.object-slot-at self pos)
-	}
-
-	fun primAtPut(pos value) {
-		return (core.object-slot-at-put self pos value)
-	}
-
+	## the value in slot pos of the indexed part. a byte comes back as a
+	## small integer and a character as a character. an error for an object
+	## with no indexed part or a position out of range.
 	fun basicAt(pos) {
 		return (core.object-at self pos)
 	}
 
+	## put value in slot pos of the indexed part and answer value. a
+	## ByteArray takes an integer from 0 to 255 and a String a character. a
+	## value that does not fit the slot is an error, not cut down to fit. so
+	## is an immutable object, such as a literal string.
 	fun basicAtPut(pos value) {
 		return (core.object-at-put self pos value)
 	}
 
+	## the number of slots in the indexed part, 0 for an object with none.
+	## the last position basicAt takes is one less.
 	fun basicSize() {
 		return (core.object-size self)
+	}
+
+	## the value in slot pos of the whole object. it reads any object made
+	## of slots, a Cons or an object with no indexed part too.
+	fun slotAt(pos) {
+		return (core.object-slot-at self pos)
+	}
+
+	## put value in slot pos of the whole object and answer value. unlike
+	## slotAt, it still wants an object with an indexed part.
+	fun slotAtPut(pos value) {
+		return (core.object-slot-at-put self pos value)
+	}
+
+	## the number of slots in the whole object - the named instance
+	## variables and the indexed part. the last position slotAt takes is one
+	## less.
+	fun slotSize() {
+		return (core.object-slot-size self)
 	}
 
 	## --- identity and equality -------------------------------------------
@@ -92,7 +136,7 @@ class Apex {
 	## TODO: fun perform(name ...) {}
 }
  
-class[#uncopyable #varying #limited #final] Class: Apex (
+class[#uncopyable #varying #limited #final #guarded] Class: Apex (
 	_name
 	_mdic
 	_spec

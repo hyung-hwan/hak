@@ -2801,6 +2801,8 @@ static int check_class_attr_list (hak_t* hak, hak_cnode_t* attr_list, unsigned i
 
 		{ "final",       8,  0x00, HAK_CLASS_SELFSPEC_FLAG_FINAL },
 
+		{ "guarded",     8,  0x00, HAK_CLASS_SELFSPEC_FLAG_GUARDED },
+
 		{ "halfword",    0,  0xFF, HAK_OBJ_TYPE_HALFWORD },
 		{ "hw",          0,  0xFF, HAK_OBJ_TYPE_HALFWORD },
 

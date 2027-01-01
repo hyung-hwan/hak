@@ -32,6 +32,26 @@
 #include "../lib/hak-prv.h"
 #endif
 
+/* an instance of a class declared #guarded, or of a subclass of one. the
+ * virtual machine trusts the slots of such an object - a class, a context, a
+ * process - so hak code is neither to write them nor to read them by
+ * position. a read would hand out what the object holds, such as a class's
+ * method dictionary, and that is not guarded itself. the superclass walk makes
+ * a subclass of Semaphore as safe as a Semaphore without asking the subclass
+ * to repeat the attribute. */
+static int is_guarded (hak_t* hak, hak_oop_t obj)
+{
+	hak_oop_t c;
+
+	if (!HAK_OOP_IS_POINTER(obj)) return 0;
+	for (c = HAK_CLASSOF(hak, obj); c != hak->_nil; c = ((hak_oop_class_t)c)->superclass)
+	{
+		hak_ooi_t selfspec = HAK_OOP_TO_SMOOI(((hak_oop_class_t)c)->selfspec);
+		if (HAK_CLASS_SELFSPEC_FLAGS(selfspec) & HAK_CLASS_SELFSPEC_FLAG_GUARDED) return 1;
+	}
+	return 0;
+}
+
 static hak_pfrc_t __object_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int span_fixed)
 {
 	hak_oop_t obj, val;
@@ -41,6 +61,13 @@ static hak_pfrc_t __object_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int 
 
 	obj = HAK_STACK_GETARG(hak, nargs, 0);
 	pos = HAK_STACK_GETARG(hak, nargs, 1);
+
+	/* a guarded object is refused first, as in __object_at_put() */
+	if (is_guarded(hak, obj))
+	{
+		hak_seterrbfmt(hak, HAK_EPERM, "receiver guarded - %O", obj);
+		return HAK_PF_FAILURE;
+	}
 
 	/* object-at reaches the indexed slots only, so the receiver needs some.
 	 * object-slot-at (span_fixed) reaches every slot, named instance variables
@@ -150,6 +177,14 @@ static hak_pfrc_t __object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, 
 	pos = HAK_STACK_GETARG(hak, nargs, 1);
 	val = HAK_STACK_GETARG(hak, nargs, 2);
 
+	/* a guarded object is refused first, so that it gives the same answer
+	 * whether or not it has an indexed part */
+	if (is_guarded(hak, obj))
+	{
+		hak_seterrbfmt(hak, HAK_EPERM, "receiver guarded - %O", obj);
+		return HAK_PF_FAILURE;
+	}
+
 	if (!HAK_OOP_IS_POINTER(obj) || !HAK_OBJ_GET_FLAGS_FLEXI(obj))
 	{
 	unindexable:
@@ -190,7 +225,8 @@ static hak_pfrc_t __object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, 
 		flexi = HAK_OBJ_GET_SIZE(obj) - fixed;
 		if (index >= flexi)
 		{
-			hak_seterrbfmt(hak, HAK_EINVAL, "position(%zd) out of range - negative or greater than or equal to %zu", index, (hak_ooi_t)HAK_OBJ_GET_SIZE(obj));
+			/* the bound is the indexed part, as in __object_at() */
+			hak_seterrbfmt(hak, HAK_EINVAL, "position(%zd) out of range - negative or greater than or equal to %zu", index, (hak_ooi_t)flexi);
 			return HAK_PF_FAILURE;
 		}
 		index += fixed;
@@ -215,15 +251,16 @@ static hak_pfrc_t __object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, 
 			break;
 		}
 
+		/* a value that does not fit the slot is refused, not cut down to fit.
+		 * the messages are the ones POP_INTO_BYTEARRAY gives for #b[300] */
 		case HAK_OBJ_TYPE_BYTE:
 		{
 			hak_ooi_t b;
-			if (!HAK_OOP_IS_SMOOI(val))
+			if (!HAK_OOP_IS_SMOOI(val) || (b = HAK_OOP_TO_SMOOI(val)) < 0 || b > HAK_TYPE_MAX(hak_oob_t))
 			{
-				hak_seterrbfmt(hak, HAK_EINVAL, "value not byte - %O", val);
+				hak_seterrbfmt(hak, HAK_ERANGE, "not a byte or out of byte range - %O", val);
 				return HAK_PF_FAILURE;
 			}
-			b = HAK_OOP_TO_SMOOI(val);
 			HAK_OBJ_SET_BYTE_VAL(obj, index, b);
 			break;
 		}
@@ -231,7 +268,13 @@ static hak_pfrc_t __object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, 
 		case HAK_OBJ_TYPE_HALFWORD:
 		{
 			hak_oow_t w;
-			if (hak_inttooow(hak, val, &w) <= -1) return HAK_PF_FAILURE;
+			/* hak_inttooow_noseterr() answers 0 for a non-integer or a big
+			 * integer out of range, and -1 for a negative number */
+			if (hak_inttooow_noseterr(hak, val, &w) <= 0 || w > HAK_TYPE_MAX(hak_oohw_t))
+			{
+				hak_seterrbfmt(hak, HAK_ERANGE, "not a half word or out of half word range - %O", val);
+				return HAK_PF_FAILURE;
+			}
 			HAK_OBJ_SET_HALFWORD_VAL(obj, index, w);
 			break;
 		}
@@ -239,7 +282,11 @@ static hak_pfrc_t __object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, 
 		case HAK_OBJ_TYPE_WORD:
 		{
 			hak_oow_t w;
-			if (hak_inttooow(hak, val, &w) <= -1) return HAK_PF_FAILURE;
+			if (hak_inttooow_noseterr(hak, val, &w) <= 0)
+			{
+				hak_seterrbfmt(hak, HAK_ERANGE, "not a word or out of word range - %O", val);
+				return HAK_PF_FAILURE;
+			}
 			HAK_OBJ_SET_WORD_VAL(obj, index, w);
 			break;
 		}
@@ -784,6 +831,15 @@ static hak_pfrc_t pf_core_slice (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	{
 	unsliceable:
 		hak_seterrbfmt(hak, HAK_EINVAL, "source not sliceable - %O", src);
+		return HAK_PF_FAILURE;
+	}
+
+	/* a slice reads the slots of the source by position, and makes a new
+	 * object of the same class out of them - a second Process, say, that the
+	 * scheduler knows nothing of. see is_guarded() */
+	if (is_guarded(hak, src))
+	{
+		hak_seterrbfmt(hak, HAK_EPERM, "source guarded - %O", src);
 		return HAK_PF_FAILURE;
 	}
 
