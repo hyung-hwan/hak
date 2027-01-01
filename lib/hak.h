@@ -2933,7 +2933,7 @@ HAK_EXPORT void hak_clearcode (
 #define HAK_CMGR(hak) (((hak_t*)(hak))->_cmgr)
 #define HAK_ERRNUM(hak) (((hak_t*)(hak))->errnum)
 
-void* hak_getxtn (
+HAK_EXPORT void* hak_getxtn (
 	hak_t* hak
 );
 
