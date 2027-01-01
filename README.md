@@ -105,7 +105,9 @@ are the function counterparts, which evaluate every argument - see
 - array `#[ ]`
 - byte array `#b[ ]`
 - character array `#c[ ]` - the elements are characters, as in `#c['a', 'b']`
-- list `#( )`, a chain of cells - `#(1, 2, 3)`, or `#(1, 2 . 3)` with the tail 3
+- list `#l[ ]`, a collection - `#l[1, 2, 3]`. `#l[]` is an empty List
+- cell chain `#( )` - `#(1, 2, 3)`, or `#(1, 2 . 3)` with the tail 3. It is not
+  a collection, and `#()` is nil. See [Lists and cell chains](#lists-and-cell-chains)
 - attribute list `[ ]`, as in `class[#b]` and `fun[#ci]`
 - destructuring assignment `[a b c] := (f 5)`, which takes the return variables
   of a call - see [Variadic arguments](#variadic-arguments)
@@ -114,7 +116,7 @@ are the function counterparts, which evaluate every argument - see
 - assignment `varname := value` or `set varname value`
 - return variables `::` in a parameter list, collected with `set-r`
 
-The elements of `#[ ]`, `#b[ ]`, `#c[ ]` and `#( )` are separated by commas
+The elements of `#[ ]`, `#b[ ]`, `#c[ ]`, `#l[ ]` and `#( )` are separated by commas
 and compiled, so an expression may stand in any of them:
 
 ```
@@ -144,7 +146,7 @@ printf "%d\n" 10
 
 That is the only place a call goes without parentheses: a whole statement, at
 the top level or in a `{ }` block. Everywhere else a position holds one item -
-the right side of `:=`, an element of `#[ ]`, `#b[ ]` or `#c[ ]`, an argument
+the right side of `:=`, an element of `#[ ]`, `#b[ ]`, `#c[ ]` or `#l[ ]`, an argument
 of a glued call and a key or value of `#{ }`. A call there is parenthesized or
 glued, as a shell marks a command whose output it assigns with `$( )`:
 
@@ -469,7 +471,7 @@ $include-once "object.hak"
 ```
 
 - `object.hak` - `Object` and the root of the hierarchy
-- `collection.hak` - `String`, `Array`, `ByteArray`, `Dictionary`
+- `collection.hak` - `String`, `Array`, `ByteArray`, `List`, `Dictionary`
 - `magnitude.hak` - `Magnitude`, `Character`, `Number`
 - `stream.hak` - `Stream`, `HandleStream`, `ByteArrayStream`, `FileStream`
 - `text-stream.hak` - `TextStream`, a text layer over any byte stream
@@ -477,6 +479,35 @@ $include-once "object.hak"
 - `semaphore.hak`, `mutex.hak` - `Semaphore`, `Mutex`
 - `external-process.hak` - `ExternalProcess`, `ExternalProcessGroup`
 - `kernel.hak` - everything above in one include
+
+### Lists and cell chains
+
+`#l[ ]` and `#( )` both hold a chain of `Cons` cells, but only `#l[ ]` is a
+collection.
+
+- `#l[1, 2, 3]` is a `List`. It keeps the first cell, the last cell and the
+  size, so `size`, `first`, `last`, `addFirst`, `addLast` and `removeFirst`
+  take constant time. `at`, `atPut` and `removeLast` walk the chain. `#l[]` is
+  an empty `List` that answers `isEmpty?` and prints as `#l[]`.
+- `#(1, 2, 3)` is the chain itself, as in Lisp. A chain is just its first
+  cell, so it answers no collection messages, `#()` is nil, and only a chain
+  may end in a dotted tail - `#(1, 2 . 3)`.
+
+```
+l := #l[1, 2, 3]
+l:addLast 4                    ## #l[1, 2, 3, 4]
+printf "%O\n" (l:size)         ## 4
+printf "%O\n" (l:collect (fun(x) { return (* x 10) }))   ## #l[10, 20, 30, 40]
+
+printf "%O\n" (List:on #(1, 2))   ## #l[1, 2] - copies the cells
+printf "%O\n" (#(1, 2):toList)    ## #l[1, 2]
+printf "%O\n" (l:cells)           ## #(1, 2, 3, 4) - a new chain
+printf "%J\n" #l[1, 2]            ## [1,2]
+```
+
+A literal makes a new `List` each time it is evaluated. A dot is refused in
+`#l[ ]`: `#l[1 . 2]` is a syntax error. `#l`, `#list` and `a:#l(1)` are still
+a symbol and a send. Only a `[` right after `#l` makes the literal.
 
 ## Defining a function
 

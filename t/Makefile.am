@@ -37,6 +37,7 @@ check_SCRIPTS = \
 	insta-01.hak \
 	insta-02.hak \
 	liberal-01.hak \
+	list-01.hak \
 	for-01.hak \
 	range-01.hak \
 	reopen-01.hak \
@@ -87,6 +88,7 @@ check_ERRORS = \
 	fun-5001.err \
 	hnd-5001.err \
 	liberal-5001.err \
+	list-5001.err \
 	for-5001.err \
 	loop-5001.err \
 	range-5001.err \

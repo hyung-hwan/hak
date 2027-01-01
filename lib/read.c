@@ -107,6 +107,7 @@ static struct voca_t
 	{  4, { '#','(',' ',')' /* QLIST */                                   } },
 	{  3, { '[',' ',']' /* TUPLE */                                       } },
 	{  3, { '|',' ','|' /* VLIST */                                       } },
+	{  5, { '#','l','[',' ',']' /* LIST */                                } },
 	{  3, { 'a',':','b' /* BOUNDMSG - folded receiver:message pair. method call */  } },
 
 	{  7, { 'l','i','b','e','r','a','l'                                   } },
@@ -181,6 +182,7 @@ enum voca_id_t
 	VOCA_QLIST,
 	VOCA_TUPLE,
 	VOCA_VLIST,
+	VOCA_LIST,
 	VOCA_BOUNDMSG, /* TODO: not sure if it's really needed. currenly it's used by hak_getcnodedesc() */
 
 	VOCA_PRG_LIBERAL,
@@ -261,7 +263,8 @@ static struct
 	HAK_AID(HAK_CONCODE_TUPLE)     { HAK_TOK_RBRACK, HAK_SYNERR_RBRACK, VOCA_TUPLE }, /* TUPLE [] */
 
 	/* VLIST's closer and synerr are not used. there is dedicated logic in feed_process_token(). only voca_id is used */
-	HAK_AID(HAK_CONCODE_VLIST)     { HAK_TOK_VBAR,   HAK_SYNERR_VBAR,   VOCA_VLIST }  /* VLIST     | |  */
+	HAK_AID(HAK_CONCODE_VLIST)     { HAK_TOK_VBAR,   HAK_SYNERR_VBAR,   VOCA_VLIST }, /* VLIST     | |  */
+	HAK_AID(HAK_CONCODE_LIST)      { HAK_TOK_RBRACK, HAK_SYNERR_RBRACK, VOCA_LIST }   /* LIST      #l[ ] */
 };
 
 /* ----------------------------------------------------------------- */
@@ -813,7 +816,8 @@ static HAK_INLINE int folds_comma_runs (int flagv)
 	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
 	if (cc == HAK_CONCODE_XLIST) return !!(flagv & CALL_ARGS);
 	return cc == HAK_CONCODE_ARRAY || cc == HAK_CONCODE_BYTEARRAY ||
-	       cc == HAK_CONCODE_CHARARRAY || cc == HAK_CONCODE_QLIST;
+	       cc == HAK_CONCODE_CHARARRAY || cc == HAK_CONCODE_QLIST ||
+	       cc == HAK_CONCODE_LIST;
 }
 
 /* the lists in which a comma may appear at all. the TUPLE is the one that
@@ -865,6 +869,7 @@ static const hak_bch_t* list_desc (int flagv, int decl_kind)
 		case HAK_CONCODE_QLIST: return "data list #( )";
 		case HAK_CONCODE_TUPLE: return "tuple";
 		case HAK_CONCODE_VLIST: return "variable declaration";
+		case HAK_CONCODE_LIST: return "list #l[ ]";
 		default: return "list";
 	}
 }
@@ -1540,6 +1545,15 @@ static HAK_INLINE int can_dot_list (hak_t* hak)
 
 	HAK_ASSERT(hak, hak->c->r.st != HAK_NULL);
 	rstl = hak->c->r.st;
+
+	if (LIST_FLAG_GET_CONCODE(rstl->flagv) == HAK_CONCODE_LIST)
+	{
+		/* #l[1 . 2] - a List is a collection, and its chain always ends
+		 * in nil. the dotted tail belongs to the cells of #( ) */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_DOTBANNED, TOKEN_LOC(hak),
+			"no tail allowed in %hs - write #(... . tail) for a cell chain", list_desc(rstl->flagv, rstl->decl_kind));
+		return 0;
+	}
 
 	if (LIST_FLAG_GET_CONCODE(rstl->flagv) != HAK_CONCODE_QLIST)
 	{
@@ -2779,6 +2793,7 @@ static int check_decl_token (hak_t* hak)
 		case HAK_TOK_HWAPAREN:  /* #hw[ */
 #endif
 		case HAK_TOK_CAPAREN:  /* #c[ */
+		case HAK_TOK_LAPAREN:  /* #l[ */
 		case HAK_TOK_QLPAREN:  /* #(  */
 		case HAK_TOK_DLPAREN:  /* #{  */
 			hak_setsynerrbfmt(hak, HAK_SYNERR_VARNAME, TOKEN_LOC(hak),
@@ -3105,6 +3120,15 @@ static int feed_process_token (hak_t* hak)
 			if (auto_forge_xlist_if_at_block_beginning(hak, frd) <= -1) goto oops;
 			frd->flagv = DATA_LIST;
 			LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_CHARARRAY);
+			goto start_list;
+
+		case HAK_TOK_LAPAREN: /* #l[ */
+			/* a List. the elements are written as in #[ ], and the
+			 * compiler chains them as for #( ) - see can_dot_list() for
+			 * why a dot is not allowed */
+			if (auto_forge_xlist_if_at_block_beginning(hak, frd) <= -1) goto oops;
+			frd->flagv = DATA_LIST;
+			LIST_FLAG_SET_CONCODE(frd->flagv, HAK_CONCODE_LIST);
 			goto start_list;
 
 		case HAK_TOK_LBRACE: /* { */
@@ -4501,7 +4525,12 @@ static int flx_hmarked_token (hak_t* hak, hak_ooci_t c)
 		case 'B':
 		case 'c': /* character array */
 		case 'C':
-			/* #b[ -> byte array, #c[ -> character array */
+		case 'l': /* List */
+		case 'L':
+			/* #b[ -> byte array, #c[ -> character array, #l[ -> List.
+			 * only a following '[' makes these. #l, #list and a:#l(1)
+			 * stay symbols - a glued '[' never starts a call, so no
+			 * send is taken over */
 			init_flx_hbc(FLX_HBC(hak), c);
 			FEED_CONTINUE_WITH_CHAR(hak, c, HAK_FLX_HMARKED_BC);
 			break;
@@ -4657,7 +4686,8 @@ static int flx_hmarked_bc (hak_t* hak, hak_ooci_t c)
 		/* TODO: more types.. #c[  #w[ .. #u32[ ... etc */
 		/*                  char-array word-array 32bit-int-array etc */
 		hak_tok_type_t tt;
-		tt = (hb->start_c == 'b' || hb->start_c == 'B')? HAK_TOK_BAPAREN: HAK_TOK_CAPAREN;
+		tt = (hb->start_c == 'b' || hb->start_c == 'B')? HAK_TOK_BAPAREN:
+		     (hb->start_c == 'l' || hb->start_c == 'L')? HAK_TOK_LAPAREN: HAK_TOK_CAPAREN;
 		FEED_WRAP_UP_WITH_CHAR(hak, c, tt);
 		goto consumed;
 	}

@@ -419,6 +419,27 @@ static hak_pfrc_t pf_core_class_name (hak_t* hak, hak_mod_t* mod, hak_ooi_t narg
 	return HAK_PF_SUCCESS;
 }
 
+static hak_pfrc_t pf_core_class_superclass (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t obj;
+
+	obj = HAK_STACK_GETARG(hak, nargs, 0);
+
+	if (!HAK_IS_CLASS(hak, obj))
+	{
+	#if 0
+		hak_seterrbfmt(hak, HAK_EINVAL, "receiver not class - %O", obj);
+		return HAK_PF_FAILURE;
+	#else
+		obj = (hak_oop_t)HAK_CLASSOF(hak, obj);
+		HAK_ASSERT (hak, HAK_IS_CLASS(hak, obj));
+	#endif
+	}
+
+	HAK_STACK_SETRET(hak, nargs, ((hak_oop_class_t)obj)->superclass);
+	return HAK_PF_SUCCESS;
+}
+
 static hak_pfrc_t pf_core_class_responds_to (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t obj;
@@ -931,6 +952,7 @@ static hak_pfinfo_t pfinfos[] =
 	{ "cdr",                  { HAK_PFBASE_FUNC, pf_core_cdr,                   1,  1 } },
 	{ "char-to-smooi",        { HAK_PFBASE_FUNC, pf_core_char_to_smooi,         1,  1 } },
 	{ "character?",           { HAK_PFBASE_FUNC, hak_pf_is_character,           1,  1 } },
+	{ "class-superclass",     { HAK_PFBASE_FUNC, pf_core_class_superclass,      1,  1 } },
 	{ "class?",               { HAK_PFBASE_FUNC, hak_pf_is_class,               1,  1 } },
 	{ "className",            { HAK_PFBASE_FUNC, pf_core_class_name,            1,  1 } },
 	{ "classOf",              { HAK_PFBASE_FUNC, pf_core_class_of,              1,  1 } },

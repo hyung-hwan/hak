@@ -6,6 +6,14 @@ class Apex {
 		return (core.basicNew self size)
 	}
 
+	fun[#class] _class() {
+		return core.classOf(self)
+	}
+
+	fun _class() {
+		return core.classOf(self)
+	}
+
 	fun[#class] respondsTo(mthname) {
 		return (core.classRespondsTo self mthname)
 	}
@@ -98,6 +106,11 @@ class[#uncopyable #varying #limited #final] Class: Apex (
 	fun name() {
 		##return (core.className self)
 		return self._name
+	}
+
+	fun superclass() {
+		##return (core.class-superclass self)
+		return self._superclass
 	}
 
 	fun instanceVariableNames() {

@@ -84,7 +84,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 		{
 			/* -------------------------------------------------------- */
 			case HAK_CODE_PLUS:
-				LOG_INST_0 (hak, "plus");
+				LOG_INST_0(hak, "plus");
 				break;
 
 			/* -------------------------------------------------------- */
@@ -101,7 +101,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_PUSH_IVAR_7:
 				b1 = bcode & 0x7; /* low 3 bits */
 			push_ivar:
-				LOG_INST_1 (hak, "push_ivar %zu", b1);
+				LOG_INST_1(hak, "push_ivar %zu", b1);
 				break;
 
 			/* ------------------------------------------------- */
@@ -119,7 +119,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_STORE_INTO_IVAR_7:
 				b1 = bcode & 0x7; /* low 3 bits */
 			store_into_ivar:
-				LOG_INST_1 (hak, "store_into_ivar %zu", b1);
+				LOG_INST_1(hak, "store_into_ivar %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_IVAR_X:
@@ -135,7 +135,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_POP_INTO_IVAR_7:
 				b1 = bcode & 0x7; /* low 3 bits */
 			pop_into_ivar:
-				LOG_INST_1 (hak, "pop_into_ivar %zu", b1);
+				LOG_INST_1(hak, "pop_into_ivar %zu", b1);
 				break;
 
 			/* ------------------------------------------------- */
@@ -175,7 +175,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 				if ((bcode >> 4) & 1)
 				{
 					/* push - bit 4 on */
-					LOG_INST_1 (hak, "push_tempvar %zu", b1);
+					LOG_INST_1(hak, "push_tempvar %zu", b1);
 				}
 				else
 				{
@@ -183,11 +183,11 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 					if ((bcode >> 3) & 1)
 					{
 						/* pop - bit 3 on */
-						LOG_INST_1 (hak, "pop_into_tempvar %zu", b1);
+						LOG_INST_1(hak, "pop_into_tempvar %zu", b1);
 					}
 					else
 					{
-						LOG_INST_1 (hak, "store_into_tempvar %zu", b1);
+						LOG_INST_1(hak, "store_into_tempvar %zu", b1);
 					}
 				}
 				break;
@@ -213,7 +213,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_PUSH_LITERAL_7:
 				b1 = bcode & 0x7; /* low 3 bits */
 			push_literal:
-				LOG_INST_1 (hak, "push_literal @%zu", b1);
+				LOG_INST_1(hak, "push_literal @%zu", b1);
 				break;
 
 			/* ------------------------------------------------- */
@@ -241,16 +241,16 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 				{
 					if ((bcode >> 2) & 1)
 					{
-						LOG_INST_1 (hak, "pop_into_object @%zu", b1);
+						LOG_INST_1(hak, "pop_into_object @%zu", b1);
 					}
 					else
 					{
-						LOG_INST_1 (hak, "store_into_object @%zu", b1);
+						LOG_INST_1(hak, "store_into_object @%zu", b1);
 					}
 				}
 				else
 				{
-					LOG_INST_1 (hak, "push_object @%zu", b1);
+					LOG_INST_1(hak, "push_object @%zu", b1);
 				}
 				break;
 
@@ -258,19 +258,19 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 
 			case HAK_CODE_JUMP_FORWARD_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump_forward %zu", b1);
+				LOG_INST_1(hak, "jump_forward %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP_FORWARD_0:
 			case HAK_CODE_JUMP_FORWARD_1:
 			case HAK_CODE_JUMP_FORWARD_2:
 			case HAK_CODE_JUMP_FORWARD_3:
-				LOG_INST_1 (hak, "jump_forward %zu", (hak_oow_t)(bcode & 0x3)); /* low 2 bits */
+				LOG_INST_1(hak, "jump_forward %zu", (hak_oow_t)(bcode & 0x3)); /* low 2 bits */
 				break;
 
 			case HAK_CODE_JUMP_BACKWARD_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump_backward %zu", b1);
+				LOG_INST_1(hak, "jump_backward %zu", b1);
 				hak->ip += b1;
 				break;
 
@@ -278,78 +278,78 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_JUMP_BACKWARD_1:
 			case HAK_CODE_JUMP_BACKWARD_2:
 			case HAK_CODE_JUMP_BACKWARD_3:
-				LOG_INST_1 (hak, "jump_backward %zu", (hak_oow_t)(bcode & 0x3)); /* low 2 bits */
+				LOG_INST_1(hak, "jump_backward %zu", (hak_oow_t)(bcode & 0x3)); /* low 2 bits */
 				break;
 
 			case HAK_CODE_JUMP_FORWARD_IF_TRUE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump_forward_if_true %zu", b1);
+				LOG_INST_1(hak, "jump_forward_if_true %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP2_FORWARD_IF_TRUE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump2_forward_if_true %zu", b1);
+				LOG_INST_1(hak, "jump2_forward_if_true %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP_FORWARD_IF_FALSE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump_forward_if_false %zu", b1);
+				LOG_INST_1(hak, "jump_forward_if_false %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP2_FORWARD_IF_FALSE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump2_forward_if_false %zu", b1);
+				LOG_INST_1(hak, "jump2_forward_if_false %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP2_FORWARD:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump2_forward %zu", b1);
+				LOG_INST_1(hak, "jump2_forward %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP_BACKWARD_IF_TRUE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump_backward_if_true %zu", b1);
+				LOG_INST_1(hak, "jump_backward_if_true %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP2_BACKWARD_IF_TRUE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump2_backward_if_true %zu", b1);
+				LOG_INST_1(hak, "jump2_backward_if_true %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP_BACKWARD_IF_FALSE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump_backward_if_false %zu", b1);
+				LOG_INST_1(hak, "jump_backward_if_false %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP2_BACKWARD_IF_FALSE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump2_backward_if_false %zu", b1);
+				LOG_INST_1(hak, "jump2_backward_if_false %zu", b1);
 				break;
 
 			case HAK_CODE_JUMP2_BACKWARD:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "jump2_backward %zu", b1);
+				LOG_INST_1(hak, "jump2_backward %zu", b1);
 				break;
 
 			/* -------------------------------------------------------- */
 			case HAK_CODE_PUSH_RETURN_R:
-				LOG_INST_0 (hak, "push_return_r");
+				LOG_INST_0(hak, "push_return_r");
 				break;
 
 			case HAK_CODE_CALL_R:
 				FETCH_PARAM_CODE_TO(hak, b1); /* nargs */
 				FETCH_PARAM_CODE_TO(hak, b2); /* nrvars */
-				LOG_INST_2 (hak, "call %zu %zu", b1, b2);
+				LOG_INST_2(hak, "call %zu %zu", b1, b2);
 				break;
 
 			case HAK_CODE_SPREAD:
-				LOG_INST_0 (hak, "spread");
+				LOG_INST_0(hak, "spread");
 				break;
 
 			case HAK_CODE_CALL_V:
 				FETCH_PARAM_CODE_TO(hak, b1); /* static nargs */
 				FETCH_PARAM_CODE_TO(hak, b2); /* nrvars */
-				LOG_INST_2 (hak, "call_v %zu %zu", b1, b2);
+				LOG_INST_2(hak, "call_v %zu %zu", b1, b2);
 				break;
 
 			case HAK_CODE_CALL_X:
@@ -362,30 +362,30 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_CALL_3:
 				b1 = bcode & 0x3; /* low 2 bits */
 			handle_call:
-				LOG_INST_1 (hak, "call %zu", b1);
+				LOG_INST_1(hak, "call %zu", b1);
 				break;
 
 			/* -------------------------------------------------------- */
 			case HAK_CODE_TRY_ENTER:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "try_enter %zu", b1);
+				LOG_INST_1(hak, "try_enter %zu", b1);
 				break;
 
 			case HAK_CODE_TRY_ENTER2:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "try_enter2 %zu", b1);
+				LOG_INST_1(hak, "try_enter2 %zu", b1);
 				break;
 
 			case HAK_CODE_TRY_EXIT:
-				LOG_INST_0 (hak, "try_exit");
+				LOG_INST_0(hak, "try_exit");
 				break;
 
 			case HAK_CODE_THROW:
-				LOG_INST_0 (hak, "throw");
+				LOG_INST_0(hak, "throw");
 				break;
 			/* -------------------------------------------------------- */
 			case HAK_CODE_CLASS_LOAD:
-				LOG_INST_0 (hak, "class_load");
+				LOG_INST_0(hak, "class_load");
 				break;
 
 			case HAK_CODE_CLASS_ENTER:
@@ -403,41 +403,41 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 				FETCH_BYTE_CODE_TO(hak, b4); /* spec/selfspec */
 				FETCH_BYTE_CODE_TO(hak, b5); /* indexed_type */
 				FETCH_BYTE_CODE_TO(hak, b8); /* flags */
-				LOG_INST_8 (hak, "class_enter %zu %zu %zu @%zu @%zu %#zx %zu %#zx", b1, b2, b3, b6, b7, b4, b5, b8);
+				LOG_INST_8(hak, "class_enter %zu %zu %zu @%zu @%zu %#zx %zu %#zx", b1, b2, b3, b6, b7, b4, b5, b8);
 				break;
 			}
 
 			case HAK_CODE_CLASS_EXIT:
-				LOG_INST_0 (hak, "class_exit");
+				LOG_INST_0(hak, "class_exit");
 				break;
 
 			case HAK_CODE_CLASS_PEXIT:
-				LOG_INST_0 (hak, "class_pexit");
+				LOG_INST_0(hak, "class_pexit");
 				break;
 
 			case HAK_CODE_CLASS_CMSTORE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "class_cmstore @%zu", b1);
+				LOG_INST_1(hak, "class_cmstore @%zu", b1);
 				break;
 
 			case HAK_CODE_CLASS_CIMSTORE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "class_cimstore @%zu", b1);
+				LOG_INST_1(hak, "class_cimstore @%zu", b1);
 				break;
 
 			case HAK_CODE_CLASS_IMSTORE:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "class_imstore @%zu", b1);
+				LOG_INST_1(hak, "class_imstore @%zu", b1);
 				break;
 
 			case HAK_CODE_DEFINE_FUN:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "define_fun @%zu", b1);
+				LOG_INST_1(hak, "define_fun @%zu", b1);
 				break;
 
 			case HAK_CODE_DEFINE_CLASS:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "define_class @%zu", b1);
+				LOG_INST_1(hak, "define_class @%zu", b1);
 				break;
 			/* -------------------------------------------------------- */
 
@@ -469,17 +469,17 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 
 					if ((bcode >> 2) & 1)
 					{
-						LOG_INST_2 (hak, "pop_into_ctxtempvar %zu %zu", b1, b2);
+						LOG_INST_2(hak, "pop_into_ctxtempvar %zu %zu", b1, b2);
 					}
 					else
 					{
-						LOG_INST_2 (hak, "store_into_ctxtempvar %zu %zu", b1, b2);
+						LOG_INST_2(hak, "store_into_ctxtempvar %zu %zu", b1, b2);
 					}
 				}
 				else
 				{
 					/* push */
-					LOG_INST_2 (hak, "push_ctxtempvar %zu %zu", b1, b2);
+					LOG_INST_2(hak, "push_ctxtempvar %zu %zu", b1, b2);
 				}
 
 				break;
@@ -515,16 +515,16 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 					/* store or pop */
 					if ((bcode >> 2) & 1)
 					{
-						LOG_INST_2 (hak, "pop_into_objvar %zu %zu", b1, b2);
+						LOG_INST_2(hak, "pop_into_objvar %zu %zu", b1, b2);
 					}
 					else
 					{
-						LOG_INST_2 (hak, "store_into_objvar %zu %zu", b1, b2);
+						LOG_INST_2(hak, "store_into_objvar %zu %zu", b1, b2);
 					}
 				}
 				else
 				{
-					LOG_INST_2 (hak, "push_objvar %zu %zu", b1, b2);
+					LOG_INST_2(hak, "push_objvar %zu %zu", b1, b2);
 				}
 
 				break;
@@ -534,23 +534,23 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_SEND_R:
 				FETCH_PARAM_CODE_TO(hak, b1); /* nargs */
 				FETCH_PARAM_CODE_TO(hak, b2); /* nrvars */
-				LOG_INST_2 (hak, "send_r %zu %zu", b1, b2);
+				LOG_INST_2(hak, "send_r %zu %zu", b1, b2);
 				break;
 			case HAK_CODE_SEND_TO_SUPER_R:
 				FETCH_PARAM_CODE_TO(hak, b1); /* nargs */
 				FETCH_PARAM_CODE_TO(hak, b2); /* nrvars */
-				LOG_INST_2 (hak, "send_to_super_r %zu %zu", b1, b2);
+				LOG_INST_2(hak, "send_to_super_r %zu %zu", b1, b2);
 				break;
 
 			case HAK_CODE_SEND_V:
 				FETCH_PARAM_CODE_TO(hak, b1); /* static nargs */
 				FETCH_PARAM_CODE_TO(hak, b2); /* nrvars */
-				LOG_INST_2 (hak, "send_v %zu %zu", b1, b2);
+				LOG_INST_2(hak, "send_v %zu %zu", b1, b2);
 				break;
 			case HAK_CODE_SEND_TO_SUPER_V:
 				FETCH_PARAM_CODE_TO(hak, b1); /* static nargs */
 				FETCH_PARAM_CODE_TO(hak, b2); /* nrvars */
-				LOG_INST_2 (hak, "send_to_super_v %zu %zu", b1, b2);
+				LOG_INST_2(hak, "send_to_super_v %zu %zu", b1, b2);
 				break;
 
 			case HAK_CODE_SEND_X:
@@ -569,180 +569,184 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 				b1 = bcode & 0x3; /* low 2 bits */
 
 			handle_send:
-				LOG_INST_2 (hak, "send%hs %zu", (((bcode >> 2) & 1)? "_to_super": ""), b1);
+				LOG_INST_2(hak, "send%hs %zu", (((bcode >> 2) & 1)? "_to_super": ""), b1);
 				break;
 
 			/* -------------------------------------------------------- */
 
 			case HAK_CODE_PUSH_CVAR_I_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "push_cvar_i %zu", b1);
+				LOG_INST_1(hak, "push_cvar_i %zu", b1);
 				break;
 
 			case HAK_CODE_STORE_INTO_CVAR_I_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "store_into_cvar_i %zu", b1);
+				LOG_INST_1(hak, "store_into_cvar_i %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_CVAR_I_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "pop_into_cvar_i %zu", b1);
+				LOG_INST_1(hak, "pop_into_cvar_i %zu", b1);
 				break;
 
 			/* -------------------------------------------------------- */
 
 			case HAK_CODE_PUSH_CVAR_M_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "push_cvar_m %zu", b1);
+				LOG_INST_1(hak, "push_cvar_m %zu", b1);
 				break;
 
 			case HAK_CODE_STORE_INTO_CVAR_M_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "store_into_cvar_m %zu", b1);
+				LOG_INST_1(hak, "store_into_cvar_m %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_CVAR_M_X:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "pop_into_cvar_m %zu", b1);
+				LOG_INST_1(hak, "pop_into_cvar_m %zu", b1);
 				break;
 
 			/* -------------------------------------------------------- */
 
 			case HAK_CODE_PUSH_RECEIVER:
-				LOG_INST_0 (hak, "push_receiver");
+				LOG_INST_0(hak, "push_receiver");
 				break;
 
 			case HAK_CODE_PUSH_NIL:
-				LOG_INST_0 (hak, "push_nil");
+				LOG_INST_0(hak, "push_nil");
 				break;
 
 			case HAK_CODE_PUSH_TRUE:
-				LOG_INST_0 (hak, "push_true");
+				LOG_INST_0(hak, "push_true");
 				break;
 
 			case HAK_CODE_PUSH_FALSE:
-				LOG_INST_0 (hak, "push_false");
+				LOG_INST_0(hak, "push_false");
 				break;
 
 			case HAK_CODE_PUSH_CONTEXT:
-				LOG_INST_0 (hak, "push_context");
+				LOG_INST_0(hak, "push_context");
 				break;
 
 			case HAK_CODE_PUSH_PROCESS:
-				LOG_INST_0 (hak, "push_process");
+				LOG_INST_0(hak, "push_process");
 				break;
 
 			case HAK_CODE_PUSH_NEGONE:
-				LOG_INST_0 (hak, "push_negone");
+				LOG_INST_0(hak, "push_negone");
 				break;
 
 			case HAK_CODE_PUSH_ZERO:
-				LOG_INST_0 (hak, "push_zero");
+				LOG_INST_0(hak, "push_zero");
 				break;
 
 			case HAK_CODE_PUSH_ONE:
-				LOG_INST_0 (hak, "push_one");
+				LOG_INST_0(hak, "push_one");
 				break;
 
 			case HAK_CODE_PUSH_TWO:
-				LOG_INST_0 (hak, "push_two");
+				LOG_INST_0(hak, "push_two");
 				break;
 
 			case HAK_CODE_PUSH_INTLIT:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "push_intlit %zu", b1);
+				LOG_INST_1(hak, "push_intlit %zu", b1);
 				break;
 
 			case HAK_CODE_PUSH_NEGINTLIT:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "push_negintlit %zu", b1);
+				LOG_INST_1(hak, "push_negintlit %zu", b1);
 				break;
 
 			case HAK_CODE_PUSH_CHARLIT:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "push_charlit %zu", b1);
+				LOG_INST_1(hak, "push_charlit %zu", b1);
 				break;
 			/* -------------------------------------------------------- */
 
 			case HAK_CODE_MAKE_ARRAY:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "make_array %zu", b1);
+				LOG_INST_1(hak, "make_array %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_ARRAY:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "pop_into_array %zu", b1);
+				LOG_INST_1(hak, "pop_into_array %zu", b1);
 				break;
 
 			case HAK_CODE_MAKE_BYTEARRAY:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "make_bytearray %zu", b1);
+				LOG_INST_1(hak, "make_bytearray %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_BYTEARRAY:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "pop_into_bytearray %zu", b1);
+				LOG_INST_1(hak, "pop_into_bytearray %zu", b1);
 				break;
 
 			case HAK_CODE_MAKE_CHARARRAY:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "make_chararray %zu", b1);
+				LOG_INST_1(hak, "make_chararray %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_CHARARRAY:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "pop_into_chararray %zu", b1);
+				LOG_INST_1(hak, "pop_into_chararray %zu", b1);
 				break;
 
 			case HAK_CODE_MAKE_DIC:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "make_dic %zu", b1);
+				LOG_INST_1(hak, "make_dic %zu", b1);
 				break;
 
 			case HAK_CODE_MAKE_INTERVAL:
 				FETCH_PARAM_CODE_TO(hak, b1);
-				LOG_INST_1 (hak, "make_interval %zu", b1);
+				LOG_INST_1(hak, "make_interval %zu", b1);
 				break;
 
 			case HAK_CODE_POP_INTO_DIC:
-				LOG_INST_0 (hak, "pop_into_dic");
+				LOG_INST_0(hak, "pop_into_dic");
 				break;
 
 			case HAK_CODE_MAKE_CONS:
-				LOG_INST_0 (hak, "make_cons");
+				LOG_INST_0(hak, "make_cons");
 				break;
 
 			case HAK_CODE_POP_INTO_CONS:
-				LOG_INST_0 (hak, "pop_into_cons");
+				LOG_INST_0(hak, "pop_into_cons");
 				break;
 
 			case HAK_CODE_POP_INTO_CONS_END:
-				LOG_INST_0 (hak, "pop_into_cons_end");
+				LOG_INST_0(hak, "pop_into_cons_end");
 				break;
 
 			case HAK_CODE_POP_INTO_CONS_CDR:
-				LOG_INST_0 (hak, "pop_into_cons_cdr");
+				LOG_INST_0(hak, "pop_into_cons_cdr");
+				break;
+
+			case HAK_CODE_MAKE_LIST:
+				LOG_INST_0(hak, "make_list");
 				break;
 			/* -------------------------------------------------------- */
 
 			case HAK_CODE_DUP_STACKTOP:
-				LOG_INST_0 (hak, "dup_stacktop");
+				LOG_INST_0(hak, "dup_stacktop");
 				break;
 
 			case HAK_CODE_POP_STACKTOP:
-				LOG_INST_0 (hak, "pop_stacktop");
+				LOG_INST_0(hak, "pop_stacktop");
 				break;
 
 			case HAK_CODE_RETURN_STACKTOP:
-				LOG_INST_0 (hak, "return_stacktop");
+				LOG_INST_0(hak, "return_stacktop");
 				break;
 
 			case HAK_CODE_RETURN_RECEIVER:
-				LOG_INST_0 (hak, "return_receiver");
+				LOG_INST_0(hak, "return_receiver");
 				break;
 
 			case HAK_CODE_RETURN_FROM_BLOCK:
-				LOG_INST_0 (hak, "return_from_block");
+				LOG_INST_0(hak, "return_from_block");
 				break;
 
 			case HAK_CODE_MAKE_FUNCTION:
@@ -764,7 +768,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 				FETCH_PARAM_CODE_TO(hak, b3);
 				FETCH_PARAM_CODE_TO(hak, b4);
 
-				LOG_INST_8 (hak, "make_function %zu %zu %zu %zu %zu %zu %zu %zu",
+				LOG_INST_8(hak, "make_function %zu %zu %zu %zu %zu %zu %zu %zu",
 					GET_BLK_MASK_INSTA(b1),
 					GET_BLK_MASK_VA(b1),
 					GET_BLK_MASK_NARGS(b1),
@@ -792,7 +796,7 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 				FETCH_PARAM_CODE_TO(hak, x);
 				b2 = (b2 << (8 * HAK_CODE_LONG_PARAM_SIZE)) | x;
 
-				LOG_INST_6 (hak, "make_block %zu %zu %zu %zu %zu %zu",
+				LOG_INST_6(hak, "make_block %zu %zu %zu %zu %zu %zu",
 					GET_BLK_MASK_INSTA(b1),
 					GET_BLK_MASK_VA(b1),
 					GET_BLK_MASK_NARGS(b1),
@@ -806,11 +810,11 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 
 			case HAK_CODE_NOOP:
 				/* do nothing */
-				LOG_INST_0 (hak, "noop");
+				LOG_INST_0(hak, "noop");
 				break;
 
 			default:
-				LOG_INST_1 (hak, "UNKNOWN BYTE CODE ENCOUNTERED %x", (int)bcode);
+				LOG_INST_1(hak, "UNKNOWN BYTE CODE ENCOUNTERED %x", (int)bcode);
 				hak_seterrnum(hak, HAK_EINTERN);
 				break;
 		}

@@ -114,6 +114,7 @@ enum {
 	KCI_SYSTEM_DICTIONARY,
 	KCI_CONS,
 	KCI_INTERVAL,
+	KCI_LIST,
 	KCI_METHOD_DICTIONARY,
 	KCI_FUNCTION,
 	KCI_PRIMITIVE,
@@ -408,6 +409,18 @@ static kernel_class_info_t kernel_classes[__KCI_MAX__] =
 		0,
 		HAK_OBJ_TYPE_OOP,
 		HAK_OFFSETOF(hak_t, c_interval)
+	},
+
+	KCI(KCI_LIST) {
+		"List",
+		KCI_INDEXED_COLLECTION,
+		HAK_BRAND_LIST,
+		0,
+		0,
+		HAK_LIST_NAMED_INSTVARS,
+		0,
+		HAK_OBJ_TYPE_OOP,
+		HAK_OFFSETOF(hak_t, c_list)
 	},
 
 #if 0

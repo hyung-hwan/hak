@@ -11,6 +11,7 @@
 ##       OrderedCollection        add addFirst removeFirst removeLast ...
 ##         SortedCollection       kept in order by a sort block
 ##       Interval                 (1:to 10) (0:toBy 20 5)
+##       List                     #l[1, 2, 3] - a chain of Cons cells
 ##     Set                        hashed with hash and =
 ##       IdentitySet              hashed with identityHash and ==
 ##       Dictionary               key -> value pairs (Cons cells)
@@ -40,11 +41,19 @@
 $include-once "object.hak"
 $include-once "magnitude.hak"
 
-## A Cons serves as the association of a Dictionary.
+## A Cons serves as the association of a Dictionary. It is also the cell of a
+## #( ) chain and of a List. A Cons is not a collection - a chain is only its
+## first cell, and the empty chain is nil. (c:toList) or (List:on c) copies a
+## chain into a List.
 class Cons: Object (car cdr) {
 	fun key() { return self.car }
 	fun value() { return self.cdr }
 	fun setValue(v) { self.cdr := v; return v }
+
+	fun setCar(v) { self.car := v; return v }
+	fun setCdr(v) { self.cdr := v; return v }
+
+	fun toList() { return (List:on self) }
 }
 
 ## ---------------------------------------------------------------------------
@@ -154,6 +163,7 @@ class Collection: Object {
 		return a
 	}
 
+	fun toList() { | r | r := (List:new); r:addAll self; return r }
 	fun toOrderedCollection() { | r | r := (OrderedCollection:new); r:addAll self; return r }
 	fun toSortedCollection() { | r | r := (SortedCollection:new); r:addAll self; return r }
 	fun toSet() { | r | r := (Set:new); r:addAll self; return r }
@@ -824,6 +834,291 @@ class Interval: IndexedCollection (_start _stop _step _kind) {
 			i := (+ i 1)
 		}
 		return self
+	}
+}
+
+## ---------------------------------------------------------------------------
+## A chain of Cons cells with a header - #l[1, 2, 3]. _first is the first cell
+## and _last the last one, both nil when the List is empty. _size counts the
+## cells. The chain always ends in nil, never in a dotted tail. The layout is
+## shared with the virtual machine - see hak_list_t.
+##
+## A #( ) chain is not a collection. (List:on #(1, 2)) copies its cells into a
+## List, and (l:cells) copies them back out into a new chain.
+##
+## Adding at either end and removing the first element take constant time, as
+## do size, first and last. at, atPut and removeLast walk the chain. The
+## IndexedCollection methods that would call at once per element are replaced
+## here by ones that walk the chain once.
+class List: IndexedCollection (_first _last _size) {
+	fun[#ci] new() {
+		self._first := nil
+		self._last := nil
+		self._size := 0
+		return self
+	}
+
+	## a List with the elements of a cell chain, which is left as it was.
+	## nil is the empty chain. a dotted tail is refused
+	fun[#class] on(chain) {
+		| r c |
+		r := (self:new)
+		c := chain
+		while (eqv? (core.classOf c) Cons) {
+			r:addLast (core.car c)
+			c := (core.cdr c)
+		}
+		if (nqv? c nil) { throw (sprintf "not a proper chain - tail %O" c) }
+		return r
+	}
+
+	## (List:with 1 2 3)
+	fun[#class] with(...) {
+		| r i |
+		r := (self:new)
+		i := 0
+		while (< i (va-count)) { r:addLast (va-get i); i := (+ i 1) }
+		return r
+	}
+
+	fun[#class] withAll(coll) {
+		| r |
+		r := (self:new)
+		r:addAll coll
+		return r
+	}
+
+	fun _newOfSize(n) {
+		| r |
+		r := ((core.classOf self):new)
+		n:timesRepeat (fun() { r:addLast nil })
+		return r
+	}
+
+	## the first cell, for = to walk another List with
+	fun _firstCell() { return self._first }
+
+	fun _cellAt(index) {
+		| c i |
+		if (or (< index 0) (>= index self._size)) {
+			throw (sprintf "index %O out of range" index)
+		}
+		c := self._first
+		i := 0
+		while (< i index) { c := (core.cdr c); i := (+ i 1) }
+		return c
+	}
+
+	fun size() { return self._size }
+	fun at(index) { return (core.car (self:_cellAt index)) }
+	fun atPut(index value) { return ((self:_cellAt index):setCar value) }
+	fun slice(index count) { return (self:copyFromTo index (- (+ index count) 1)) }
+
+	fun first() {
+		if (= self._size 0) { throw "first of an empty collection" }
+		return (core.car self._first)
+	}
+
+	fun last() {
+		if (= self._size 0) { throw "last of an empty collection" }
+		return (core.car self._last)
+	}
+
+	fun iterate(block) {
+		| c |
+		c := self._first
+		while (nqv? c nil) { block (core.car c); c := (core.cdr c) }
+		return self
+	}
+
+	## (block element index)
+	fun iterateWithIndex(block) {
+		| c i |
+		c := self._first
+		i := 0
+		while (nqv? c nil) { block (core.car c) i; c := (core.cdr c); i := (+ i 1) }
+		return self
+	}
+
+	## (block index element)
+	fun keysAndValuesDo(block) {
+		| c i |
+		c := self._first
+		i := 0
+		while (nqv? c nil) { block i (core.car c); c := (core.cdr c); i := (+ i 1) }
+		return self
+	}
+
+	fun reverseDo(block) {
+		(self:reverse):iterate block
+		return self
+	}
+
+	## -1 when absent
+	fun indexOf(obj) {
+		| c i |
+		c := self._first
+		i := 0
+		while (nqv? c nil) {
+			if ((core.car c) = obj) { return i }
+			c := (core.cdr c)
+			i := (+ i 1)
+		}
+		return -1
+	}
+
+	fun add(obj) { return (self:addLast obj) }
+
+	fun addLast(obj) {
+		| c |
+		c := (core.cons obj nil)
+		if (= self._size 0) { self._first := c } else { self._last:setCdr c }
+		self._last := c
+		self._size := (+ self._size 1)
+		return obj
+	}
+
+	fun addFirst(obj) {
+		self._first := (core.cons obj self._first)
+		if (= self._size 0) { self._last := self._first }
+		self._size := (+ self._size 1)
+		return obj
+	}
+
+	fun removeFirst() {
+		| v |
+		if (= self._size 0) { throw "removeFirst of an empty collection" }
+		v := (core.car self._first)
+		self._first := (core.cdr self._first)
+		self._size := (- self._size 1)
+		if (= self._size 0) { self._last := nil }
+		return v
+	}
+
+	fun removeLast() {
+		| v |
+		if (= self._size 0) { throw "removeLast of an empty collection" }
+		v := (core.car self._last)
+		if (= self._size 1) {
+			self._first := nil
+			self._last := nil
+		} else {
+			self._last := (self:_cellAt (- self._size 2))
+			self._last:setCdr nil
+		}
+		self._size := (- self._size 1)
+		return v
+	}
+
+	fun removeIndex(index) {
+		| p d |
+		if (or (< index 0) (>= index self._size)) {
+			throw (sprintf "index %O out of range" index)
+		}
+		if (= index 0) { return (self:removeFirst) }
+		p := (self:_cellAt (- index 1))
+		d := (core.cdr p)
+		p:setCdr (core.cdr d)
+		if (eqv? (core.cdr p) nil) { self._last := p }
+		self._size := (- self._size 1)
+		return (core.car d)
+	}
+
+	fun removeIfAbsent(obj block) {
+		| i |
+		i := (self:indexOf obj)
+		if (< i 0) { return (block) }
+		self:removeIndex i
+		return obj
+	}
+
+	## the elements in a new cell chain - nil when the List is empty. the
+	## List keeps its own cells, so changing the chain leaves it alone
+	fun cells() {
+		| h t n c |
+		h := nil
+		c := self._first
+		while (nqv? c nil) {
+			n := (core.cons (core.car c) nil)
+			if (eqv? h nil) { h := n } else { t:setCdr n }
+			t := n
+			c := (core.cdr c)
+		}
+		return h
+	}
+
+	## start and stop inclusive
+	fun copyFromTo(start stop) {
+		| r c i |
+		r := ((core.classOf self):new)
+		if (> start stop) { return r }
+		if (or (< start 0) (>= stop self._size)) {
+			throw (sprintf "range %O to %O out of range" start stop)
+		}
+		c := (self:_cellAt start)
+		i := start
+		while (<= i stop) { r:addLast (core.car c); c := (core.cdr c); i := (+ i 1) }
+		return r
+	}
+
+	fun concat(other) {
+		| r |
+		r := ((core.classOf self):new)
+		r:addAll self
+		r:addAll other
+		return r
+	}
+
+	fun copyWith(obj) {
+		| r |
+		r := ((core.classOf self):new)
+		r:addAll self
+		r:addLast obj
+		return r
+	}
+
+	fun reverse() {
+		| r |
+		r := ((core.classOf self):new)
+		self:iterate (fun(e) { r:addFirst e })
+		return r
+	}
+
+	fun collect(block) {
+		| r |
+		r := ((core.classOf self):new)
+		self:iterate (fun(e) { r:addLast (block e) })
+		return r
+	}
+
+	fun select(block) {
+		| r |
+		r := ((core.classOf self):new)
+		self:iterate (fun(e) { if (block e) { r:addLast e } })
+		return r
+	}
+
+	fun reject(block) {
+		| r |
+		r := ((core.classOf self):new)
+		self:iterate (fun(e) { if (not (block e)) { r:addLast e } })
+		return r
+	}
+
+	## equal when of the same class with equal elements in the same order
+	fun = (other) {
+		| a b |
+		if (eqv? self other) { return true }
+		if (nqv? (core.classOf self) (core.classOf other)) { return false }
+		if (nqv? self._size (other:size)) { return false }
+		a := self._first
+		b := (other:_firstCell)
+		while (nqv? a nil) {
+			if (not ((core.car a) = (core.car b))) { return false }
+			a := (core.cdr a)
+			b := (core.cdr b)
+		}
+		return true
 	}
 }
 

@@ -695,6 +695,21 @@ struct hak_interval_t
 	hak_oop_t kind; /* SmallInteger - hak_cnode_range_kind_t of the marker */
 };
 
+/* a List is a chain of Cons cells with a header - #l[1, 2, 3]. first is the
+ * first cell and last the last one, both nil when the list is empty. the chain
+ * always ends in nil, never in a dotted tail. size is a SmallInteger. the
+ * layout is shared with the List class in src/collection.hak. */
+#define HAK_LIST_NAMED_INSTVARS 3
+typedef struct hak_list_t hak_list_t;
+typedef struct hak_list_t* hak_oop_list_t;
+struct hak_list_t
+{
+	HAK_OBJ_HEADER;
+	hak_oop_t first; /* Cons */
+	hak_oop_t last; /* Cons */
+	hak_oop_t size; /* SmallInteger */
+};
+
 #define HAK_DIC_NAMED_INSTVARS 2
 typedef struct hak_dic_t hak_dic_t;
 typedef struct hak_dic_t* hak_oop_dic_t;
@@ -1941,6 +1956,7 @@ struct hak_t
 	hak_oop_class_t c_system_dictionary; /* SystemDictionary - sysdic */
 	hak_oop_class_t c_cons; /* Cons */
 	hak_oop_class_t c_interval; /* Interval */
+	hak_oop_class_t c_list; /* List */
 
 #if 0
 	hak_oop_class_t c_namespace; /* Namespace */
@@ -2235,6 +2251,7 @@ enum hak_brand_t
 	HAK_BRAND_NBIGINT, /* negative big integer */
 	HAK_BRAND_CONS,
 	HAK_BRAND_INTERVAL,
+	HAK_BRAND_LIST,
 	HAK_BRAND_ARRAY,
 	HAK_BRAND_BYTE_ARRAY,
 	HAK_BRAND_CHARACTER_ARRAY,
@@ -2281,7 +2298,11 @@ enum hak_concode_t
 	HAK_CONCODE_DIC,        /* #{ } */
 	HAK_CONCODE_QLIST,      /* #( ) - data list */
 	HAK_CONCODE_TUPLE,      /* [ ] */
-	HAK_CONCODE_VLIST       /* | | - symbol list */
+	HAK_CONCODE_VLIST,      /* | | - symbol list */
+	HAK_CONCODE_LIST        /* #l[ ] - List literal. appended here, not grouped
+	                         * with the arrays, because the tables indexed by
+	                         * a concode follow this order when HAK_AID() is
+	                         * empty on a pre-C99 compiler */
 };
 typedef enum hak_concode_t hak_concode_t;
 
@@ -2303,6 +2324,7 @@ typedef enum hak_concode_t hak_concode_t;
 #define HAK_IS_CONS_CONCODED(hak,v,concode) (HAK_IS_CONS(hak,v) && HAK_OBJ_GET_FLAGS_CONCODE(v) == (concode))
 #define HAK_IS_ARRAY(hak,v) (HAK_CLASSOF(hak,v) == (hak_oop_t)(hak)->c_array)
 #define HAK_IS_BYTEARRAY(hak,v) (HAK_CLASSOF(hak,v) == (hak_oop_t)(hak)->c_byte_array)
+#define HAK_IS_LIST(hak,v) (HAK_CLASSOF(hak,v) == (hak_oop_t)(hak)->c_list)
 
 /*#define HAK_IS_DIC(hak,v) (HAK_CLASSOF(hak,v) == (hak_oop_t)(hak)->c_dictionary)*/
 /* the brand comes from the kernel class table and is not inherited by classes
@@ -3175,6 +3197,13 @@ HAK_EXPORT hak_oop_t hak_makeinterval (
 	hak_oop_t  to,
 	hak_oop_t  step,
 	int        kind
+);
+
+/* a List over the cons chain given, which must end in nil. the cells are
+ * taken over, not copied */
+HAK_EXPORT hak_oop_t hak_makelist (
+	hak_t*     hak,
+	hak_oop_t  chain
 );
 
 HAK_EXPORT hak_oop_t hak_makearray (

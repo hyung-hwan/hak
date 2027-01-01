@@ -36,7 +36,9 @@ enum
 	PRINT_STACK_INTERVAL,
 	PRINT_STACK_INTERVAL_END,
 	PRINT_STACK_DIC,
-	PRINT_STACK_DIC_END
+	PRINT_STACK_DIC_END,
+	PRINT_STACK_LIST,
+	PRINT_STACK_LIST_END
 };
 
 typedef struct print_stack_t print_stack_t;
@@ -438,7 +440,8 @@ static int fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj, hak_oow_
 		HAK_AID(HAK_CONCODE_DIC)       { "#{",    "{" },
 		HAK_AID(HAK_CONCODE_QLIST)     { "#(",    "[" },
 		HAK_AID(HAK_CONCODE_TUPLE)     { "[",     "[" },
-		HAK_AID(HAK_CONCODE_VLIST)     { "|",     "[" }
+		HAK_AID(HAK_CONCODE_VLIST)     { "|",     "[" },
+		HAK_AID(HAK_CONCODE_LIST)      { "#l[",   "[" }
 	};
 
 	static const hak_bch_t *closing_parens[][2] =
@@ -456,13 +459,14 @@ static int fmt_object (hak_t* hak, hak_fmtout_t* fmtout, hak_oop_t obj, hak_oow_
 		HAK_AID(HAK_CONCODE_DIC)       { "}",     "}" },
 		HAK_AID(HAK_CONCODE_QLIST)     { ")",     "]" },
 		HAK_AID(HAK_CONCODE_TUPLE)     { "]",     "]" },
-		HAK_AID(HAK_CONCODE_VLIST)     { "|",     "]" }
+		HAK_AID(HAK_CONCODE_VLIST)     { "|",     "]" },
+		HAK_AID(HAK_CONCODE_LIST)      { "]",     "]" }
 	};
 
 	static const hak_bch_t* breakers[][2] =
 	{
 		{ " ",       "," }, /* code list item breaker - (f a b), [1,2] in JSON */
-		{ ", ",      "," }, /* data list item breaker - #(1, 2), #[1, 2], #b[1, 2], #c['a', 'b'], #{1: 2, 3: 4} */
+		{ ", ",      "," }, /* data list item breaker - #(1, 2), #[1, 2], #b[1, 2], #c['a', 'b'], #l[1, 2], #{1: 2, 3: 4} */
 		{ ": ",      ":" }  /* dictionary key value breaker - #{1: 2} */
 	};
 
@@ -864,6 +868,51 @@ next:
 			break;
 		}
 
+		case HAK_BRAND_LIST:
+		{
+			/* #l[1, 2, 3] - the elements are the cars of the chain the
+			 * List holds. the chain is proper, so no tail is printed */
+			hak_oop_t cell;
+
+			if (hak_bfmt_out(hak, fmtout, opening_parens[HAK_CONCODE_LIST][json]) <= -1) return -1;
+
+			cell = ((hak_oop_list_t)obj)->first;
+			if (!HAK_IS_CONS(hak, cell))
+			{
+				if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_LIST][json]) <= -1) return -1;
+				break;
+			}
+
+			do
+			{
+				int x;
+
+				/* push what comes after this element - the next cell,
+				 * or the closing bracket after the last one */
+				if (HAK_IS_CONS(hak, HAK_CONS_CDR(cell)))
+				{
+					ps.type = PRINT_STACK_LIST;
+					ps.obj = HAK_CONS_CDR(cell);
+				}
+				else
+				{
+					ps.type = PRINT_STACK_LIST_END;
+				}
+				x = push(hak, &ps);
+				if (x <= -1) return -1;
+
+				obj = HAK_CONS_CAR(cell);
+				goto next;
+
+			resume_list:
+				HAK_ASSERT(hak, ps.type == PRINT_STACK_LIST);
+				cell = ps.obj;
+				if (hak_bfmt_out(hak, fmtout, breakers[1][json]) <= -1) return -1;
+			}
+			while (1);
+			break;
+		}
+
 		case HAK_BRAND_BYTE_ARRAY:
 		{
 			hak_oow_t i;
@@ -1107,6 +1156,13 @@ done:
 
 			case PRINT_STACK_DIC_END:
 				if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_DIC][json]) <= -1) return -1;
+				break;
+
+			case PRINT_STACK_LIST:
+				goto resume_list;
+
+			case PRINT_STACK_LIST_END:
+				if (hak_bfmt_out(hak, fmtout, closing_parens[HAK_CONCODE_LIST][json]) <= -1) return -1;
 				break;
 
 			default:

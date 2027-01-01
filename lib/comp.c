@@ -1886,6 +1886,7 @@ enum
 	COP_EMIT_MAKE_PURE_ARRAY,
 	COP_EMIT_MAKE_DIC,
 	COP_EMIT_MAKE_CONS,
+	COP_EMIT_MAKE_LIST,
 	COP_EMIT_POP_INTO_ARRAY,
 	COP_EMIT_POP_INTO_PURE_ARRAY,
 	COP_EMIT_POP_INTO_DIC,
@@ -5454,6 +5455,19 @@ static int compile_cons_qlist_expression (hak_t* hak, hak_cnode_t* obj)
 	return 0;
 }
 
+static int compile_cons_list_expression (hak_t* hak, hak_cnode_t* obj)
+{
+	/* #l[1, (+ 2 3), 5] --> a List of 1, 5, 5
+	 * the elements are chained as for #( ), and MAKE_LIST takes the chain
+	 * over. the reader refuses a dotted tail, so the chain is proper.
+	 * the frames run MAKE_CONS, QLIST, then MAKE_LIST - a subframe runs
+	 * after the top frame, the last one pushed first. */
+	SWITCH_TOP_CFRAME(hak, COP_EMIT_MAKE_CONS, obj);
+	PUSH_SUBCFRAME(hak, COP_EMIT_MAKE_LIST, obj);
+	PUSH_SUBCFRAME(hak, COP_COMPILE_QLIST, obj);
+	return 0;
+}
+
 static int compile_cons_alist_expression (hak_t* hak, hak_cnode_t* cmd)
 {
 	/* assignment expression */
@@ -6794,6 +6808,10 @@ redo:
 					if (compile_cons_qlist_expression(hak, oprnd) <= -1) return -1;
 					break;
 
+				case HAK_CONCODE_LIST:
+					if (compile_cons_list_expression(hak, oprnd) <= -1) return -1;
+					break;
+
 				case HAK_CONCODE_VLIST:
 					hak_setsynerrbfmt(hak, HAK_SYNERR_VARDCLBANNED, HAK_CNODE_GET_LOC(oprnd), "variable declaration disallowed");
 					return -1;
@@ -6855,11 +6873,19 @@ redo:
 					goto done;
 
 				case HAK_CONCODE_DIC:
+					/* #{} */
 					if (emit_one_param_instruction(hak, HAK_CODE_MAKE_DIC, 16, HAK_CNODE_GET_LOC(oprnd)) <= -1) return -1;
 					goto done;
 
 				case HAK_CONCODE_QLIST:
+					/* #() - equal to nil */
 					if (emit_byte_instruction(hak, HAK_CODE_PUSH_NIL, HAK_CNODE_GET_LOC(oprnd)) <= -1) return -1;
+					goto done;
+
+				case HAK_CONCODE_LIST:
+					/* #l[] - an empty List over the empty chain */
+					if (emit_byte_instruction(hak, HAK_CODE_PUSH_NIL, HAK_CNODE_GET_LOC(oprnd)) <= -1) return -1;
+					if (emit_byte_instruction(hak, HAK_CODE_MAKE_LIST, HAK_CNODE_GET_LOC(oprnd)) <= -1) return -1;
 					goto done;
 
 				case HAK_CONCODE_VLIST:
@@ -7927,6 +7953,21 @@ static HAK_INLINE int emit_make_cons (hak_t* hak)
 	return n;
 }
 
+static HAK_INLINE int emit_make_list (hak_t* hak)
+{
+	hak_cframe_t* cf;
+	int n;
+
+	cf = GET_TOP_CFRAME(hak);
+	HAK_ASSERT(hak, cf->opcode == COP_EMIT_MAKE_LIST);
+	HAK_ASSERT(hak, cf->operand != HAK_NULL);
+
+	n = emit_byte_instruction(hak, HAK_CODE_MAKE_LIST, HAK_CNODE_GET_LOC(cf->operand));
+
+	POP_CFRAME(hak);
+	return n;
+}
+
 static HAK_INLINE int emit_pop_into_array (hak_t* hak)
 {
 	hak_cframe_t* cf;
@@ -8853,6 +8894,10 @@ int hak_compile (hak_t* hak, hak_cnode_t* obj, int flags)
 
 			case COP_EMIT_MAKE_CONS:
 				if (emit_make_cons(hak) <= -1) goto oops;
+				break;
+
+			case COP_EMIT_MAKE_LIST:
+				if (emit_make_list(hak) <= -1) goto oops;
 				break;
 
 			case COP_EMIT_POP_INTO_ARRAY:

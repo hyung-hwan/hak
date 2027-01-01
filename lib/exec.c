@@ -5895,6 +5895,22 @@ hak_logbfmt(hak, HAK_LOG_STDERR, ">>>%O c->sc=%O sc=%O b2=%d b3=%d nivars=%d ncv
 				break;
 			}
 
+			case HAK_CODE_MAKE_LIST:
+			{
+				/* #l[ ] - the elements were chained by the cons
+				 * instructions, or nil was pushed for #l[]. take the
+				 * chain over into a List */
+				hak_oop_t t;
+
+				LOG_INST_0(hak, "make_list");
+
+				t = hak_makelist(hak, HAK_STACK_GETTOP(hak));
+				if (HAK_UNLIKELY(!t)) goto oops_with_errmsg_supplement;
+
+				HAK_STACK_SETTOP(hak, t);
+				break;
+			}
+
 			case HAK_CODE_POP_INTO_CONS_CDR:
 			{
 				hak_oop_t t1, t2, t3;

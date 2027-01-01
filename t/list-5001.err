@@ -1,0 +1,35 @@
+## the List literal #l[ ] the reader refuses. it takes the comma rules of
+## #[ ], and no dotted tail - a List is a collection whose chain ends in nil.
+## see can_dot_list() and can_comma_list() in read.c.
+
+x := #l[1 . 2] ##ERROR: syntax error - no tail allowed in list #l[ ] - write #(... . tail) for a cell chain
+
+---
+
+x := #l[1, 2 . 3] ##ERROR: syntax error - no tail allowed in list #l[ ] - write #(... . tail) for a cell chain
+
+---
+
+x := #l[1 2] ##ERROR: syntax error - no comma before '2' in list #l[ ]
+
+---
+
+## a call inside the literal is parenthesized, as in #[ ]
+x := #l[add 1 2] ##ERROR: syntax error - no comma before '1' in list #l[ ] - parenthesize a call, as in (add ...)
+
+---
+
+x := #l[1,, 2] ##ERROR: syntax error - no element between commas in list #l[ ]
+
+---
+
+x := #l[, 1] ##ERROR: syntax error - no element before comma in list #l[ ]
+
+---
+
+x := #l[1, 2) ##ERROR: syntax error - invalid closer token around ')'
+
+---
+
+## a List is not a callee
+x := #l[1, 2](3) ##ERROR: syntax error - invalid callable '#l[ ]' in function call

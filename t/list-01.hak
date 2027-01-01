@@ -1,0 +1,203 @@
+## the List literal #l[ ] and the List class
+##
+## #l[1, 2, 3] is a List - a collection over a chain of Cons cells with a
+## header that keeps the first cell, the last cell and the size. #(1, 2, 3)
+## stays the bare chain of cells, which is not a collection, and #() is nil.
+## see hak_list_t in hak.h and the List class in collection.hak.
+
+$include-once "kernel.hak"
+
+fun chk(ok msg) {
+	if ok { printf "OK: %s\n" msg } \
+	else { printf "ERROR: %s\n" msg }
+}
+
+## --- the literal ------------------------------------------------------------
+
+l := #l[1, 2, 3]
+chk (eqv? (core.classOf l) List) "#l[ ] makes a List"
+chk (eqv? (core.classOf #(1, 2, 3)) Cons) "#( ) still makes a chain of cells"
+chk (eqv? (core.classOf #l[]) List) "#l[] is an empty List, not nil"
+chk (nil? #()) "#() is still nil"
+chk (= (sprintf "%O" l) "#l[1, 2, 3]") "a List prints as #l[ ]"
+chk (= (sprintf "%O" #l[]) "#l[]") "an empty List prints as #l[]"
+chk (= (sprintf "%J" l) "[1,2,3]") "a List is an array in JSON"
+chk (= (sprintf "%J" #l[]) "[]") "an empty List is an empty array in JSON"
+chk (= (sprintf "%O" #l[1, (+ 2 3), "x"]) "#l[1, 5, \"x\"]") "the elements are evaluated"
+chk (= (sprintf "%O" #l[(+ 1 2), if true 4 else 5]) "#l[3, 4]") "a keyword form is one element"
+chk (= (sprintf "%O" #l[#l[1], #(2, 3), #[4]]) "#l[#l[1], #(2, 3), #[4]]") "a List nests and holds other literals"
+chk (= (sprintf "%O" #l[1, 2,]) "#l[1, 2]") "a trailing comma is allowed"
+chk (= (sprintf "%O" #l[
+	1,
+	2
+]) "#l[1, 2]") "a List may span lines"
+
+## only a following [ makes the literal. #l and #list stay symbols, and
+## a:#l(...) is still a send of l
+chk (eqv? (core.classOf #l) Symbol) "#l alone is a symbol"
+chk (eqv? (core.classOf #list) Symbol) "#list is a symbol"
+chk (eqv? (core.classOf #L) Symbol) "#L is a symbol"
+
+class L1: Object {
+	fun[#ci] new() { return self }
+	fun l(a, b, c) { return (+ a b c) }
+}
+o1 := (L1:new)
+r1 := o1:#l(1, 2, 3)
+chk (= r1 6) "a:#l(...) still sends l"
+
+## a literal makes a new List each time it is evaluated
+fun mk() { return #l[1, 2] }
+chk (not (core.== (mk) (mk))) "each evaluation makes a new List"
+m1 := (mk)
+m1:addLast 3
+chk (= (sprintf "%O" (mk)) "#l[1, 2]") "changing one leaves the literal alone"
+
+## --- equality ---------------------------------------------------------------
+
+chk (#l[1, 2] = #l[1, 2]) "= compares the elements"
+chk (not (#l[1, 2] = #l[1, 3])) "= sees a different element"
+chk (not (#l[1, 2] = #l[1, 2, 3])) "= sees a different size"
+chk (not (#l[1, 2] = #[1, 2])) "a List is not equal to an Array"
+chk (#l[#l[1], "a"] = #l[#l[1], "a"]) "= compares nested elements with ="
+chk (= #l[1, 2] #l[1, 2]) "the function = compares by structure"
+chk (= (#l[1, 2]:hash) (#l[1, 2]:hash)) "equal Lists hash the same"
+
+## --- size, access and change ------------------------------------------------
+
+l := #l[1, 2, 3]
+chk (= (l:size) 3) "size"
+chk (= (l:first) 1) "first"
+chk (= (l:last) 3) "last"
+chk (= (l:at 1) 2) "at"
+chk (not (l:isEmpty?)) "isEmpty? of a non-empty List"
+chk (#l[]:isEmpty?) "isEmpty? of an empty List"
+chk (= (#l[]:size) 0) "size of an empty List"
+
+l:atPut 1 20
+chk (= (sprintf "%O" l) "#l[1, 20, 3]") "atPut"
+
+l:addLast 4
+l:addFirst 0
+chk (= (sprintf "%O" l) "#l[0, 1, 20, 3, 4]") "addLast and addFirst"
+chk (and (= (l:size) 5) (= (l:last) 4)) "size and last follow the additions"
+
+chk (= (l:removeFirst) 0) "removeFirst answers the first element"
+chk (= (l:removeLast) 4) "removeLast answers the last element"
+chk (= (sprintf "%O" l) "#l[1, 20, 3]") "and both are gone"
+chk (= (l:last) 3) "last follows removeLast"
+
+chk (= (l:removeIndex 2) 3) "removeIndex of the last element"
+chk (= (l:last) 20) "last follows removeIndex at the end"
+l:addLast 30
+chk (= (sprintf "%O" l) "#l[1, 20, 30]") "addLast after removeIndex links to the new last cell"
+
+l:remove 20
+chk (= (sprintf "%O" l) "#l[1, 30]") "remove"
+chk (= (l:removeIfAbsent 99 (fun() { return #none })) #none) "removeIfAbsent of an absent element"
+
+## emptied and refilled from either end
+e := #l[]
+e:addLast 1
+chk (and (= (e:first) 1) (= (e:last) 1)) "one element is both first and last"
+e:removeLast
+chk (and (e:isEmpty?) (= (sprintf "%O" e) "#l[]")) "removeLast empties it"
+e:addFirst 2
+chk (and (= (e:first) 2) (= (e:last) 2)) "addFirst into an empty List sets last too"
+e:removeFirst
+e:addLast 3
+chk (= (sprintf "%O" e) "#l[3]") "addLast after emptying with removeFirst"
+
+## --- iteration and copies ---------------------------------------------------
+
+c := #l[1, 2, 3, 4, 5]
+s := 0
+c:iterate (fun(x) { s := (+ s x) })
+chk (= s 15) "iterate visits every element"
+
+s := ""
+c:iterateWithIndex (fun(x, i) { s := (sprintf "%s%d@%d " s x i) })
+chk (= s "1@0 2@1 3@2 4@3 5@4 ") "iterateWithIndex gives the element, then the index"
+
+s := ""
+c:reverseDo (fun(x) { s := (sprintf "%s%d" s x) })
+chk (= s "54321") "reverseDo"
+
+chk (= (c:indexOf 3) 2) "indexOf"
+chk (= (c:indexOf 9) -1) "indexOf an absent element"
+chk (c:includes? 4) "includes?"
+chk (= (c:injectInto 0 (fun(a, x) { return (+ a x) })) 15) "injectInto"
+
+chk (= (sprintf "%O" (c:collect (fun(x) { return (* x x) }))) "#l[1, 4, 9, 16, 25]") "collect answers a List"
+chk (= (sprintf "%O" (c:select (fun(x) { return (= (mod x 2) 1) }))) "#l[1, 3, 5]") "select"
+chk (= (sprintf "%O" (c:reject (fun(x) { return (= (mod x 2) 1) }))) "#l[2, 4]") "reject"
+chk (= (sprintf "%O" (c:reverse)) "#l[5, 4, 3, 2, 1]") "reverse"
+chk (= (sprintf "%O" (c:copyFromTo 1 3)) "#l[2, 3, 4]") "copyFromTo"
+chk (= (sprintf "%O" (c:slice 2 2)) "#l[3, 4]") "slice"
+chk (= (sprintf "%O" (c:concat #l[6])) "#l[1, 2, 3, 4, 5, 6]") "concat"
+chk (= (sprintf "%O" (c:copyWith 6)) "#l[1, 2, 3, 4, 5, 6]") "copyWith"
+chk (= (sprintf "%O" c) "#l[1, 2, 3, 4, 5]") "the copies leave the List alone"
+
+## --- between Lists, cell chains and other collections -----------------------
+
+chk (= (sprintf "%O" (List:on #(1, 2, 3))) "#l[1, 2, 3]") "List:on copies a chain"
+chk (= (sprintf "%O" (List:on #())) "#l[]") "List:on nil is an empty List"
+chk (= (sprintf "%O" (#(4, 5):toList)) "#l[4, 5]") "a Cons answers toList"
+chk (= (sprintf "%O" (List:new)) "#l[]") "List:new"
+chk (= (sprintf "%O" (List:with 1 2)) "#l[1, 2]") "List:with"
+chk (= (sprintf "%O" (List:withAll #[3, 4])) "#l[3, 4]") "List:withAll"
+chk (= (sprintf "%O" (#[1, 2]:toList)) "#l[1, 2]") "an Array answers toList"
+chk (= (sprintf "%O" ((1:to 3):toList)) "#l[1, 2, 3]") "an Interval answers toList"
+chk (= (sprintf "%O" (c:toArray)) "#[1, 2, 3, 4, 5]") "a List answers toArray"
+
+ch := (c:cells)
+chk (= (sprintf "%O" ch) "#(1, 2, 3, 4, 5)") "cells answers a chain"
+chk (nil? (#l[]:cells)) "cells of an empty List is nil"
+core.cons 0 ch
+(core.cdr ch):setCar 99
+chk (= (sprintf "%O" c) "#l[1, 2, 3, 4, 5]") "the chain from cells is a copy"
+
+p := #(1, 2)
+q := (List:on p)
+q:atPut 0 10
+chk (= (core.car p) 1) "List:on leaves the chain alone"
+
+caught := nil
+try { List:on #(1 . 2) } catch (ex) { caught := ex }
+chk (= caught "not a proper chain - tail 2") "List:on refuses a dotted tail"
+
+## --- errors -----------------------------------------------------------------
+
+caught := nil
+try { #l[1, 2]:at 2 } catch (ex) { caught := ex }
+chk (= caught "index 2 out of range") "at past the end"
+
+caught := nil
+try { #l[]:first } catch (ex) { caught := ex }
+chk (= caught "first of an empty collection") "first of an empty List"
+
+caught := nil
+try { #l[]:removeLast } catch (ex) { caught := ex }
+chk (= caught "removeLast of an empty collection") "removeLast of an empty List"
+
+## --- a subclass -------------------------------------------------------------
+
+class Stack: List {
+	fun push(x) { return (self:addFirst x) }
+	fun pop() { return (self:removeFirst) }
+}
+st := (Stack:new)
+st:push 1
+st:push 2
+chk (eqv? (core.classOf st) Stack) "a subclass of List"
+chk (= (st:pop) 2) "builds on the List methods"
+chk (eqv? (core.classOf (st:collect (fun(x) { return x }))) Stack) "and its copies keep the class"
+
+## --- many cells -------------------------------------------------------------
+
+big := #l[]
+i := 0
+while (< i 20000) { big:addLast #l[i, (* i 2)]; i := (+ i 1) }
+core.gc
+chk (= (big:size) 20000) "a long List"
+chk (= (sprintf "%O" (big:at 12345)) "#l[12345, 24690]") "survives a collection"

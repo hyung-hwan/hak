@@ -368,6 +368,49 @@ hak_oop_t hak_makeinterval (hak_t* hak, hak_oop_t from, hak_oop_t to, hak_oop_t 
 	return (hak_oop_t)v;
 }
 
+hak_oop_t hak_makelist (hak_t* hak, hak_oop_t chain)
+{
+	hak_oop_list_t v;
+	hak_oop_t last, cur;
+	hak_oow_t size;
+
+	/* a List is always a proper chain - the literal #l[ ] refuses a dotted
+	 * tail in the reader, and the List methods never make one */
+	last = hak->_nil;
+	size = 0;
+	for (cur = chain; HAK_IS_CONS(hak, cur); cur = HAK_CONS_CDR(cur))
+	{
+		last = cur;
+		size++;
+	}
+	if (cur != hak->_nil)
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "improper chain for a List - tail %O", cur);
+		return HAK_NULL;
+	}
+	if (HAK_UNLIKELY(size > (hak_oow_t)HAK_SMOOI_MAX))
+	{
+		hak_seterrbfmt(hak, HAK_ERANGE, "too many elements for a List");
+		return HAK_NULL;
+	}
+
+	hak_pushvolat(hak, &chain);
+	hak_pushvolat(hak, &last);
+	v = (hak_oop_list_t)hak_instantiate(hak, hak->c_list, HAK_NULL, 0);
+	hak_popvolats(hak, 2);
+	if (HAK_UNLIKELY(!v))
+	{
+		const hak_ooch_t* orgmsg = hak_backuperrmsg(hak);
+		hak_seterrbfmt(hak, HAK_ERRNUM(hak), "unable to instantiate %O - %js", hak->c_list->name, orgmsg);
+		return HAK_NULL;
+	}
+
+	v->first = chain;
+	v->last = last;
+	v->size = HAK_SMOOI_TO_OOP(size);
+	return (hak_oop_t)v;
+}
+
 hak_oop_t hak_makearray (hak_t* hak, hak_oow_t len)
 {
 #if 0

@@ -176,6 +176,9 @@ U+201C/U+201D and U+2018/U+2019 are accepted as string and character quotes.
 
     "#["        array opener
     "#b[" "#c[" byte array / character array opener
+    "#l["       List opener. only a "[" right after "#l" makes it, so "#l",
+                "#list" and the send "a:#l(1)" are unchanged - a glued "["
+                never starts a call, so no send can be taken over
     "#("        qlist (quoted list) opener
     "#{"        dictionary opener
     '#"'        symbol literal
@@ -272,6 +275,7 @@ punctuation is pending.
     ARRAY       #[      ]
     BYTEARRAY   #b[     ]
     CHARARRAY   #c[     ]
+    LIST        #l[     ]       List - a collection over a chain of cells
     DIC         #{      }
     QLIST       #(      )       quoted data
 
@@ -428,20 +432,20 @@ that function.
 
 3.5 Separators
 
-    ","     in a glued call, and in ARRAY, BYTEARRAY, CHARARRAY, QLIST, DIC,
-            TUPLE, VLIST, a declaration list and after "var". mandatory as
-            the element boundary in the first six. optional in the rest,
+    ","     in a glued call, and in ARRAY, BYTEARRAY, CHARARRAY, LIST, QLIST,
+            DIC, TUPLE, VLIST, a declaration list and after "var". mandatory
+            as the element boundary in the first seven. optional in the rest,
             which hold names, but one style per list - see 3.5.1
     "."     only in QLIST, before the tail, in place of the last comma:
-            #(1, 2 . 3). see 5
+            #(1, 2 . 3). a LIST refuses it - see 5
     "|"     opens and closes a VLIST; may hold only identifiers and commas,
             may not nest, and is prohibited inside a data list. a "|" that
             follows an operand is the binary selector instead - see 6.5
 
 3.5.1 The comma and comma runs                                        [R]
 
-In a glued call and in ARRAY, BYTEARRAY, CHARARRAY and QLIST the comma is the
-ONLY element boundary. Each run of items between two commas is one element.
+In a glued call and in ARRAY, BYTEARRAY, CHARARRAY, LIST and QLIST the comma is
+the ONLY element boundary. Each run of items between two commas is one element.
 
 THE RULE: a call written without parentheses is a whole statement only - at
 the top level or in a {} block. Everywhere else a position holds one item, so
@@ -921,10 +925,30 @@ comma like any other argument: "g(a, ...)". "g(a ...)" is "no comma before
     array       = "#[" [element ("," element)* [","]] "]"
     bytearray   = "#b[" [element ("," element)* [","]] "]"
     chararray   = "#c[" [element ("," element)* [","]] "]"
+    list        = "#l[" [element ("," element)* [","]] "]"
     dictionary  = "#{" [key ":" value ("," key ":" value)* [","]] "}"
     qlist       = "#(" [element ("," element)* ("." element | [","])] ")"
     tuple       = "[" [item+ | item ("," item)* [","]] "]"
                     (* one style per tuple - see 3.5.1 *)
+
+A LIST is a List, the collection in collection.hak. "#l[1, 2, 3]" holds a
+chain of Cons cells with a header - the first cell, the last cell and the size
+(hak_list_t). The elements are written and evaluated as in an array. The
+compiler chains them with the QLIST instructions and MAKE_LIST takes the chain
+over, so each evaluation makes a new List. "#l[]" pushes nil and MAKE_LIST
+makes an empty List of it.
+
+    #l[1, 2, 3]             a List of three elements
+    #l[]                    an empty List - a real object, not nil
+    #l[1 . 2]               "no tail allowed in list #l[ ] - write
+                            #(... . tail) for a cell chain"
+    #l[1 2]                 "no comma before '2' in list #l[ ]"
+
+A List is a collection and a chain is not. A chain is only its first cell, so
+the empty chain "#()" is nil and cannot answer size or isEmpty?. That is why
+both literals exist: "#( )" for Lisp-style data with an optional tail, and
+"#l[ ]" for a collection. (List:on chain) and (chain:toList) copy a chain into
+a List, and (l:cells) copies the cells out into a new chain.
 
 A QLIST is a chain of Cons cells. Its elements are evaluated one by one, like
 those of an array, and the comma separates them: "#((+ 1 2), 3)" is #(3, 3)
@@ -967,8 +991,9 @@ same value (hak_fmt_object() in print.c):
     #[1, 2, 3]              printed as      #[1, 2, 3]
     #b[1,2,3]               printed as      #b[1, 2, 3]
     #c['a','b']             printed as      #c['a', 'b']
+    #l[1,2,3]               printed as      #l[1, 2, 3]
     #{1:2, 3:4}             printed as      #{1: 2, 3: 4}
-    #[1] #[] #{}            printed as written - nothing to separate
+    #[1] #[] #l[] #{}       printed as written - nothing to separate
 
 The dictionary puts ": " between a key and its value and ", " between pairs.
 Its pairs come out in bucket order, not source order. A QLIST and any chain
@@ -1006,8 +1031,9 @@ A quoted list prints as a JSON array too: "#(1, 2, 3)" is [1,2,3]. JSON has no
 pair, so the tail of a dotted list prints as the last item. "#(1, 2 . 3)" is
 also [1,2,3], and the two cannot be told apart in JSON.
 
-JSON spells nil as null: "#[nil, true]" is [null,true]. The empty list "#()"
-is nil, so it is null too.
+JSON spells nil as null: "#[nil, true]" is [null,true]. The empty chain "#()"
+is nil, so it is null too. A List is an array: "#l[1, 2]" is [1,2] and the
+empty List "#l[]" is [].
 
 A JSON object key must be a string. A string, a symbol or a character key
 already prints as one. Any other key prints in JSON as usual, and that text

@@ -562,6 +562,7 @@ enum hak_tok_type_t
 	HAK_TOK_APAREN,    /* #[ - array parenthesis */
 	HAK_TOK_BAPAREN,   /* #b[ - byte array parenthesis */
 	HAK_TOK_CAPAREN,   /* #c[ - character array parenthesis */
+	HAK_TOK_LAPAREN,   /* #l[ - List parenthesis */
 #if 0
 	HAK_TOK_WAPAREN,   /* #w[ - word array parenthesis */
 	HAK_TOK_HWAPAREN,   /* #hw[ - half-word array parenthesis */
@@ -1197,7 +1198,7 @@ enum hak_flx_state_t
 	HAK_FLX_DELIM_TOKEN,
 	HAK_FLX_DOLLARED_IDENT,
 	HAK_FLX_HMARKED_TOKEN,  /* hash-marked token */
-	HAK_FLX_HMARKED_BC,     /* #b - intermediate state before #b[, #c[, or #b-radixed binary number */
+	HAK_FLX_HMARKED_BC,     /* #b - intermediate state before #b[, #c[, #l[, or #b-radixed binary number */
 	HAK_FLX_HMARKED_BINOP,  /* #++ - binary operator symbol */
 	HAK_FLX_HMARKED_CHAR,   /* hash-marked character that begins with #\ */
 	HAK_FLX_HMARKED_IDENT,  /* literal symbol */
@@ -1611,7 +1612,7 @@ enum hak_bcode_t
 	HAK_CODE_JUMP_BACKWARD_2          = 0x4A, /* 74 */
 	HAK_CODE_JUMP_BACKWARD_3          = 0x4B, /* 75 */
 
-	/* UNUSED 0x4C - 0x53 */
+	/* UNUSED 0x4C-0x53 */
 
 	HAK_CODE_CALL_0                   = 0x54, /* 84 */
 	HAK_CODE_CALL_1                   = 0x55, /* 85 */
@@ -1666,7 +1667,7 @@ enum hak_bcode_t
 	HAK_CODE_STORE_INTO_CVAR_M_X      = 0x7C, /* 124 */
 	HAK_CODE_POP_INTO_CVAR_M_X        = 0x7D, /* 125 */
 
-	/* UNUSED 0x7E - 0x7F */
+	/* UNUSED 0x7E-0x7F */
 	HAK_CODE_STORE_INTO_IVAR_X        = 0x80, /* 128 */
 
 	HAK_CODE_PUSH_RECEIVER            = 0x81, /* 129 */
@@ -1678,18 +1679,30 @@ enum hak_bcode_t
 	/* UNUSED 0x87 */
 
 	HAK_CODE_POP_INTO_IVAR_X          = 0x88, /* 136 ## */
-
-	HAK_CODE_MAKE_INTERVAL            = 0x8D, /* 141 ## - from, to and step are on the stack; the parameter is the range marker */
-
 	HAK_CODE_PUSH_NEGONE              = 0x89, /* 137 */
 	HAK_CODE_PUSH_ZERO                = 0x8A, /* 138 */
 	HAK_CODE_PUSH_ONE                 = 0x8B, /* 139 */
 	HAK_CODE_PUSH_TWO                 = 0x8C, /* 140 */
+	HAK_CODE_MAKE_INTERVAL            = 0x8D, /* 141 ## - from, to and step are on the stack; the parameter is the range marker */
+	HAK_CODE_MAKE_LIST                = 0x8E, /* 142 - pops a cons chain and pushes a List over it */
+
+	/* UNUSED 0x8F */
 
 	HAK_CODE_PUSH_IVAR_X              = 0x90, /* 144 ## */
+
+	/* UNUSED 0x91-0x97 */
+
 	HAK_CODE_PUSH_TEMPVAR_X           = 0x98, /* 152 ## */
+
+	/* UNUSED 0x99-0x9F */
+
 	HAK_CODE_STORE_INTO_TEMPVAR_X     = 0xA0, /* 160 ## */
+
+	/* UNUSED 0xA1-0xA7 */
+
 	HAK_CODE_POP_INTO_TEMPVAR_X       = 0xA8, /* 168 ## */
+
+	/* UNUSED 0xA9-0xAF */
 
 	HAK_CODE_PUSH_LITERAL_X           = 0xB0, /* 176 ## */
 	HAK_CODE_PUSH_LITERAL_X2          = 0xB1, /* 177 */
@@ -1700,10 +1713,16 @@ enum hak_bcode_t
 
 /* TODO: generalize it to support binops, not just plus */
 	HAK_CODE_PLUS = 0xB5, /* 181 TOOD: move it to a lower code number later after killing OBJVAR instructions */
-	/* UNUSED - 0xB6-0xB7 */
+	/* UNUSED 0xB6-0xB7 */
 
 	HAK_CODE_STORE_INTO_OBJECT_X      = 0xB8, /* 184 ## */
+
+	/* UNUSED 0xB9-0xBB */
+
 	HAK_CODE_POP_INTO_OBJECT_X        = 0xBC, /* 188 ## */
+
+	/* UNUSED 0xBD-0xBF */
+
 	HAK_CODE_PUSH_OBJECT_X            = 0xC0, /* 192 ## */
 
 	/* SPREAD pops a value and pushes its elements, then pushes the number
@@ -1722,7 +1741,7 @@ enum hak_bcode_t
 
 	HAK_CODE_SEND_TO_SUPER_V          = 0xC6, /* 198 ## ## - bit 2 on */
 
-	/* UNUSED - 0xC7 */
+	/* UNUSED 0xC7 */
 
 	HAK_CODE_JUMP_BACKWARD_X          = 0xC8, /* 200 ## */
 	HAK_CODE_JUMP2_BACKWARD           = 0xC9, /* 201 */
