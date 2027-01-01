@@ -25,8 +25,8 @@ core.sem-group-add sg osem
 core.sem-group-add sg tmo
 
 p := (sys.pipe)
-r := (core.basicAt p 0)
-w := (core.basicAt p 1)
+r := (core.object-at p 0)
+w := (core.object-at p 1)
 
 ## one descriptor, two directions - the tuple now carries both
 core.sem-signal-on-input isem w

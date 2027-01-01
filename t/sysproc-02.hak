@@ -17,8 +17,8 @@ core.sem-group-add sg tmo
 fin   := (core.sem-new)
 
 p    := (sys.popen "sleep 1; exit 5" "r")
-proc := (core.basicAt p 0)
-xh   := (core.basicAt p 4)
+proc := (core.object-at p 0)
+xh   := (core.object-at p 4)
 
 if (nil? xh) {
 	printf "OK: no exit handle on this platform - skipped\n"

@@ -32,9 +32,9 @@ $pragma liberal on
 
 chk (eql? x "x") "a bare word is a string literal"
 chk (eqv? $x 5) "a $-prefixed word is a variable reference"
-## [NOTE] core.className answers a Symbol, not a String, so the comparison is
+## [NOTE] core.class-name answers a Symbol, not a String, so the comparison is
 ## against a symbol literal rather than a quoted one.
-chk (eqv? (core.className (core.classOf x)) #String) "...and the bare word really is a String"
+chk (eqv? (core.class-name (core.object-class x)) #String) "...and the bare word really is a String"
 
 ## assignment still takes a bare name on the left, as in a shell
 y := 7
@@ -61,20 +61,20 @@ chk (eqv? (idf 42) 42) "the callee of a call resolves as a name"
 chk (eql? (idf idf) "idf") "...and is text anywhere else"
 
 class K: Object { }
-chk (eqv? (core.className $K) #K) "a class may name its superclass"
+chk (eqv? (core.class-name $K) #K) "a class may name its superclass"
 
 class L { }
-chk (eqv? (core.className $L) #L) "...and a class without one still works"
+chk (eqv? (core.class-name $L) #L) "...and a class without one still works"
 
 class M: K { }
-chk (eqv? (core.className $M) #M) "...and the superclass may be a user class"
+chk (eqv? (core.class-name $M) #M) "...and the superclass may be a user class"
 
 ## a dotted name is always a reference - it never needs the sigil
-chk (eqv? (core.basicSize "abc") 3) "a dotted name needs no sigil"
+chk (eqv? (core.object-size "abc") 3) "a dotted name needs no sigil"
 
 ## a message send to a $-variable
 s := "abc"
-chk (eqv? (core.basicSize $s) 3) "a $-variable can be passed along"
+chk (eqv? (core.object-size $s) 3) "a $-variable can be passed along"
 
 $pragma liberal off
 
@@ -97,8 +97,8 @@ chk (eql? a+b "a+b") "a word with an operator character in it is text"
 chk (eql? eth0=up "eth0=up") "...so is one with an equals sign"
 chk (eql? x>1 "x>1") "...and one with an angle bracket"
 chk (eql? --force "--force") "...and one that looks like a command-line switch"
-chk (eqv? (core.className (core.classOf a+b)) #String) "the result really is a String"
-chk (eqv? (core.basicSize a+b) 3) "...an ordinary one, with a length of its own"
+chk (eqv? (core.class-name (core.object-class a+b)) #String) "the result really is a String"
+chk (eqv? (core.object-size a+b) 3) "...an ordinary one, with a length of its own"
 
 ## the exemptions above do not apply to this rule. the lexer has not yet been
 ## told what position the word sits in, so a punctuated word is text even where
@@ -170,7 +170,7 @@ chk (eqv? z 11) "a pragma inside an include does not leak back out"
 arr1 := #[
 	$include "liberal-inc3.hak"
 ]
-chk (eql? (core.basicAt arr1 0) "abc") "a word keeps the mode of the file that wrote it, not the one that closes the form"
+chk (eql? (core.object-at arr1 0) "abc") "a word keeps the mode of the file that wrote it, not the one that closes the form"
 
 gv := 77
 $pragma liberal on
@@ -178,7 +178,7 @@ arr2 := #[
 	$include "liberal-inc4.hak"
 ]
 $pragma liberal off
-chk (eqv? (core.basicAt arr2 0) 77) "...and the same holds for a strict word closing inside a liberal form"
+chk (eqv? (core.object-at arr2 0) 77) "...and the same holds for a strict word closing inside a liberal form"
 
 ## --- what the mode does not change -------------------------------------------
 

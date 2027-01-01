@@ -726,7 +726,7 @@ typedef enum hak_cnode_flag_t hak_cnode_flag_t;
 /* What may stand on the left of ':=', and inside the [ ] of a multi-assignment.
  *
  * A plain symbol (x) or a class-level dotted one (self.x, super.x). NOT a
- * general dotted symbol - core.basicSize names something owned elsewhere and is
+ * general dotted symbol - core.object-size names something owned elsewhere and is
  * not assignable - and NOT an RSYMBOL, because $x is the liberal-mode spelling
  * of a REFERENCE; an assignment names its target bare, as in a shell.
  *
@@ -1712,7 +1712,7 @@ enum hak_bcode_t
 	HAK_CODE_PUSH_CHARLIT             = 0xB4, /* 180 */
 
 /* TODO: generalize it to support binops, not just plus */
-	HAK_CODE_PLUS = 0xB5, /* 181 TOOD: move it to a lower code number later after killing OBJVAR instructions */
+	HAK_CODE_PLUS = 0xB5, /* 181 TODO: move it to a lower code number later after killing OBJVAR instructions */
 	/* UNUSED 0xB6-0xB7 */
 
 	HAK_CODE_STORE_INTO_OBJECT_X      = 0xB8, /* 184 ## */
@@ -2551,31 +2551,13 @@ hak_pfrc_t hak_pf_number_ne (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 
 hak_pfrc_t hak_pf_eqv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_eql (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_eqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_nqv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_nql (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_nqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 
-/* these live in prim.c. the core module registers every one of them, and
- * prim.c gives some a global name as well - see builtin_prims[] there */
+/* these live in prim.c, which gives them a global name - see builtin_prims[]
+ * there. the core module registers them as well */
 hak_pfrc_t hak_pf_not (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_or (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-
 hak_pfrc_t hak_pf_is_nil (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_boolean (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_character (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_error (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_smptr (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_integer (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_numeric (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_string (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_array (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_bytearray (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_dictionary (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_compiled_block (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_is_object (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 
 hak_pfrc_t hak_pf_integer_quo (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_integer_rem (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
@@ -2585,8 +2567,6 @@ hak_pfrc_t hak_pf_integer_mod (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_va_context (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_va_count (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_va_get (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-
-hak_pfrc_t hak_pf_object_new (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 
 hak_pfrc_t hak_pf_process_current (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_process_fork (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
@@ -2616,7 +2596,6 @@ hak_pfrc_t hak_pf_semaphore_group_wait (hak_t* hak, hak_mod_t* mod, hak_ooi_t na
  * on. the same arrangement as core.+ against +: the short name is the one to
  * type, the core. name is the one the class library uses because a script may
  * shadow the short one. */
-hak_pfrc_t hak_pf_gc (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_printf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_sprintf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_scanf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
@@ -2627,17 +2606,6 @@ hak_pfrc_t hak_pf_gets (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_putb (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_putc (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 hak_pfrc_t hak_pf_puts (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_log (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_logf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-
-/* the signal primitives live in prim.c but are registered by the sys module,
- * which reaches them as sys.sig-getfd, sys.sig-get, sys.sig-set, sys.sig-catch
- * and sys.sig-uncatch */
-hak_pfrc_t hak_pf_system_get_sigfd (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_system_get_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_system_set_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_system_catch_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
-hak_pfrc_t hak_pf_system_uncatch_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs);
 
 /* ========================================================================= */
 /* std.c                                                                    */

@@ -40,10 +40,10 @@ fun vargs(a ...) {
 fun vchk() {
 	| r |
 	r := (vargs 1 2 3)
-	chk (= (core.basicAt r 0) 2) "core.va-count counts the variable arguments"
-	chk (= (core.basicAt r 0) (core.basicAt r 1)) "...as va-count does"
-	chk (= (core.basicAt r 2) 3) "core.va-get reaches a variable argument"
-	chk (= (core.basicAt r 2) (core.basicAt r 3)) "...as va-get does"
+	chk (= (core.object-at r 0) 2) "core.va-count counts the variable arguments"
+	chk (= (core.object-at r 0) (core.object-at r 1)) "...as va-count does"
+	chk (= (core.object-at r 2) 3) "core.va-get reaches a variable argument"
+	chk (= (core.object-at r 2) (core.object-at r 3)) "...as va-get does"
 }
 vchk
 
@@ -64,7 +64,7 @@ chk (core.array? #[1]) "core.array?"
 chk (core.bytearray? #b[1]) "core.bytearray?"
 chk (core.dictionary? #{}) "core.dictionary?"
 chk (core.fun? (fun() { return 1 })) "core.fun?"
-chk (core.class? (core.classOf 1)) "core.class?"
+chk (core.class? (core.object-class 1)) "core.class?"
 chk (not (core.integer? "1")) "a predicate answers false too"
 
 ## the plain names are gone

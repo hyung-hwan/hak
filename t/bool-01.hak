@@ -27,9 +27,9 @@ chk (== ((true:not):not) true) "not twice gives true back"
 chk (== ((false:not):not) false) "...and false back"
 chk (== (true:not) (not true)) "the not message agrees with the not function on true"
 chk (== (false:not) (not false)) "...and on false"
-chk (core.instRespondsTo true #not) "true responds to not"
-chk (not (core.instRespondsTo nil #not)) "nil does not respond to not"
-chk (not (core.instRespondsTo 0 #not)) "...nor does a number"
+chk (core.object-responds-to? true #not) "true responds to not"
+chk (not (core.object-responds-to? nil #not)) "nil does not respond to not"
+chk (not (core.object-responds-to? 0 #not)) "...nor does a number"
 
 ## the not function refuses a non-boolean too
 fun notmsg(x) {
@@ -59,8 +59,8 @@ fun pairs() {
 	while (< i 2) {
 		j := 0
 		while (< j 2) {
-			a := (core.basicAt vals i)
-			b := (core.basicAt vals j)
+			a := (core.object-at vals i)
+			b := (core.object-at vals j)
 			if (~~ (a & b) (core._and a b)) { chk false (sprintf "& and _and differ on %O %O" a b) }
 			if (~~ (a | b) (core._or a b)) { chk false (sprintf "| and _or differ on %O %O" a b) }
 			if (~~ (a & b) (and a b)) { chk false (sprintf "& and the and form differ on %O %O" a b) }
@@ -126,7 +126,7 @@ chk (= (true & 42) 42) "true & x answers x whatever it is"
 chk (== (false & 42) false) "false & x answers false"
 chk (== (true | 42) true) "true | x answers true"
 chk (= (false | 42) 42) "false | x answers x whatever it is"
-chk (not (core.instRespondsTo nil #&)) "nil does not respond to &"
+chk (not (core.object-responds-to? nil #&)) "nil does not respond to &"
 
 if (= fails 0) { printf "OK: %d checks passed\n" checks } \
 else { printf "ERROR: %d of %d checks failed\n" fails checks }

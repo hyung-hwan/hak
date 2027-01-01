@@ -36,14 +36,14 @@ fun waitin(h secs) {
 fun round(n) {
 	| p outh buf ready got |
 	p := (sys.popen "sleep 0.4; echo hi" "r")
-	outh := (core.basicAt p 2)
+	outh := (core.object-at p 2)
 	ready := (waitin outh 5)
-	buf := (core.basicNew ByteArray 8)
+	buf := (core.object-new ByteArray 8)
 	got := (sys.read outh buf)
 	chk (= ready 1) "the child's output was reported ready"
 	## -1 here means the wakeup belonged to a previous round's pipe
 	chk (= got 3) "the ready descriptor really had the child's bytes"
-	sys.pclose (core.basicAt p 0)
+	sys.pclose (core.object-at p 0)
 }
 
 ## every round closes its pipe, so the next popen gets the same descriptor

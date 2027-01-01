@@ -2820,7 +2820,7 @@ class A: Base   { fun greet() { return super:greet() } }
 class B: A      { }
 ## --------------------------------------
 ##B:basicNew(0):greet()
-core.basicNew(B):greet()
+core.object-new(B):greet()
 
 if i pass the class of the receiver to find_cmethod_noseterr() or find_imethod_noseterr(),
 and if the receiver doesn't define the function, there can be endless recursion.

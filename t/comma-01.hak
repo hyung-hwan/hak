@@ -43,8 +43,8 @@ chk (eqv? add2(1, add2(2, 3)) 6) "...and so can one that FOLLOWS a comma"
 chk (eqv? add2(add2(1, 2), add2(3, 4)) 10) "...on both sides of the comma"
 chk (eqv? add2(1, add2(2, add2(3, 4))) 10) "...nested two deep after a comma"
 j := #[ 1, add2(2, 3) ]
-chk (eqv? (core.basicSize j) 2) "a data list keeps the comma before a call"
-chk (eqv? (core.basicAt j 1) 5) "...and the call answered into it"
+chk (eqv? (core.object-size j) 2) "a data list keeps the comma before a call"
+chk (eqv? (core.object-at j 1) 5) "...and the call answered into it"
 
 ## an element is one item. a call in it is parenthesized or glued - a run
 ## like 'add2(1, add2 2 3)' is an error, see call-5002.err.
@@ -73,21 +73,21 @@ chk (eqv? (add2 (add2 1 2) 4) 7) "...nested too"
 ## --- data lists -------------------------------------------------------------
 
 b := #[ 1, 2, 3 ]
-chk (eqv? (core.basicSize b) 3) "an array holds one element per comma"
-chk (eqv? (core.basicAt b 0) 1) "...the first"
-chk (eqv? (core.basicAt b 2) 3) "...and the last"
+chk (eqv? (core.object-size b) 3) "an array holds one element per comma"
+chk (eqv? (core.object-at b 0) 1) "...the first"
+chk (eqv? (core.object-at b 2) 3) "...and the last"
 
 c := #[ if (> 1 2) 10 else 20, 3 ]
-chk (eqv? (core.basicSize c) 2) "a keyword form is one array element"
-chk (eqv? (core.basicAt c 0) 20) "...and it was evaluated"
-chk (eqv? (core.basicAt c 1) 3) "...with the element after it intact"
+chk (eqv? (core.object-size c) 2) "a keyword form is one array element"
+chk (eqv? (core.object-at c 0) 20) "...and it was evaluated"
+chk (eqv? (core.object-at c 1) 3) "...with the element after it intact"
 
 k := #[ (add2 1 2) ]
-chk (eqv? (core.basicSize k) 1) "a parenthesized call is one array element"
-chk (eqv? (core.basicAt k 0) 3) "...the value that the call answers"
+chk (eqv? (core.object-size k) 1) "a parenthesized call is one array element"
+chk (eqv? (core.object-at k 0) 3) "...the value that the call answers"
 
 d := #b[ 1, 2, 3 ]
-chk (eqv? (core.basicSize d) 3) "a byte array takes commas"
+chk (eqv? (core.object-size d) 3) "a byte array takes commas"
 
 ## the quoted list #( ) takes commas like the other data lists. it is a chain
 ## of Cons cells, and a dot takes the place of the last comma before a tail
@@ -277,8 +277,8 @@ chk (eqv? id(5,) 5) "...after a single argument too"
 chk (eqv? id((add2 1 2),) 3) "...and after a parenthesized call"
 
 g := #[ if (> 1 2) 10 else 20, ]
-chk (eqv? (core.basicSize g) 1) "a data list takes a trailing comma too"
-chk (eqv? (core.basicAt g 0) 20) "...and keeps the keyword form before it whole"
+chk (eqv? (core.object-size g) 1) "a data list takes a trailing comma too"
+chk (eqv? (core.object-at g 0) 20) "...and keeps the keyword form before it whole"
 
 h := #{ 1:2, }
 chk (= (dic.size h) 1) "a dictionary takes a trailing comma"

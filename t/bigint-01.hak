@@ -56,19 +56,19 @@ edges := #[
 	99999999999999999999999999999999999999
 ]
 
-n := (core.basicSize edges)
+n := (core.object-size edges)
 i := 0
 while (< i n) {
 	j := 0
 	while (< j n) {
-		chkdiv (core.basicAt edges i) (core.basicAt edges j) "edge / edge"
-		chkdiv (- 0 (core.basicAt edges i)) (core.basicAt edges j) "-edge / edge"
-		chkdiv (core.basicAt edges i) (- 0 (core.basicAt edges j)) "edge / -edge"
-		chkdiv (- 0 (core.basicAt edges i)) (- 0 (core.basicAt edges j)) "-edge / -edge"
+		chkdiv (core.object-at edges i) (core.object-at edges j) "edge / edge"
+		chkdiv (- 0 (core.object-at edges i)) (core.object-at edges j) "-edge / edge"
+		chkdiv (core.object-at edges i) (- 0 (core.object-at edges j)) "edge / -edge"
+		chkdiv (- 0 (core.object-at edges i)) (- 0 (core.object-at edges j)) "-edge / -edge"
 		j := (+ j 1)
 	}
 	## zero divides cleanly by anything; nothing divides by zero
-	chkdiv 0 (core.basicAt edges i) "0 / edge"
+	chkdiv 0 (core.object-at edges i) "0 / edge"
 	i := (+ i 1)
 }
 
@@ -125,7 +125,7 @@ while (< round ROUNDS) {
 	chk (= (abs a) (abs (- 0 a))) "negation does not change the magnitude"
 
 	## printing and parsing are separate code paths from the arithmetic
-	chk (= a (core.basicAt (sscanf "%d" (sprintf "%d" a)) 0)) "decimal round trip"
+	chk (= a (core.object-at (sscanf "%d" (sprintf "%d" a)) 0)) "decimal round trip"
 
 	## a left shift followed by the matching right shift is the identity on a
 	## non-negative value

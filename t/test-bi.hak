@@ -75,7 +75,7 @@ while (or (= ROUNDS 0) (< rounds ROUNDS)) {
 		if (not (eqv? (< r 0) (< n 0))) { report n d q r "the remainder does not carry the sign of the dividend" }
 	}
 	if (>= (abs (mod n d)) (abs d)) { report n d q r "the floored remainder is not smaller than the divisor" }
-	if (~= n (core.basicAt (sscanf "%d" (sprintf "%d" n)) 0)) { report n d q r "the dividend does not survive a decimal round trip" }
+	if (~= n (core.object-at (sscanf "%d" (sprintf "%d" n)) 0)) { report n d q r "the dividend does not survive a decimal round trip" }
 
 	if (~= REPORT 0) {
 		if (= (rem rounds REPORT) 0) { printf "%d rounds, %d failures\n" rounds fails }

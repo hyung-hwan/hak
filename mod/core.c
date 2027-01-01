@@ -32,46 +32,7 @@
 #include "../lib/hak-prv.h"
 #endif
 
-static hak_pfrc_t pf_core_basic_new (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t obj, inst;
-	hak_ooi_t nsize;
-
-	obj = HAK_STACK_GETARG(hak, nargs, 0);
-	if (!HAK_IS_CLASS(hak, obj))
-	{
-		hak_seterrbfmt(hak, HAK_EINVAL, "object not class - %O", obj);
-		return HAK_PF_FAILURE;
-	}
-
-	nsize = 0;
-	if (nargs >= 2)
-	{
-		hak_oop_t size;
-
-		size = HAK_STACK_GETARG(hak, nargs, 1);
-		if (!HAK_OOP_IS_SMOOI(size))
-		{
-			hak_seterrbfmt(hak, HAK_EINVAL, "size not numeric - %O", size);
-			return HAK_PF_FAILURE;
-		}
-
-		nsize = HAK_OOP_TO_SMOOI(size);
-		if (nsize < 0)
-		{
-			hak_seterrbfmt(hak, HAK_EINVAL, "size not valid - %zd", nsize);
-			return HAK_PF_FAILURE;
-		}
-	}
-
-	inst = hak_instantiate(hak, (hak_oop_class_t)obj, HAK_NULL, nsize);
-	if (HAK_UNLIKELY(!inst)) return HAK_PF_FAILURE;
-
-	HAK_STACK_SETRET(hak, nargs, inst);
-	return HAK_PF_SUCCESS;
-}
-
-static hak_pfrc_t __basic_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int span_fixed)
+static hak_pfrc_t __object_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int span_fixed)
 {
 	hak_oop_t obj, val;
 	hak_oop_t pos;
@@ -81,7 +42,12 @@ static hak_pfrc_t __basic_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int s
 	obj = HAK_STACK_GETARG(hak, nargs, 0);
 	pos = HAK_STACK_GETARG(hak, nargs, 1);
 
-	if (!HAK_OOP_IS_POINTER(obj) || !HAK_OBJ_GET_FLAGS_FLEXI(obj))
+	/* object-at reaches the indexed slots only, so the receiver needs some.
+	 * object-slot-at (span_fixed) reaches every slot, named instance variables
+	 * included, so it reads a plain object too - a Cons, or an instance of a
+	 * class with no indexed part. writing stays with __object_at_put(), which
+	 * still wants an indexed receiver. */
+	if (!HAK_OOP_IS_POINTER(obj) || (!span_fixed && !HAK_OBJ_GET_FLAGS_FLEXI(obj)))
 	{
 	unindexable:
 		/* the receiver is a special numeric object or a non-indexable object */
@@ -163,17 +129,17 @@ static hak_pfrc_t __basic_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int s
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_core_basic_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+static hak_pfrc_t pf_core_object_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
-	return __basic_at(hak, mod, nargs, 0);
+	return __object_at(hak, mod, nargs, 0);
 }
 
-static hak_pfrc_t pf_core_prim_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+static hak_pfrc_t pf_core_object_slot_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
-	return __basic_at(hak, mod, nargs, 1);
+	return __object_at(hak, mod, nargs, 1);
 }
 
-static hak_pfrc_t __basic_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int span_fixed)
+static hak_pfrc_t __object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, int span_fixed)
 {
 	hak_oop_t obj, val;
 	hak_oop_t pos;
@@ -287,22 +253,25 @@ static hak_pfrc_t __basic_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs, i
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_core_basic_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+static hak_pfrc_t pf_core_object_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
-	return __basic_at_put(hak, mod, nargs, 0);
+	return __object_at_put(hak, mod, nargs, 0);
 }
 
-static hak_pfrc_t pf_core_prim_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+static hak_pfrc_t pf_core_object_slot_at_put (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
-	return __basic_at_put(hak, mod, nargs, 1);
+	return __object_at_put(hak, mod, nargs, 1);
 }
 
-static hak_pfrc_t pf_core_basic_size (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+/* (core.object-slot-size obj) -> the number of slots object-slot-at reaches:
+ * the named instance variables and the indexed slots after them. this is what
+ * object-size answered when it was still called basicSize. */
+static hak_pfrc_t pf_core_object_slot_size (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
-	hak_oop_oop_t src;
+	hak_oop_t src;
 	hak_oop_t size;
 
-	src = (hak_oop_oop_t)HAK_STACK_GETARG(hak, nargs, 0);
+	src = HAK_STACK_GETARG(hak, nargs, 0);
 
 	if (!HAK_OOP_IS_POINTER(src))
 	{
@@ -317,14 +286,58 @@ static hak_pfrc_t pf_core_basic_size (hak_t* hak, hak_mod_t* mod, hak_ooi_t narg
 	return HAK_PF_SUCCESS;
 }
 
+/* (core.object-size obj) -> the number of indexed slots, the ones object-at
+ * and object-at-put reach. the named instance variables sit in front of them
+ * and are not counted, so the last valid position is always this minus 1.
+ * an object with no indexed part answers 0.
+ *
+ * this used to answer the whole size, named instance variables included,
+ * which is the range of object-slot-at instead. a subclass of Array with an
+ * instance variable then reported one element too many. object-slot-size
+ * answers the whole size now. */
+static hak_pfrc_t pf_core_object_size (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t src;
+	hak_oop_t size;
+	hak_oow_t count;
+
+	src = HAK_STACK_GETARG(hak, nargs, 0);
+
+	if (!HAK_OOP_IS_POINTER(src))
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "source not sizable - %O", src);
+		return HAK_PF_FAILURE;
+	}
+
+	count = 0;
+	if (HAK_OBJ_GET_FLAGS_FLEXI(src))
+	{
+		hak_oop_class_t _class;
+		hak_oow_t fixed;
+
+		/* the same split __object_at() makes */
+		_class = (hak_oop_class_t)HAK_CLASSOF(hak, src);
+		fixed = HAK_CLASS_SPEC_NAMED_INSTVARS(HAK_OOP_TO_SMOOI(_class->spec));
+		count = HAK_OBJ_GET_SIZE(src) - fixed;
+	}
+
+	size = hak_oowtoint(hak, count);
+	if (!size) return HAK_PF_FAILURE;
+
+	HAK_STACK_SETRET(hak, nargs, size);
+	return HAK_PF_SUCCESS;
+}
+
 /* ------------------------------------------------------------------------ *
  * CONS CELLS
  *
  * A data list written #(1 2 3) is a chain of Cons cells, and a Cons keeps its
  * head and tail in named instance variables rather than indexed slots. That
- * puts it outside the reach of basicAt and primAt, both of which require a
+ * put it outside the reach of basicAt and primAt, both of which required a
  * flexi (indexed) receiver, so a list was previously opaque to hak code. These
  * three give the class library what it needs to walk one and to build one.
+ * object-slot-at, primAt's successor, now reads a Cons too, but it can't
+ * build one and these stay the way to use a list.
  * ------------------------------------------------------------------------ */
 
 static hak_pfrc_t pf_core_car (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
@@ -379,9 +392,9 @@ static hak_pfrc_t pf_core_cons (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-/* (core.classOf obj) -> the class of obj
+/* (core.object-class obj) -> the class of obj
  *
- * className answers a string, which is no use for building something of the
+ * class-name answers a string, which is no use for building something of the
  * same kind as the receiver. This answers the class itself, so that a method
  * can do what Smalltalk spells "self species new:" - collect and select on a
  * String returning a String rather than an Array of characters.
@@ -390,11 +403,58 @@ static hak_pfrc_t pf_core_cons (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
  * a character, an error or a small pointer - so this is total: every object has
  * a class.
  */
-static hak_pfrc_t pf_core_class_of (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+static hak_pfrc_t pf_core_object_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t obj;
 	obj = HAK_STACK_GETARG(hak, nargs, 0);
 	HAK_STACK_SETRET(hak, nargs, (hak_oop_t)HAK_CLASSOF(hak, obj));
+	return HAK_PF_SUCCESS;
+}
+
+/* (core.object-new class [size]) -> a new instance of class, with size
+ * indexed slots if given */
+static hak_pfrc_t pf_core_object_new (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t obj;
+	hak_oop_t _class;
+	hak_oow_t size = 0;
+
+	_class = HAK_STACK_GETARG(hak, nargs, 0);
+	if (!HAK_IS_CLASS(hak, _class))
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "not a class - %O", _class);
+		return HAK_PF_FAILURE;
+	}
+
+	if (nargs >= 2)
+	{
+		int n;
+		hak_oop_t sz;
+
+		sz = HAK_STACK_GETARG(hak, nargs, 1);
+		n = hak_inttooow_noseterr(hak, sz, &size);
+		if (n <= 0)
+		{
+			hak_seterrbfmt(hak, HAK_EINVAL, "invalid size - %O", sz);
+			return HAK_PF_FAILURE;
+		}
+	}
+
+	obj = hak_instantiate(hak, (hak_oop_class_t)_class, HAK_NULL, size);
+	if (HAK_UNLIKELY(!obj)) return HAK_PF_FAILURE;
+
+	HAK_STACK_SETRET(hak, nargs, obj);
+	return HAK_PF_SUCCESS;
+}
+
+/* (core.object? x) -> true unless x is a class */
+static hak_pfrc_t pf_core_is_object (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	/*rv = (HAK_IS_INSTANCE(hak, x))? hak->_true: hak->_false;*/
+	rv = (!HAK_IS_CLASS(hak, x))? hak->_true: hak->_false; /* true if not a class object itself */
+	HAK_STACK_SETRET(hak, nargs, rv);
 	return HAK_PF_SUCCESS;
 }
 
@@ -450,7 +510,7 @@ static hak_pfrc_t pf_core_class_responds_to (hak_t* hak, hak_mod_t* mod, hak_ooi
 	msg = HAK_STACK_GETARG(hak, nargs, 1);
 	if (!HAK_IS_CLASS(hak, obj))
 	{
-		hak_seterrbfmt(hak, HAK_EINVAL, "receiver not class - %O", msg);
+		hak_seterrbfmt(hak, HAK_EINVAL, "receiver not class - %O", obj);
 		return HAK_PF_FAILURE;
 	}
 	if (!HAK_OBJ_IS_CHAR_POINTER(msg))
@@ -464,7 +524,7 @@ static hak_pfrc_t pf_core_class_responds_to (hak_t* hak, hak_mod_t* mod, hak_ooi
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_core_inst_responds_to (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+static hak_pfrc_t pf_core_object_responds_to (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t obj;
 	hak_oop_t msg;
@@ -854,7 +914,7 @@ static hak_pfrc_t pf_core_hash (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-/* (core.identityHash obj) - Object>>hash and IdentityDictionary */
+/* (core.identity-hash obj) - Object>>hash and IdentityDictionary */
 static hak_pfrc_t pf_core_identity_hash (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oow_t hv;
@@ -902,6 +962,354 @@ static hak_pfrc_t pf_number_tdiv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
+/* ------------------------------------------------------------------------ *
+ * LOGGING AND GC
+ * ------------------------------------------------------------------------ */
+
+static void log_char_object (hak_t* hak, hak_bitmask_t mask, hak_oop_char_t msg)
+{
+	hak_ooi_t n;
+	hak_oow_t rem;
+	const hak_ooch_t* ptr;
+
+	HAK_ASSERT(hak, HAK_OBJ_GET_FLAGS_TYPE(msg) == HAK_OBJ_TYPE_CHAR);
+
+	rem = HAK_OBJ_GET_SIZE(msg);
+	ptr = msg->slot;
+
+start_over:
+	while (rem > 0)
+	{
+		if (*ptr == '\0')
+		{
+			n = hak_logbfmt(hak, mask, "%jc", *ptr);
+			HAK_ASSERT(hak, n == 1);
+			rem -= n;
+			ptr += n;
+			goto start_over;
+		}
+
+		n = hak_logbfmt(hak, mask, "%.*js", rem, ptr);
+		if (n <= -1) break;
+		if (n == 0)
+		{
+			/* to skip the unprinted character.
+			 * actually, this check is not needed because of '\0' skipping
+			 * at the beginning  of the loop */
+			n = hak_logbfmt(hak, mask, "%jc", *ptr);
+			HAK_ASSERT(hak, n == 1);
+		}
+		rem -= n;
+		ptr += n;
+	}
+}
+
+static hak_pfrc_t pf_core_log (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+/* TODO: accept log level */
+	hak_oop_t msg;
+	hak_bitmask_t mask;
+	hak_ooi_t k;
+
+	/*level = HAK_STACK_GET(hak, hak->sp - nargs + 1);
+	if (!HAK_OOP_IS_SMOOI(level)) mask = HAK_LOG_APP | HAK_LOG_INFO;
+	else mask = HAK_LOG_APP | HAK_OOP_TO_SMOOI(level);*/
+	mask = HAK_LOG_APP | HAK_LOG_FATAL; /* TODO: accept logging level .. */
+
+	for (k = 0; k < nargs; k++)
+	{
+		msg = HAK_STACK_GETARG(hak, nargs, k);
+
+		if (msg == hak->_nil || msg == hak->_true || msg == hak->_false)
+		{
+			goto dump_object;
+		}
+		else if (HAK_OOP_IS_CHAR(msg))
+		{
+			hak_logbfmt(hak, mask, "%jc", HAK_OOP_TO_CHAR(msg));
+		}
+		else if (HAK_OOP_IS_POINTER(msg))
+		{
+			if (HAK_OBJ_GET_FLAGS_TYPE(msg) == HAK_OBJ_TYPE_CHAR)
+			{
+				log_char_object(hak, mask, (hak_oop_char_t)msg);
+			}
+			else if (HAK_OBJ_GET_FLAGS_TYPE(msg) == HAK_OBJ_TYPE_OOP)
+			{
+				/* visit only 1-level down into an array-like object */
+				hak_oop_t inner;
+				hak_oow_t i;
+
+				if (HAK_OBJ_GET_CLASS(msg) != (hak_oop_t)hak->c_array) goto dump_object;
+
+				for (i = 0; i < HAK_OBJ_GET_SIZE(msg); i++)
+				{
+					inner = ((hak_oop_oop_t)msg)->slot[i];
+
+					if (i > 0) hak_logbfmt(hak, mask, " ");
+					if (HAK_OOP_IS_CHAR(inner))
+					{
+						hak_logbfmt(hak, mask, "%jc", HAK_OOP_TO_CHAR(inner));
+					}
+					else if (HAK_OOP_IS_POINTER(inner) && HAK_OBJ_GET_FLAGS_TYPE(inner) == HAK_OBJ_TYPE_CHAR)
+					{
+						log_char_object(hak, mask, (hak_oop_char_t)inner);
+					}
+					else
+					{
+						hak_logbfmt(hak, mask, "%O", inner);
+					}
+				}
+			}
+			else goto dump_object;
+		}
+		else
+		{
+		dump_object:
+			hak_logbfmt(hak, mask, "%O", msg);
+		}
+	}
+
+	HAK_STACK_SETRET(hak, nargs, hak->_nil);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_logf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	if (hak_logfmtcallstack(hak, nargs) <= -1)
+	{
+		HAK_STACK_SETRETTOERRNUM(hak, nargs);
+	}
+	else
+	{
+/* TODO: better return code? */
+		HAK_STACK_SETRET(hak, nargs, hak->_nil);
+	}
+
+	return HAK_PF_SUCCESS;
+}
+
+/* (core.gc) - run a full garbage collection */
+static hak_pfrc_t pf_core_gc (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_gc(hak, 1);
+	HAK_STACK_SETRET(hak, nargs, hak->_nil);
+	return HAK_PF_SUCCESS;
+}
+
+/* ------------------------------------------------------------------------ *
+ * PREDICATES AND BOOLEAN FUNCTIONS
+ *
+ * eqv?, eql?, nqv?, nql?, nil? and not stay in lib/prim.c because they have a
+ * global name too. these are reached through core. only.
+ * ------------------------------------------------------------------------ */
+
+static hak_pfrc_t pf_core_eqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	/* equal kind? */
+	hak_oop_t a0, a1, rv;
+
+	a0 = HAK_STACK_GETARG(hak, nargs, 0);
+	a1 = HAK_STACK_GETARG(hak, nargs, 1);
+
+	rv = (HAK_CLASSOF(hak, a0) == HAK_CLASSOF(hak, a1)? hak->_true: hak->_false);
+
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_nqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	/* not equal kind? */
+	hak_oop_t a0, a1, rv;
+
+	a0 = HAK_STACK_GETARG(hak, nargs, 0);
+	a1 = HAK_STACK_GETARG(hak, nargs, 1);
+
+	rv = (HAK_CLASSOF(hak, a0) != HAK_CLASSOF(hak, a1)? hak->_true: hak->_false);
+
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_boolean (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_IS_TRUE(hak, x) || HAK_IS_FALSE(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_character (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_OOP_IS_CHAR(x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_error (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_OOP_IS_ERROR(x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_smptr (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_OOP_IS_SMPTR(x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_integer (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (hak_isint(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_numeric (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (hak_isint(hak, x) || HAK_IS_FPDEC(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_string (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_IS_STRING(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_array (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_IS_ARRAY(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_bytearray (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_IS_BYTEARRAY(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_dictionary (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t x, c;
+
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	for (c = HAK_CLASSOF(hak, x); HAK_IS_CLASS(hak, c); c = ((hak_oop_class_t)c)->superclass)
+	{
+		if (c == (hak_oop_t)hak->c_dictionary)
+		{
+			HAK_STACK_SETRET(hak, nargs, hak->_true);
+			return HAK_PF_SUCCESS;
+		}
+	}
+	HAK_STACK_SETRET(hak, nargs, hak->_false);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_fun (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_IS_COMPILED_BLOCK(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_is_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t rv, x;
+	x = HAK_STACK_GETARG(hak, nargs, 0);
+	rv = (HAK_IS_CLASS(hak, x))? hak->_true: hak->_false;
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t arg, rv;
+	hak_ooi_t i;
+
+	rv = hak->_true;
+	/* the first argument is at 0. the loop used to start at 1, so the first
+	 * operand was never looked at - (_or true false) answered false */
+	for (i = 0; i < nargs; i++)
+	{
+		arg = HAK_STACK_GETARG(hak, nargs, i);
+		if (arg == hak->_true)
+		{
+			/* do nothing */
+		}
+		else if (arg == hak->_false)
+		{
+			rv = hak->_false;
+			break;
+		}
+		else
+		{
+			hak_seterrbfmt(hak, HAK_EINVAL, "boolean parameter expected - %O", arg);
+			return HAK_PF_FAILURE;
+		}
+	}
+
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_core_or (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t arg, rv;
+	hak_ooi_t i;
+
+	rv = hak->_false;
+	/* the first argument is at 0. the loop used to start at 1, so the first
+	 * operand was never looked at - (_or true false) answered false */
+	for (i = 0; i < nargs; i++)
+	{
+		arg = HAK_STACK_GETARG(hak, nargs, i);
+		if (arg == hak->_true)
+		{
+			rv = hak->_true;
+			break;
+		}
+		else if (arg == hak->_false)
+		{
+			/* do nothing */
+		}
+		else
+		{
+			hak_seterrbfmt(hak, HAK_EINVAL, "boolean parameter expected - %O", arg);
+			return HAK_PF_FAILURE;
+		}
+	}
+
+	HAK_STACK_SETRET(hak, nargs, rv);
+	return HAK_PF_SUCCESS;
+}
+
 /* [NOTE] query() finds an entry by binary search, so this table has to stay
  *        sorted by name. '~' sorts after every letter, which is why the '~'
  *        entries sit at the end. '!' sorts before every other character, which
@@ -926,17 +1334,13 @@ static hak_pfinfo_t pfinfos[] =
 	{ ">=",                   { HAK_PFBASE_FUNC, hak_pf_number_ge,              2, 2 } },
 
 /* TODO: add more builtin primitives here... */
-	{ "_and",                 { HAK_PFBASE_FUNC, hak_pf_and,                    2,  HAK_TYPE_MAX(hak_oow_t) } },
-	{ "_or",                  { HAK_PFBASE_FUNC, hak_pf_or,                     2,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "_and",                 { HAK_PFBASE_FUNC, pf_core_and,                   2,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "_or",                  { HAK_PFBASE_FUNC, pf_core_or,                    2,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "abs",                  { HAK_PFBASE_FUNC, hak_pf_number_abs,             1,  1 } },
 
 	{ "active-process",       { HAK_PFBASE_FUNC, hak_pf_process_current,        0,  0 } },
 
-	{ "array?",               { HAK_PFBASE_FUNC, hak_pf_is_array,               1,  1 } },
-	{ "basicAt",              { HAK_PFBASE_FUNC, pf_core_basic_at,              2,  2 } },
-	{ "basicAtPut",           { HAK_PFBASE_FUNC, pf_core_basic_at_put,          3,  3 } },
-	{ "basicNew",             { HAK_PFBASE_FUNC, pf_core_basic_new,             1,  2 } },
-	{ "basicSize",            { HAK_PFBASE_FUNC, pf_core_basic_size,            1,  1 } },
+	{ "array?",               { HAK_PFBASE_FUNC, pf_core_is_array,              1,  1 } },
 
 	{ "bit-and",              { HAK_PFBASE_FUNC, hak_pf_integer_band,           2,  2 } },
 	{ "bit-left-shift",       { HAK_PFBASE_FUNC, hak_pf_integer_blshift,        2,  2 } },
@@ -946,56 +1350,59 @@ static hak_pfinfo_t pfinfos[] =
 	{ "bit-shift",            { HAK_PFBASE_FUNC, hak_pf_integer_bshift,         2,  2 } },
 	{ "bit-xor",              { HAK_PFBASE_FUNC, hak_pf_integer_bxor,           2,  2 } },
 
-	{ "boolean?",             { HAK_PFBASE_FUNC, hak_pf_is_boolean,             1,  1 } },
-	{ "bytearray?",           { HAK_PFBASE_FUNC, hak_pf_is_bytearray,           1,  1 } },
+	{ "boolean?",             { HAK_PFBASE_FUNC, pf_core_is_boolean,            1,  1 } },
+	{ "bytearray?",           { HAK_PFBASE_FUNC, pf_core_is_bytearray,          1,  1 } },
 	{ "car",                  { HAK_PFBASE_FUNC, pf_core_car,                   1,  1 } },
 	{ "cdr",                  { HAK_PFBASE_FUNC, pf_core_cdr,                   1,  1 } },
 	{ "char-to-smooi",        { HAK_PFBASE_FUNC, pf_core_char_to_smooi,         1,  1 } },
-	{ "character?",           { HAK_PFBASE_FUNC, hak_pf_is_character,           1,  1 } },
+	{ "character?",           { HAK_PFBASE_FUNC, pf_core_is_character,          1,  1 } },
+	{ "class-name",           { HAK_PFBASE_FUNC, pf_core_class_name,            1,  1 } },
+	{ "class-responds-to?",   { HAK_PFBASE_FUNC, pf_core_class_responds_to,     2,  2 } },
 	{ "class-superclass",     { HAK_PFBASE_FUNC, pf_core_class_superclass,      1,  1 } },
-	{ "class?",               { HAK_PFBASE_FUNC, hak_pf_is_class,               1,  1 } },
-	{ "className",            { HAK_PFBASE_FUNC, pf_core_class_name,            1,  1 } },
-	{ "classOf",              { HAK_PFBASE_FUNC, pf_core_class_of,              1,  1 } },
-	{ "classRespondsTo",      { HAK_PFBASE_FUNC, pf_core_class_responds_to,     2,  2 } },
+	{ "class?",               { HAK_PFBASE_FUNC, pf_core_is_class,              1,  1 } },
 	{ "cons",                 { HAK_PFBASE_FUNC, pf_core_cons,                  2,  2 } },
 
 	{ "decode-chars",         { HAK_PFBASE_FUNC, pf_core_decode_chars,          1,  4 } },
-	{ "dictionary?",          { HAK_PFBASE_FUNC, hak_pf_is_dictionary,          1,  1 } },
+	{ "dictionary?",          { HAK_PFBASE_FUNC, pf_core_is_dictionary,         1,  1 } },
 	{ "div",                  { HAK_PFBASE_FUNC, hak_pf_integer_quo,            1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "encode-chars",         { HAK_PFBASE_FUNC, pf_core_encode_chars,          1,  4 } },
 
-	{ "eqk?",                 { HAK_PFBASE_FUNC, hak_pf_eqk,                    2,  2 } }, /* equal kind? */
+	{ "eqk?",                 { HAK_PFBASE_FUNC, pf_core_eqk,                   2,  2 } }, /* equal kind? */
 	{ "eql?",                 { HAK_PFBASE_FUNC, hak_pf_eql,                    2,  2 } }, /* equal by value */
 	{ "eqv?",                 { HAK_PFBASE_FUNC, hak_pf_eqv,                    2,  2 } }, /* equal by identity */
 
-	{ "error?",               { HAK_PFBASE_FUNC, hak_pf_is_error,               1,  1 } },
+	{ "error?",               { HAK_PFBASE_FUNC, pf_core_is_error,              1,  1 } },
 	{ "fork",                 { HAK_PFBASE_FUNC, hak_pf_process_fork,           1,  HAK_TYPE_MAX(hak_oow_t) } },
-	{ "fun?",                 { HAK_PFBASE_FUNC, hak_pf_is_compiled_block,      1,  1 } },
-	{ "gc",                   { HAK_PFBASE_FUNC, hak_pf_gc,                     0,  0 } },
+	{ "fun?",                 { HAK_PFBASE_FUNC, pf_core_is_fun,                1,  1 } },
+	{ "gc",                   { HAK_PFBASE_FUNC, pf_core_gc,                    0,  0 } },
 	{ "getb",                 { HAK_PFBASE_FUNC, hak_pf_getb,                   0,  0 } },
 	{ "getc",                 { HAK_PFBASE_FUNC, hak_pf_getc,                   0,  0 } },
 	{ "gets",                 { HAK_PFBASE_FUNC, hak_pf_gets,                   0,  0 } },
 	{ "hash",                 { HAK_PFBASE_FUNC, pf_core_hash,                  1,  1 } },
-	{ "identityHash",         { HAK_PFBASE_FUNC, pf_core_identity_hash,         1,  1 } },
-	{ "instRespondsTo",       { HAK_PFBASE_FUNC, pf_core_inst_responds_to,      2,  2 } },
+	{ "identity-hash",        { HAK_PFBASE_FUNC, pf_core_identity_hash,         1,  1 } },
 
-	{ "integer?",             { HAK_PFBASE_FUNC, hak_pf_is_integer,             1,  1 } },
-	{ "log",                  { HAK_PFBASE_FUNC, hak_pf_log,                    0,  HAK_TYPE_MAX(hak_oow_t) } },
-	{ "logf",                 { HAK_PFBASE_FUNC, hak_pf_logf,                   1,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "integer?",             { HAK_PFBASE_FUNC, pf_core_is_integer,            1,  1 } },
+	{ "log",                  { HAK_PFBASE_FUNC, pf_core_log,                   0,  HAK_TYPE_MAX(hak_oow_t) } },
+	{ "logf",                 { HAK_PFBASE_FUNC, pf_core_logf,                  1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "mdiv",                 { HAK_PFBASE_FUNC, hak_pf_integer_mquo,           1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "mod",                  { HAK_PFBASE_FUNC, hak_pf_integer_mod,            2,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "nil?",                 { HAK_PFBASE_FUNC, hak_pf_is_nil,                 1,  1 } },
 	{ "not",                  { HAK_PFBASE_FUNC, hak_pf_not,                    1,  1 } },
-	{ "nqk?",                 { HAK_PFBASE_FUNC, hak_pf_nqk,                    2,  2 } },
+	{ "nqk?",                 { HAK_PFBASE_FUNC, pf_core_nqk,                   2,  2 } },
 	{ "nql?",                 { HAK_PFBASE_FUNC, hak_pf_nql,                    2,  2 } },
 	{ "nqv?",                 { HAK_PFBASE_FUNC, hak_pf_nqv,                    2,  2 } },
 
-	{ "numeric?",             { HAK_PFBASE_FUNC, hak_pf_is_numeric,             1,  1 } },
-	{ "object-new",           { HAK_PFBASE_FUNC, hak_pf_object_new,             1,  2 } },
-
-	{ "object?",              { HAK_PFBASE_FUNC, hak_pf_is_object,              1,  1 } },
-	{ "primAt",               { HAK_PFBASE_FUNC, pf_core_prim_at,               2,  2 } },
-	{ "primAtPut",            { HAK_PFBASE_FUNC, pf_core_prim_at_put,           3,  3 } },
+	{ "numeric?",             { HAK_PFBASE_FUNC, pf_core_is_numeric,            1,  1 } },
+	{ "object-at",            { HAK_PFBASE_FUNC, pf_core_object_at,             2,  2 } },
+	{ "object-at-put",        { HAK_PFBASE_FUNC, pf_core_object_at_put,         3,  3 } },
+	{ "object-class",         { HAK_PFBASE_FUNC, pf_core_object_class,          1,  1 } },
+	{ "object-new",           { HAK_PFBASE_FUNC, pf_core_object_new,            1,  2 } },
+	{ "object-responds-to?",  { HAK_PFBASE_FUNC, pf_core_object_responds_to,    2,  2 } },
+	{ "object-size",          { HAK_PFBASE_FUNC, pf_core_object_size,           1,  1 } },
+	{ "object-slot-at",       { HAK_PFBASE_FUNC, pf_core_object_slot_at,        2,  2 } },
+	{ "object-slot-at-put",   { HAK_PFBASE_FUNC, pf_core_object_slot_at_put,    3,  3 } },
+	{ "object-slot-size",     { HAK_PFBASE_FUNC, pf_core_object_slot_size,      1,  1 } },
+	{ "object?",              { HAK_PFBASE_FUNC, pf_core_is_object,             1,  1 } },
 
 	{ "printf",               { HAK_PFBASE_FUNC, hak_pf_printf,                 1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "putb",                 { HAK_PFBASE_FUNC, hak_pf_putb,                   1,  HAK_TYPE_MAX(hak_oow_t) } },
@@ -1020,12 +1427,12 @@ static hak_pfinfo_t pfinfos[] =
 
 	{ "slice",                { HAK_PFBASE_FUNC, pf_core_slice,                 3,  3 } },
 	{ "smooi-to-char",        { HAK_PFBASE_FUNC, pf_core_smooi_to_char,         1,  1 } },
-	{ "smptr?",               { HAK_PFBASE_FUNC, hak_pf_is_smptr,               1,  1 } },
+	{ "smptr?",               { HAK_PFBASE_FUNC, pf_core_is_smptr,              1,  1 } },
 	{ "sprintf",              { HAK_PFBASE_FUNC, hak_pf_sprintf,                1,  HAK_TYPE_MAX(hak_oow_t) } },
 	{ "sqrt",                 { HAK_PFBASE_FUNC, hak_pf_number_sqrt,            1,  1 } },
 
 	{ "sscanf",               { HAK_PFBASE_FUNC, hak_pf_sscanf,                 2,  2 } },
-	{ "string?",              { HAK_PFBASE_FUNC, hak_pf_is_string,              1,  1 } },
+	{ "string?",              { HAK_PFBASE_FUNC, pf_core_is_string,             1,  1 } },
 	{ "suspend",              { HAK_PFBASE_FUNC, hak_pf_process_suspend,        0,  1 } },
 	{ "terminate",            { HAK_PFBASE_FUNC, hak_pf_process_terminate,      0,  1 } },
 	{ "terminate-all",        { HAK_PFBASE_FUNC, hak_pf_process_terminate_all,  0,  0 } },

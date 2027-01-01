@@ -53,7 +53,7 @@ chk (eqv? g -1) "set reaches the same value without the token"
 
 class K: Object { }
 fun K:==(other) { return 42 }
-chk (eqv? (core.className K) #K) "a method named == can be defined out of tree"
+chk (eqv? (core.class-name K) #K) "a method named == can be defined out of tree"
 
 ## --- assignment answers the value it stored ----------------------------------
 

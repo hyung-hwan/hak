@@ -15,9 +15,9 @@ core.sem-signal-on-input s 4 ##ERROR: system handle 4
 ## a handle id stops resolving once it is closed, so a stale id cannot reach
 ## a descriptor that has since been recycled
 p := (sys.pipe)
-r := (core.basicAt p 0)
+r := (core.object-at p 0)
 sys.close r
-sys.read r (core.basicNew ByteArray 4) ##ERROR: system handle 0
+sys.read r (core.object-new ByteArray 4) ##ERROR: system handle 0
 
 ---
 
@@ -31,13 +31,13 @@ core.sem-signal-on-input s f ##ERROR: not of an acceptable kind
 
 ## the type gate: a pipe handle is not a process handle
 p := (sys.pipe)
-sys.pwait (core.basicAt p 0) ##ERROR: not of an acceptable kind
+sys.pwait (core.object-at p 0) ##ERROR: not of an acceptable kind
 
 ---
 
 ## ...and a process handle is not a stream
 p := (sys.popen "true" "r")
-sys.read (core.basicAt p 0) (core.basicNew ByteArray 4) ##ERROR: not of an acceptable kind
+sys.read (core.object-at p 0) (core.object-new ByteArray 4) ##ERROR: not of an acceptable kind
 
 ---
 

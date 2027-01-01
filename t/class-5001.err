@@ -144,7 +144,7 @@ class X {
 	}
 
 	fun String:length()  { ##ERROR: syntax error - class name 'String' before :'length' prohibited in class initialization context
-		return (core.basicSize self)
+		return (core.object-size self)
 	}
 }
 
@@ -180,7 +180,7 @@ fun X:xxx() { ##ERROR: exception not handled - "not class"
 ## you can't place an item in the arrya at all.
 
 fun[#ci] Array:boom() {
-	core.basicAtPut self 0 10 ##ERROR: exception not handled - "position(0) out of range - negative or greater than or equal to 0"
+	core.object-at-put self 0 10 ##ERROR: exception not handled - "position(0) out of range - negative or greater than or equal to 0"
 	printf "%O" self
 	return self
 }

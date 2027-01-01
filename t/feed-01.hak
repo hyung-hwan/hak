@@ -58,11 +58,11 @@ if { q := 10; < k q } {  ## a block expression is a normal expression. so it can
 
 
 fun ByteArray:at(pos) {
-	return (core.basicAt self pos)
+	return (core.object-at self pos)
 }
 
 fun CharacterArray:at(pos) {
-	return (core.basicAt self pos)
+	return (core.object-at self pos)
 }
 
 fun SmallInteger:toCharacter() {

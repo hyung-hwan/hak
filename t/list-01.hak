@@ -15,9 +15,9 @@ fun chk(ok msg) {
 ## --- the literal ------------------------------------------------------------
 
 l := #l[1, 2, 3]
-chk (eqv? (core.classOf l) List) "#l[ ] makes a List"
-chk (eqv? (core.classOf #(1, 2, 3)) Cons) "#( ) still makes a chain of cells"
-chk (eqv? (core.classOf #l[]) List) "#l[] is an empty List, not nil"
+chk (eqv? (core.object-class l) List) "#l[ ] makes a List"
+chk (eqv? (core.object-class #(1, 2, 3)) Cons) "#( ) still makes a chain of cells"
+chk (eqv? (core.object-class #l[]) List) "#l[] is an empty List, not nil"
 chk (nil? #()) "#() is still nil"
 chk (= (sprintf "%O" l) "#l[1, 2, 3]") "a List prints as #l[ ]"
 chk (= (sprintf "%O" #l[]) "#l[]") "an empty List prints as #l[]"
@@ -34,9 +34,9 @@ chk (= (sprintf "%O" #l[
 
 ## only a following [ makes the literal. #l and #list stay symbols, and
 ## a:#l(...) is still a send of l
-chk (eqv? (core.classOf #l) Symbol) "#l alone is a symbol"
-chk (eqv? (core.classOf #list) Symbol) "#list is a symbol"
-chk (eqv? (core.classOf #L) Symbol) "#L is a symbol"
+chk (eqv? (core.object-class #l) Symbol) "#l alone is a symbol"
+chk (eqv? (core.object-class #list) Symbol) "#list is a symbol"
+chk (eqv? (core.object-class #L) Symbol) "#L is a symbol"
 
 class L1: Object {
 	fun[#ci] new() { return self }
@@ -189,9 +189,9 @@ class Stack: List {
 st := (Stack:new)
 st:push 1
 st:push 2
-chk (eqv? (core.classOf st) Stack) "a subclass of List"
+chk (eqv? (core.object-class st) Stack) "a subclass of List"
 chk (= (st:pop) 2) "builds on the List methods"
-chk (eqv? (core.classOf (st:collect (fun(x) { return x }))) Stack) "and its copies keep the class"
+chk (eqv? (core.object-class (st:collect (fun(x) { return x }))) Stack) "and its copies keep the class"
 
 ## --- many cells -------------------------------------------------------------
 

@@ -62,129 +62,6 @@ hak_oop_t hak_makeprim (hak_t* hak, hak_pfimpl_t primimpl, hak_oow_t minargs, ha
 
 /* ------------------------------------------------------------------------- */
 
-static void log_char_object (hak_t* hak, hak_bitmask_t mask, hak_oop_char_t msg)
-{
-	hak_ooi_t n;
-	hak_oow_t rem;
-	const hak_ooch_t* ptr;
-
-	HAK_ASSERT(hak, HAK_OBJ_GET_FLAGS_TYPE(msg) == HAK_OBJ_TYPE_CHAR);
-
-	rem = HAK_OBJ_GET_SIZE(msg);
-	ptr = msg->slot;
-
-start_over:
-	while (rem > 0)
-	{
-		if (*ptr == '\0')
-		{
-			n = hak_logbfmt(hak, mask, "%jc", *ptr);
-			HAK_ASSERT(hak, n == 1);
-			rem -= n;
-			ptr += n;
-			goto start_over;
-		}
-
-		n = hak_logbfmt(hak, mask, "%.*js", rem, ptr);
-		if (n <= -1) break;
-		if (n == 0)
-		{
-			/* to skip the unprinted character.
-			 * actually, this check is not needed because of '\0' skipping
-			 * at the beginning  of the loop */
-			n = hak_logbfmt(hak, mask, "%jc", *ptr);
-			HAK_ASSERT(hak, n == 1);
-		}
-		rem -= n;
-		ptr += n;
-	}
-}
-
-hak_pfrc_t hak_pf_log (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-/* TODO: accept log level */
-	hak_oop_t msg;
-	hak_bitmask_t mask;
-	hak_ooi_t k;
-
-	/*level = HAK_STACK_GET(hak, hak->sp - nargs + 1);
-	if (!HAK_OOP_IS_SMOOI(level)) mask = HAK_LOG_APP | HAK_LOG_INFO;
-	else mask = HAK_LOG_APP | HAK_OOP_TO_SMOOI(level);*/
-	mask = HAK_LOG_APP | HAK_LOG_FATAL; /* TODO: accept logging level .. */
-
-	for (k = 0; k < nargs; k++)
-	{
-		msg = HAK_STACK_GETARG(hak, nargs, k);
-
-		if (msg == hak->_nil || msg == hak->_true || msg == hak->_false)
-		{
-			goto dump_object;
-		}
-		else if (HAK_OOP_IS_CHAR(msg))
-		{
-			hak_logbfmt(hak, mask, "%jc", HAK_OOP_TO_CHAR(msg));
-		}
-		else if (HAK_OOP_IS_POINTER(msg))
-		{
-			if (HAK_OBJ_GET_FLAGS_TYPE(msg) == HAK_OBJ_TYPE_CHAR)
-			{
-				log_char_object(hak, mask, (hak_oop_char_t)msg);
-			}
-			else if (HAK_OBJ_GET_FLAGS_TYPE(msg) == HAK_OBJ_TYPE_OOP)
-			{
-				/* visit only 1-level down into an array-like object */
-				hak_oop_t inner;
-				hak_oow_t i;
-
-				if (HAK_OBJ_GET_CLASS(msg) != (hak_oop_t)hak->c_array) goto dump_object;
-
-				for (i = 0; i < HAK_OBJ_GET_SIZE(msg); i++)
-				{
-					inner = ((hak_oop_oop_t)msg)->slot[i];
-
-					if (i > 0) hak_logbfmt(hak, mask, " ");
-					if (HAK_OOP_IS_CHAR(inner))
-					{
-						hak_logbfmt(hak, mask, "%jc", HAK_OOP_TO_CHAR(inner));
-					}
-					else if (HAK_OOP_IS_POINTER(inner) && HAK_OBJ_GET_FLAGS_TYPE(inner) == HAK_OBJ_TYPE_CHAR)
-					{
-						log_char_object(hak, mask, (hak_oop_char_t)inner);
-					}
-					else
-					{
-						hak_logbfmt(hak, mask, "%O", inner);
-					}
-				}
-			}
-			else goto dump_object;
-		}
-		else
-		{
-		dump_object:
-			hak_logbfmt(hak, mask, "%O", msg);
-		}
-	}
-
-	HAK_STACK_SETRET(hak, nargs, hak->_nil);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_logf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	if (hak_logfmtcallstack(hak, nargs) <= -1)
-	{
-		HAK_STACK_SETRETTOERRNUM(hak, nargs);
-	}
-	else
-	{
-/* TODO: better return code? */
-		HAK_STACK_SETRET(hak, nargs, hak->_nil);
-	}
-
-	return HAK_PF_SUCCESS;
-}
-
 hak_pfrc_t hak_pf_printf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	if (hak_prfmtcallstack(hak, nargs) <= -1)
@@ -782,16 +659,6 @@ hak_pfrc_t hak_pf_scanf (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 
 /* ------------------------------------------------------------------------- */
 
-/* registered by the core module as core.gc - see pfinfos[] in mod/core.c */
-hak_pfrc_t hak_pf_gc (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_gc(hak, 1);
-	HAK_STACK_SETRET(hak, nargs, hak->_nil);
-	return HAK_PF_SUCCESS;
-}
-
-/* ------------------------------------------------------------------------- */
-
 hak_pfrc_t hak_pf_eqv (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t a0, a1, rv;
@@ -811,20 +678,6 @@ hak_pfrc_t hak_pf_eql (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	if (n <= -1) return HAK_PF_FAILURE;
 
 	HAK_STACK_SETRET(hak, nargs, (n? hak->_true: hak->_false));
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_eqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	/* equal kind? */
-	hak_oop_t a0, a1, rv;
-
-	a0 = HAK_STACK_GETARG(hak, nargs, 0);
-	a1 = HAK_STACK_GETARG(hak, nargs, 1);
-
-	rv = (HAK_CLASSOF(hak, a0) == HAK_CLASSOF(hak, a1)? hak->_true: hak->_false);
-
-	HAK_STACK_SETRET(hak, nargs, rv);
 	return HAK_PF_SUCCESS;
 }
 
@@ -851,153 +704,12 @@ hak_pfrc_t hak_pf_nql (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-hak_pfrc_t hak_pf_nqk (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	/* not equal kind? */
-	hak_oop_t a0, a1, rv;
-
-	a0 = HAK_STACK_GETARG(hak, nargs, 0);
-	a1 = HAK_STACK_GETARG(hak, nargs, 1);
-
-	rv = (HAK_CLASSOF(hak, a0) != HAK_CLASSOF(hak, a1)? hak->_true: hak->_false);
-
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
 /* ------------------------------------------------------------------------- */
 
 hak_pfrc_t hak_pf_is_nil (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t rv;
 	rv = (HAK_STACK_GETARG(hak, nargs, 0) == hak->_nil)? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-
-hak_pfrc_t hak_pf_is_boolean (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_IS_TRUE(hak, x) || HAK_IS_FALSE(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_character (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_OOP_IS_CHAR(x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_error (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_OOP_IS_ERROR(x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_smptr (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_OOP_IS_SMPTR(x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_integer (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (hak_isint(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_numeric (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (hak_isint(hak, x) || HAK_IS_FPDEC(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_string (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_IS_STRING(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_array (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_IS_ARRAY(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_bytearray (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_IS_BYTEARRAY(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_dictionary (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t x, c;
-
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	for (c = HAK_CLASSOF(hak, x); HAK_IS_CLASS(hak, c); c = ((hak_oop_class_t)c)->superclass)
-	{
-		if (c == (hak_oop_t)hak->c_dictionary)
-		{
-			HAK_STACK_SETRET(hak, nargs, hak->_true);
-			return HAK_PF_SUCCESS;
-		}
-	}
-	HAK_STACK_SETRET(hak, nargs, hak->_false);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_compiled_block (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_IS_COMPILED_BLOCK(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_class (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	rv = (HAK_IS_CLASS(hak, x))? hak->_true: hak->_false;
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_is_object (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t rv, x;
-	x = HAK_STACK_GETARG(hak, nargs, 0);
-	/*rv = (HAK_IS_INSTANCE(hak, x))? hak->_true: hak->_false;*/
-	rv = (!HAK_IS_CLASS(hak, x))? hak->_true: hak->_false; /* true if not a class object itself */
 	HAK_STACK_SETRET(hak, nargs, rv);
 	return HAK_PF_SUCCESS;
 }
@@ -1015,68 +727,6 @@ hak_pfrc_t hak_pf_not (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	{
 		hak_seterrbfmt(hak, HAK_EINVAL, "boolean parameter expected - %O", arg);
 		return HAK_PF_FAILURE;
-	}
-
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_and (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t arg, rv;
-	hak_ooi_t i;
-
-	rv = hak->_true;
-	/* the first argument is at 0. the loop used to start at 1, so the first
-	 * operand was never looked at - (_or true false) answered false */
-	for (i = 0; i < nargs; i++)
-	{
-		arg = HAK_STACK_GETARG(hak, nargs, i);
-		if (arg == hak->_true)
-		{
-			/* do nothing */
-		}
-		else if (arg == hak->_false)
-		{
-			rv = hak->_false;
-			break;
-		}
-		else
-		{
-			hak_seterrbfmt(hak, HAK_EINVAL, "boolean parameter expected - %O", arg);
-			return HAK_PF_FAILURE;
-		}
-	}
-
-	HAK_STACK_SETRET(hak, nargs, rv);
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_or (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t arg, rv;
-	hak_ooi_t i;
-
-	rv = hak->_false;
-	/* the first argument is at 0. the loop used to start at 1, so the first
-	 * operand was never looked at - (_or true false) answered false */
-	for (i = 0; i < nargs; i++)
-	{
-		arg = HAK_STACK_GETARG(hak, nargs, i);
-		if (arg == hak->_true)
-		{
-			rv = hak->_true;
-			break;
-		}
-		else if (arg == hak->_false)
-		{
-			/* do nothing */
-		}
-		else
-		{
-			hak_seterrbfmt(hak, HAK_EINVAL, "boolean parameter expected - %O", arg);
-			return HAK_PF_FAILURE;
-		}
 	}
 
 	HAK_STACK_SETRET(hak, nargs, rv);
@@ -1485,138 +1135,6 @@ hak_pfrc_t hak_pf_va_get (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
-
-hak_pfrc_t hak_pf_object_new (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t obj;
-	hak_oop_t _class;
-	hak_oow_t size = 0;
-
-	_class = HAK_STACK_GETARG(hak, nargs, 0);
-	if (!HAK_IS_CLASS(hak, _class))
-	{
-		hak_seterrbfmt(hak, HAK_EINVAL, "not a class - %O", _class);
-		return HAK_PF_FAILURE;
-	}
-
-	if (nargs >= 2)
-	{
-		int n;
-		hak_oop_t sz;
-
-		sz = HAK_STACK_GETARG(hak, nargs, 1);
-		n = hak_inttooow_noseterr(hak, sz, &size);
-		if (n <= 0)
-		{
-			hak_seterrbfmt(hak, HAK_EINVAL, "invalid size - %O", sz);
-			return HAK_PF_FAILURE;
-		}
-	}
-
-	obj = hak_instantiate(hak, (hak_oop_class_t)_class, HAK_NULL, size);
-	if (HAK_UNLIKELY(!obj)) return HAK_PF_FAILURE;
-
-	HAK_STACK_SETRET(hak, nargs, obj);
-	return HAK_PF_SUCCESS;
-}
-
-/* ------------------------------------------------------------------------- */
-
-hak_pfrc_t hak_pf_system_get_sigfd (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_ooi_t fd;
-	hak_hnd_t* hnd;
-
-	fd = hak->vmprim.vm_getsigfd(hak);
-
-	/* hand back a system handle id rather than the descriptor itself, so that
-	 * the result can be given to core.sem-signal-on-input - which resolves handle
-	 * ids, not descriptors. wrapped HAK_HND_OPEN_KEEPOPEN because the VM owns
-	 * this descriptor and manages its blocking mode; the table must never
-	 * close it. wrapfd_once() keeps the id stable across calls. */
-	hnd = hak_wrapfd_once(hak, (int)fd, 0, HAK_HND_OPEN_KEEPOPEN);
-	if (HAK_UNLIKELY(!hnd)) return HAK_PF_FAILURE;
-
-	HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP(hnd->id));
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_system_get_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_uint8_t sig;
-	int n;
-
-	n = hak->vmprim.vm_getsig(hak, &sig);
-	if (n <= -1) return HAK_PF_FAILURE;
-
-	if (n == 0) HAK_STACK_SETRETTOERROR(hak, nargs, HAK_ENOENT);
-	else HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP((hak_ooi_t)sig));
-
-	return HAK_PF_SUCCESS;
-}
-
-/* (sys.sig-catch signo)   - route an operating system signal into the signal
- *                           descriptor, where hak code can wait for it with
- *                           core.sem-signal-on-input
- * (sys.sig-uncatch signo) - release it again
- *
- * Note the difference from sys.sig-set, which does not touch the operating
- * system at all: that one injects a number into the descriptor directly, as a
- * way for hak code to post a synthetic signal to itself.
- */
-static hak_pfrc_t __system_catch_sig (hak_t* hak, hak_ooi_t nargs, int enable)
-{
-	hak_oop_t tmp;
-	hak_ooi_t signo;
-
-	tmp = HAK_STACK_GETARG(hak, nargs, 0);
-	if (!HAK_OOP_IS_SMOOI(tmp))
-	{
-		hak_seterrbfmt(hak, HAK_EINVAL, "signal number not a small integer - %O", tmp);
-		return HAK_PF_FAILURE;
-	}
-	signo = HAK_OOP_TO_SMOOI(tmp);
-
-	if (!hak->vmprim.vm_catchsig)
-	{
-		hak_seterrbfmt(hak, HAK_ENOIMPL, "signal routing not supported");
-		return HAK_PF_FAILURE;
-	}
-
-	if (hak->vmprim.vm_catchsig(hak, (int)signo, enable) <= -1) return HAK_PF_FAILURE;
-
-	HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP(signo));
-	return HAK_PF_SUCCESS;
-}
-
-hak_pfrc_t hak_pf_system_catch_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	return __system_catch_sig(hak, nargs, 1);
-}
-
-hak_pfrc_t hak_pf_system_uncatch_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	return __system_catch_sig(hak, nargs, 0);
-}
-
-hak_pfrc_t hak_pf_system_set_sig (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
-{
-	hak_oop_t tmp;
-	hak_uint8_t sig;
-	int n;
-
-	tmp = HAK_STACK_GETARG(hak, nargs, 0);
-	HAK_PF_CHECK_ARGS(hak, nargs, HAK_OOP_IS_SMOOI(tmp));
-
-	sig = (hak_uint8_t)HAK_OOP_TO_SMOOI(tmp);
-	n = hak->vmprim.vm_setsig(hak, sig);
-	if (n <= -1) return HAK_PF_FAILURE;
-
-	HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP((hak_ooi_t)sig));
-
-	return HAK_PF_SUCCESS;
-}
-
 /* ------------------------------------------------------------------------- */
 
 static pf_t builtin_prims[] =
@@ -1634,21 +1152,18 @@ static pf_t builtin_prims[] =
 	{ 2, 2,                       hak_pf_sscanf,          6,  { 's','s','c','a','n','f' } },
 	{ 1, HAK_TYPE_MAX(hak_oow_t), hak_pf_sprintf,         7,  { 's','p','r','i','n','t','f' } },
 
-	/* the signal primitives are registered by the sys module instead - see
-	 * pfinfos[] in mod/sys.c. they are reached as sys.sig-getfd, sys.sig-get,
-	 * sys.sig-set, sys.sig-catch and sys.sig-uncatch. the implementations stay
-	 * here and are declared in lib/hak-prv.h. */
+	/* the signal primitives live in the sys module - see mod/sys.c. they are
+	 * reached as sys.sig-getfd, sys.sig-get, sys.sig-set, sys.sig-catch and
+	 * sys.sig-uncatch. */
 
 	/* every primitive here is also registered by the core module, so that
 	 * each is reachable as core.xxx - see pfinfos[] in mod/core.c. the ones
-	 * used less often are registered there only and have no global name:
+	 * used less often have no global name and live in mod/core.c only:
 	 *   core._and  core._or  core.eqk?  core.nqk?
 	 *   core.boolean?  core.character?  core.error?  core.smptr?
 	 *   core.integer?  core.numeric?  core.string?  core.array?
 	 *   core.bytearray?  core.dictionary?  core.fun?  core.class?
-	 *   core.object?
-	 * their implementations stay in this file and are declared in
-	 * lib/hak-prv.h. */
+	 *   core.object?  core.gc  core.log  core.logf */
 
 	{ 1, 1,                       hak_pf_not,         3,  { 'n','o','t' } },
 

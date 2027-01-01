@@ -28,20 +28,20 @@ fun waitin(h secs) {
 
 ## --- the timeout arm: nothing is ever written ---
 q := (sys.pipe)
-chk (= (waitin (core.basicAt q 0) 1) 0) "a semaphore group timeout fires when no data arrives"
-sys.close (core.basicAt q 0)
-sys.close (core.basicAt q 1)
+chk (= (waitin (core.object-at q 0) 1) 0) "a semaphore group timeout fires when no data arrives"
+sys.close (core.object-at q 0)
+sys.close (core.object-at q 1)
 
 ## --- the readable arm, with a coprocess proving the VM kept running ---
 p     := (sys.pipe)
-r     := (core.basicAt p 0)
-w     := (core.basicAt p 1)
+r     := (core.object-at p 0)
+w     := (core.object-at p 1)
 ticks := 0
 got   := -2
 
 fun reader() {
 	| buf n |
-	buf := (core.basicNew ByteArray 16)
+	buf := (core.object-new ByteArray 16)
 	while true {
 		n := (sys.read r buf)
 		if (>= n 0) {
@@ -65,9 +65,9 @@ fun writer() {
 		ticks := (+ ticks 1)
 		core.yield
 	}
-	wb := (core.basicNew ByteArray 2)
-	core.basicAtPut wb 0 120
-	core.basicAtPut wb 1 121
+	wb := (core.object-new ByteArray 2)
+	core.object-at-put wb 0 120
+	core.object-at-put wb 1 121
 	sys.write w wb
 }
 

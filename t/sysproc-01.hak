@@ -46,40 +46,40 @@ fun reap(proc) {
 	return 256
 }
 
-buf := (core.basicNew ByteArray 64)
+buf := (core.object-new ByteArray 64)
 
 ## --- stdout and the exit status ---
 p := (sys.popen "printf abc; exit 3" "r")
 chk (core.array? p) "sys.popen returns a handle array"
-chk (core.integer? (core.basicAt p 0)) "slot 0 is the process handle"
-chk (nil? (core.basicAt p 1)) "stdin is nil when 'w' was not requested"
-chk (core.integer? (core.basicAt p 2)) "stdout is a handle when 'r' was requested"
-chk (nil? (core.basicAt p 3)) "stderr is nil when 'e' was not requested"
-chk (= (rd (core.basicAt p 2) buf) 3) "the child's stdout is readable"
-chk (= (reap (core.basicAt p 0)) 3) "the exit status comes through"
-sys.pclose (core.basicAt p 0)
+chk (core.integer? (core.object-at p 0)) "slot 0 is the process handle"
+chk (nil? (core.object-at p 1)) "stdin is nil when 'w' was not requested"
+chk (core.integer? (core.object-at p 2)) "stdout is a handle when 'r' was requested"
+chk (nil? (core.object-at p 3)) "stderr is nil when 'e' was not requested"
+chk (= (rd (core.object-at p 2) buf) 3) "the child's stdout is readable"
+chk (= (reap (core.object-at p 0)) 3) "the exit status comes through"
+sys.pclose (core.object-at p 0)
 
 ## --- bidirectional: write to stdin, read stdout ---
 p    := (sys.popen "tr a-z A-Z" "rw")
-inh  := (core.basicAt p 1)
-outh := (core.basicAt p 2)
+inh  := (core.object-at p 1)
+outh := (core.object-at p 2)
 chk (core.integer? inh) "stdin is a handle when 'w' was requested"
-wb := (core.basicNew ByteArray 3)
-core.basicAtPut wb 0 120
-core.basicAtPut wb 1 121
-core.basicAtPut wb 2 122
+wb := (core.object-new ByteArray 3)
+core.object-at-put wb 0 120
+core.object-at-put wb 1 121
+core.object-at-put wb 2 122
 chk (= (sys.write inh wb) 3) "writing to the child's stdin works"
 ## closing the child's stdin must really send eof, or tr never flushes
 sys.close inh
 chk (= (rd outh buf) 3) "the child answered after stdin was closed"
-chk (= (core.basicAt buf 0) 88) "the child transformed the data (x -> X)"
-sys.pclose (core.basicAt p 0)
+chk (= (core.object-at buf 0) 88) "the child transformed the data (x -> X)"
+sys.pclose (core.object-at p 0)
 
 ## --- stderr kept separate from stdout ---
 p := (sys.popen "printf OUT; printf ERRR 1>&2" "re")
-chk (= (rd (core.basicAt p 2) buf) 3) "stdout has its own stream"
-chk (= (rd (core.basicAt p 3) buf) 4) "stderr has its own stream"
-sys.pclose (core.basicAt p 0)
+chk (= (rd (core.object-at p 2) buf) 3) "stdout has its own stream"
+chk (= (rd (core.object-at p 3) buf) 4) "stderr has its own stream"
+sys.pclose (core.object-at p 0)
 
 ## --- a signalled child reports 256 + signo ---
 ## 'exec kill' rather than plain 'kill': exec replaces the shell with the kill
@@ -87,20 +87,20 @@ sys.pclose (core.basicAt p 0)
 ## $$' leaves the shell to handle the signal, and sco openserver's sh answers
 ## that by exiting 208 rather than dying, so nothing is ever signalled.
 p := (sys.popen "exec kill -TERM $$" "r")
-chk (= (reap (core.basicAt p 0)) 271) "a signalled child reports 256 + SIGTERM"
-sys.pclose (core.basicAt p 0)
+chk (= (reap (core.object-at p 0)) 271) "a signalled child reports 256 + SIGTERM"
+sys.pclose (core.object-at p 0)
 
 ## --- sys.pkill ---
 p := (sys.popen "sleep 60" "r")
-chk (= (sys.pwait (core.basicAt p 0)) 256) "a running child reports 256"
-sys.pkill (core.basicAt p 0)
-chk (= (reap (core.basicAt p 0)) 265) "after pkill the child reports 256 + SIGKILL"
-sys.pclose (core.basicAt p 0)
+chk (= (sys.pwait (core.object-at p 0)) 256) "a running child reports 256"
+sys.pkill (core.object-at p 0)
+chk (= (reap (core.object-at p 0)) 265) "after pkill the child reports 256 + SIGKILL"
+sys.pclose (core.object-at p 0)
 
 ## --- pclose tears the whole group down ---
 p    := (sys.popen "sleep 60" "r")
-outh := (core.basicAt p 2)
-sys.pclose (core.basicAt p 0)
+outh := (core.object-at p 2)
+sys.pclose (core.object-at p 0)
 chk true "pclose released the group"
 
 ## --- the exit handle ---
@@ -108,11 +108,11 @@ chk true "pclose released the group"
 ## pidfd_open(); elsewhere sys.popen answers nil for it, so guard the check
 ## rather than assuming Linux.
 p := (sys.popen "true" "r")
-xh := (core.basicAt p 4)
+xh := (core.object-at p 4)
 if (nil? xh) { printf "OK: no exit handle where the platform has no pidfd\n" } \
 else {
 	raised := false
-	try { sys.read xh (core.basicNew ByteArray 4) } catch (e) { raised := true }
+	try { sys.read xh (core.object-new ByteArray 4) } catch (e) { raised := true }
 	chk raised "the exit handle carries no bytes"
 }
-sys.pclose (core.basicAt p 0)
+sys.pclose (core.object-at p 0)

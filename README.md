@@ -454,9 +454,10 @@ Writing to the log channel rather than to the output handler is `core.log` and
 use as it likes.
 
 Further functions live in modules and are reached through a prefix: `core.` for
-the object primitives (`core.basicNew`, `core.classOf`, `core.+`, `core.gc`, the
-process and semaphore primitives), `dic.` for dictionaries (`dic.get`,
-`dic.put`, `dic.size`, `dic.has?`) and `sys.` for the operating system.
+the object primitives (`core.object-new`, `core.object-class`, `core.+`,
+`core.gc`, the process and semaphore primitives), `dic.` for dictionaries
+(`dic.get`, `dic.put`, `dic.size`, `dic.has?`) and `sys.` for the operating
+system.
 
 Every function with a plain name is reachable through `core.` too, so
 `(core.not x)` is `(not x)` and `(core.printf ...)` is `(printf ...)`.

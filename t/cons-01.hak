@@ -10,9 +10,9 @@ fun chk(ok msg) {
 }
 
 l := #(1, 2, 3)
-chk (eqv? (core.classOf l) Cons) "a data list is a chain of Cons cells"
+chk (eqv? (core.object-class l) Cons) "a data list is a chain of Cons cells"
 chk (= (core.car l) 1) "car answers the head"
-chk (eqv? (core.classOf (core.cdr l)) Cons) "cdr answers the tail"
+chk (eqv? (core.object-class (core.cdr l)) Cons) "cdr answers the tail"
 chk (= (core.car (core.cdr l)) 2) "cadr reaches the second element"
 chk (nil? (core.cdr (core.cdr (core.cdr l)))) "the tail of the last cell is nil"
 
@@ -30,7 +30,7 @@ chk (= sum 6) "and every element visited"
 
 ## building
 b := (core.cons 1 (core.cons 2 (core.cons 3 nil)))
-chk (eqv? (core.classOf b) Cons) "cons builds a cell"
+chk (eqv? (core.object-class b) Cons) "cons builds a cell"
 chk (= (core.car b) 1) "the built list starts where it should"
 chk (= (core.car (core.cdr (core.cdr b))) 3) "and ends where it should"
 chk (nil? (core.cdr (core.cdr (core.cdr b)))) "and is properly terminated"
@@ -63,7 +63,7 @@ fun l-select(l blk) {
 }
 v := #(1, 2, 3, 4, 5, 6)
 r := (l-select v (fun(x) { return (= 0 (rem x 2)) }))
-chk (eqv? (core.classOf r) Cons) "select over a list answers a list"
+chk (eqv? (core.object-class r) Cons) "select over a list answers a list"
 chk (= (core.car r) 2) "with the right first element"
 chk (= (core.car (core.cdr r)) 4) "and the right second"
 chk (= (core.car (core.cdr (core.cdr r))) 6) "and the right third"

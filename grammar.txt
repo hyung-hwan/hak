@@ -882,8 +882,8 @@ used to trip the assertion "cf->operand != HAK_NULL" in compile_or_p1(),
 because compile_or() pushed COP_COMPILE_OR_P1 without the "if (obj)" test
 that compile_and() has. t/bool-01.hak covers it.
 
-The function counterparts are core._and and core._or (hak_pf_and() and
-hak_pf_or() in prim.c, registered by the core module only). They are
+The function counterparts are core._and and core._or (pf_core_and() and
+pf_core_or() in mod/core.c, with no global name). They are
 ordinary primitives: every argument is evaluated before the call, two or
 more are required, each must be true or false ("boolean parameter expected"
 otherwise), and the answer is true or false. They keep the underscore

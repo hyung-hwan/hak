@@ -920,6 +920,106 @@ static hak_pfrc_t pf_sys_pclose (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 	return HAK_PF_SUCCESS;
 }
 
+/* ------------------------------------------------------------------------ *
+ * SIGNALS
+ * ------------------------------------------------------------------------ */
+
+static hak_pfrc_t pf_sys_sig_getfd (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_ooi_t fd;
+	hak_hnd_t* hnd;
+
+	fd = hak->vmprim.vm_getsigfd(hak);
+
+	/* hand back a system handle id rather than the descriptor itself, so that
+	 * the result can be given to core.sem-signal-on-input - which resolves handle
+	 * ids, not descriptors. wrapped HAK_HND_OPEN_KEEPOPEN because the VM owns
+	 * this descriptor and manages its blocking mode; the table must never
+	 * close it. wrapfd_once() keeps the id stable across calls. */
+	hnd = hak_wrapfd_once(hak, (int)fd, 0, HAK_HND_OPEN_KEEPOPEN);
+	if (HAK_UNLIKELY(!hnd)) return HAK_PF_FAILURE;
+
+	HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP(hnd->id));
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_sys_sig_get (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_uint8_t sig;
+	int n;
+
+	n = hak->vmprim.vm_getsig(hak, &sig);
+	if (n <= -1) return HAK_PF_FAILURE;
+
+	if (n == 0) HAK_STACK_SETRETTOERROR(hak, nargs, HAK_ENOENT);
+	else HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP((hak_ooi_t)sig));
+
+	return HAK_PF_SUCCESS;
+}
+
+/* (sys.sig-catch signo)   - route an operating system signal into the signal
+ *                           descriptor, where hak code can wait for it with
+ *                           core.sem-signal-on-input
+ * (sys.sig-uncatch signo) - release it again
+ *
+ * Note the difference from sys.sig-set, which does not touch the operating
+ * system at all: that one injects a number into the descriptor directly, as a
+ * way for hak code to post a synthetic signal to itself.
+ */
+static hak_pfrc_t __sig_catch (hak_t* hak, hak_ooi_t nargs, int enable)
+{
+	hak_oop_t tmp;
+	hak_ooi_t signo;
+
+	tmp = HAK_STACK_GETARG(hak, nargs, 0);
+	if (!HAK_OOP_IS_SMOOI(tmp))
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "signal number not a small integer - %O", tmp);
+		return HAK_PF_FAILURE;
+	}
+	signo = HAK_OOP_TO_SMOOI(tmp);
+
+	if (!hak->vmprim.vm_catchsig)
+	{
+		hak_seterrbfmt(hak, HAK_ENOIMPL, "signal routing not supported");
+		return HAK_PF_FAILURE;
+	}
+
+	if (hak->vmprim.vm_catchsig(hak, (int)signo, enable) <= -1) return HAK_PF_FAILURE;
+
+	HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP(signo));
+	return HAK_PF_SUCCESS;
+}
+
+static hak_pfrc_t pf_sys_sig_catch (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	return __sig_catch(hak, nargs, 1);
+}
+
+static hak_pfrc_t pf_sys_sig_uncatch (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	return __sig_catch(hak, nargs, 0);
+}
+
+static hak_pfrc_t pf_sys_sig_set (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+{
+	hak_oop_t tmp;
+	hak_uint8_t sig;
+	int n;
+
+	tmp = HAK_STACK_GETARG(hak, nargs, 0);
+	HAK_PF_CHECK_ARGS(hak, nargs, HAK_OOP_IS_SMOOI(tmp));
+
+	sig = (hak_uint8_t)HAK_OOP_TO_SMOOI(tmp);
+	n = hak->vmprim.vm_setsig(hak, sig);
+	if (n <= -1) return HAK_PF_FAILURE;
+
+	HAK_STACK_SETRET(hak, nargs, HAK_SMOOI_TO_OOP((hak_ooi_t)sig));
+
+	return HAK_PF_SUCCESS;
+}
+
+
 static hak_pfinfo_t pfinfos[] =
 {
 #if defined(SIGABRT)
@@ -1005,11 +1105,11 @@ static hak_pfinfo_t pfinfos[] =
 	{ "random",        { HAK_PFBASE_FUNC,        pf_sys_random,       0,  0 } },
 	{ "read",          { HAK_PFBASE_FUNC,        pf_sys_read,         2,  4 } },
 
-	{ "sig-catch",     { HAK_PFBASE_FUNC,        hak_pf_system_catch_sig,   1,  1 } },
-	{ "sig-get",       { HAK_PFBASE_FUNC,        hak_pf_system_get_sig,     0,  0 } },
-	{ "sig-getfd",     { HAK_PFBASE_FUNC,        hak_pf_system_get_sigfd,   0,  0 } },
-	{ "sig-set",       { HAK_PFBASE_FUNC,        hak_pf_system_set_sig,     1,  1 } },
-	{ "sig-uncatch",   { HAK_PFBASE_FUNC,        hak_pf_system_uncatch_sig, 1,  1 } },
+	{ "sig-catch",     { HAK_PFBASE_FUNC,        pf_sys_sig_catch,          1,  1 } },
+	{ "sig-get",       { HAK_PFBASE_FUNC,        pf_sys_sig_get,            0,  0 } },
+	{ "sig-getfd",     { HAK_PFBASE_FUNC,        pf_sys_sig_getfd,          0,  0 } },
+	{ "sig-set",       { HAK_PFBASE_FUNC,        pf_sys_sig_set,            1,  1 } },
+	{ "sig-uncatch",   { HAK_PFBASE_FUNC,        pf_sys_sig_uncatch,        1,  1 } },
 
 	{ "srandom",       { HAK_PFBASE_FUNC,        pf_sys_srandom,      1,  1 } },
 	{ "stime",         { HAK_PFBASE_FUNC,        pf_sys_stime,        1,  1 } },

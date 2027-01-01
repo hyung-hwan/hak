@@ -128,13 +128,13 @@ chk (not (~~ 7 7)) "~~ is false on equal small integers"
 fun pairchk() {
 	| vals n i j a b |
 	vals := #[1, 1, 1.0, 1.00, 2, 1.5, 1.50, (big), (big), (dec), (dec), (str), (str), "abc", 'a', 'a', #abc, nil, true, false]
-	n := (core.basicSize vals)
+	n := (core.object-size vals)
 	i := 0
 	while (< i n) {
 		j := 0
 		while (< j n) {
-			a := (core.basicAt vals i)
-			b := (core.basicAt vals j)
+			a := (core.object-at vals i)
+			b := (core.object-at vals j)
 			## the results are booleans. true and false are one object each,
 			## so ~~ compares them exactly. ~= would work too now.
 			if (~~ (== a b) (eqv? a b)) { chk false (sprintf "== and eqv? differ on %O %O" a b) }

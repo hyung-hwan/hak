@@ -27,14 +27,14 @@ TOTAL := 4096   ## comfortably inside every pipe buffer, so the write
 CHUNK := 256    ## never blocks and no writer coprocess is needed
 
 p := (sys.pipe)
-r := (core.basicAt p 0)
-w := (core.basicAt p 1)
+r := (core.object-at p 0)
+w := (core.object-at p 1)
 
 ## --- fill the pipe in one go ---
-wbuf := (core.basicNew ByteArray TOTAL)
+wbuf := (core.object-new ByteArray TOTAL)
 i := 0
 while (< i TOTAL) {
-	core.basicAtPut wbuf i (mod i 251)   ## a pattern, so order can be checked
+	core.object-at-put wbuf i (mod i 251)   ## a pattern, so order can be checked
 	i := (+ i 1)
 }
 
@@ -55,7 +55,7 @@ core.sem-group-add sg iosem
 core.sem-group-add sg tmo
 core.sem-signal-on-input iosem r
 
-rbuf   := (core.basicNew ByteArray CHUNK)
+rbuf   := (core.object-new ByteArray CHUNK)
 got    := 0
 stalled := false
 bad    := 0
@@ -74,7 +74,7 @@ while (and (< got TOTAL) (not stalled)) {
 		else {
 			j := 0
 			while (< j n) {
-				if (nqv? (core.basicAt rbuf j) (mod (+ got j) 251)) { bad := (+ bad 1) }
+				if (nqv? (core.object-at rbuf j) (mod (+ got j) 251)) { bad := (+ bad 1) }
 				j := (+ j 1)
 			}
 			got := (+ got n)

@@ -42,7 +42,7 @@ chk (= s 22) "iterate descends too - the same 10 7 4 1 the for loop walks"
 ## --- it really is a collection ---------------------------------------------
 
 chk (= ((1 ..<= 5):size) 5) "an Interval answers size"
-chk (eqv? (core.classOf (1 ..< 5)) Interval) "a range builds an Interval"
+chk (eqv? (core.object-class (1 ..< 5)) Interval) "a range builds an Interval"
 chk (= (((1 ..<= 5):toOrderedCollection):size) 5) "and converts like any collection"
 
 ## --- a step that cannot carry the range ------------------------------------
@@ -77,7 +77,7 @@ chk (= ((16rFF..<16r1FF):size) 256) "whatever the radix is"
 ## a digit after the point still makes a floating-point number
 
 chk (= 1.5 (+ 1 0.5)) "a digit after the point still builds a float"
-chk (eqv? (core.classOf (1.5..<4.5)) Interval) "and such a float can open a range too"
+chk (eqv? (core.object-class (1.5..<4.5)) Interval) "and such a float can open a range too"
 
 ## --- a decimal range counts and walks like an integer one -------------------
 ##

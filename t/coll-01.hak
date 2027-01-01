@@ -92,11 +92,11 @@ fun cmpchk() {
 	strs := #["", "a", "ab", "abc", "abd", "b", "B", "ba"]
 	ok := true
 	i := 0
-	while (< i (core.basicSize strs)) {
+	while (< i (core.object-size strs)) {
 		j := 0
-		while (< j (core.basicSize strs)) {
-			a := (core.basicAt strs i)
-			b := (core.basicAt strs j)
+		while (< j (core.object-size strs)) {
+			a := (core.object-at strs i)
+			b := (core.object-at strs j)
 			c := (a:compare b)
 			if (nqv? (a < b) (= c -1)) { ok := false; printf "ERROR: < and compare differ on %O %O\n" a b }
 			if (nqv? (a > b) (= c 1)) { ok := false; printf "ERROR: > and compare differ on %O %O\n" a b }
@@ -156,7 +156,7 @@ chk (= (oc:at 50) 0) "...and the middle where it should be"
 
 oc := ((Array:with 5 6 7):toOrderedCollection)
 chk ((oc:collect (fun(x) { return (* x 2) })):toArray() = (Array:with 10 12 14)) "collect on an OrderedCollection"
-chk (eqv? (core.classOf (oc:select (fun(x) { return (> x 5) }))) OrderedCollection) "select keeps the kind"
+chk (eqv? (core.object-class (oc:select (fun(x) { return (> x 5) }))) OrderedCollection) "select keeps the kind"
 chk ((oc:copyFromTo 1 2):toArray() = (Array:with 6 7)) "copyFromTo on an OrderedCollection"
 
 ## --- SortedCollection -------------------------------------------------------

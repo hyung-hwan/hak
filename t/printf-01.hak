@@ -90,7 +90,7 @@ chks (sprintf "%.99999999999999999999d" 7) "%.99999999999999999999d" "a precisio
 ## build, so the width of the whole field is what is asserted here rather than
 ## its text. That is the part the bug got wrong, and it holds either way.
 
-fun flen(s) { return (core.basicSize s) }
+fun flen(s) { return (core.object-size s) }
 
 chk (= (flen (sprintf "%20hw" "abc")) 20) "a field of printable characters fills its width"
 chk (= (flen (sprintf "%20hw" "!!!")) 20) "...one of escaped characters too"

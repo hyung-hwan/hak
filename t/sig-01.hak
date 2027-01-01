@@ -9,12 +9,12 @@ fun chk(ok msg) {
 ## with the default disposition, writing to a pipe whose reader has gone kills
 ## the process outright and no I/O primitive can ever report the condition.
 p := (sys.pipe)
-r := (core.basicAt p 0)
-w := (core.basicAt p 1)
+r := (core.object-at p 0)
+w := (core.object-at p 1)
 sys.close r
 raised := false
 try {
-	sys.write w (core.basicNew ByteArray 4)
+	sys.write w (core.object-new ByteArray 4)
 } catch (e) {
 	raised := true
 }
@@ -22,9 +22,9 @@ chk raised "writing to a pipe with no reader raises instead of killing the VM"
 sys.close w
 ## the VM is genuinely still usable afterwards, not merely still alive
 q := (sys.pipe)
-chk (= (sys.write (core.basicAt q 1) (core.basicNew ByteArray 2)) 2) "I/O still works after SIGPIPE"
-sys.close (core.basicAt q 0)
-sys.close (core.basicAt q 1)
+chk (= (sys.write (core.object-at q 1) (core.object-new ByteArray 2)) 2) "I/O still works after SIGPIPE"
+sys.close (core.object-at q 0)
+sys.close (core.object-at q 1)
 
 ## --- catch and uncatch are idempotent ---
 chk (= (sys.sig-catch sys.SIGUSR1) sys.SIGUSR1) "sys.sig-catch returns the signal number"
@@ -48,7 +48,7 @@ ticks := 0
 signo := -1
 
 pr   := (sys.popen "sleep 1; exit 4" "r")
-proc := (core.basicAt pr 0)
+proc := (core.object-at pr 0)
 
 fun waiter() {
 	| w |

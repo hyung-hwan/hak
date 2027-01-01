@@ -36,9 +36,9 @@ pa := (sys.popen "sleep 1; echo aaa" "r")
 pb := (sys.popen "sleep 2; echo bbb" "r")
 pc := (sys.popen "sleep 3; echo ccc" "r")
 
-ha := (core.basicAt pa 2)
-hb := (core.basicAt pb 2)
-hc := (core.basicAt pc 2)
+ha := (core.object-at pa 2)
+hb := (core.object-at pb 2)
+hc := (core.object-at pc 2)
 
 ## all three bound at the same time - three live tuple entries
 core.sem-signal-on-input sa ha
@@ -50,7 +50,7 @@ fun expect(want h name) {
 	| s buf got |
 	s := (core.sem-group-wait sg)
 	chk (eqv? s want) name
-	buf := (core.basicNew ByteArray 8)
+	buf := (core.object-new ByteArray 8)
 	got := (sys.read h buf)
 	chk (= got 4) "the woken handle carried its child's bytes"
 }
@@ -67,6 +67,6 @@ expect sc hc "the third child woke its own semaphore after compaction"
 core.sem-unsignal sc
 
 core.sem-unsignal tmo
-sys.pclose (core.basicAt pa 0)
-sys.pclose (core.basicAt pb 0)
-sys.pclose (core.basicAt pc 0)
+sys.pclose (core.object-at pa 0)
+sys.pclose (core.object-at pb 0)
+sys.pclose (core.object-at pc 0)

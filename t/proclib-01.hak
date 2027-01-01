@@ -29,7 +29,7 @@ fun ticker() {
 }
 Process:fork ticker
 
-order := (core.basicNew Array 3)
+order := (core.object-new Array 3)
 n := 0
 while (< n 3) {
 	p := (g:wait 25)
@@ -38,15 +38,15 @@ while (< n 3) {
 		n := 3
 	} \
 	else {
-		core.basicAtPut order n (p:status)
+		core.object-at-put order n (p:status)
 		g:close p
 		n := (+ n 1)
 	}
 }
 
-chk (= (core.basicAt order 0) 22) "the first to finish was reported first"
-chk (= (core.basicAt order 1) 33) "then the second"
-chk (= (core.basicAt order 2) 11) "then the third"
+chk (= (core.object-at order 0) 22) "the first to finish was reported first"
+chk (= (core.object-at order 1) 33) "then the second"
+chk (= (core.object-at order 2) 11) "then the third"
 chk (= ticks 5) "coprocesses ran while the group waited"
 chk (= (g:count) 0) "close removes a member from the group"
 g:done

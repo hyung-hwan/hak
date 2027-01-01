@@ -1,4 +1,4 @@
-## core.classOf
+## core.object-class
 
 $include-once "kernel.hak"
 
@@ -8,40 +8,40 @@ fun chk(ok msg) {
 }
 
 ## every kind of object has a class, including values encoded in the pointer
-chk (eqv? (core.classOf #[1, 2]) Array) "an array's class is Array"
-chk (eqv? (core.classOf #b[1, 2]) ByteArray) "a byte array's class is ByteArray"
-chk (eqv? (core.classOf "s") String) "a string's class is String"
-chk (eqv? (core.classOf #{}) Dictionary) "a dictionary's class is Dictionary"
-chk (eqv? (core.classOf #(1, 2)) Cons) "a data list's class is Cons"
-chk (core.class? (core.classOf 42)) "a small integer has a class"
-chk (core.class? (core.classOf 'c')) "a character has a class"
-chk (core.class? (core.classOf nil)) "nil has a class"
-chk (core.class? (core.classOf true)) "true has a class"
-chk (core.class? (core.classOf (fun(x) { return x }))) "a block has a class"
+chk (eqv? (core.object-class #[1, 2]) Array) "an array's class is Array"
+chk (eqv? (core.object-class #b[1, 2]) ByteArray) "a byte array's class is ByteArray"
+chk (eqv? (core.object-class "s") String) "a string's class is String"
+chk (eqv? (core.object-class #{}) Dictionary) "a dictionary's class is Dictionary"
+chk (eqv? (core.object-class #(1, 2)) Cons) "a data list's class is Cons"
+chk (core.class? (core.object-class 42)) "a small integer has a class"
+chk (core.class? (core.object-class 'c')) "a character has a class"
+chk (core.class? (core.object-class nil)) "nil has a class"
+chk (core.class? (core.object-class true)) "true has a class"
+chk (core.class? (core.object-class (fun(x) { return x }))) "a block has a class"
 
 ## a class is itself an object, so it has a class of its own. this is where
 ## classOf and className differ: className answers the receiver's own name
 ## when handed a class, classOf answers what the class is an instance of.
-chk (core.class? (core.classOf Array)) "a class has a class"
+chk (core.class? (core.object-class Array)) "a class has a class"
 ## className answers a symbol, not a string, and for a class it answers that
 ## class's own name - so an instance and its class agree
-chk (eqv? (core.className #[1, 2]) (core.className Array)) "className of an instance matches its class"
-chk (not (eqv? (core.classOf Array) Array)) "a class is not an instance of itself"
+chk (eqv? (core.class-name #[1, 2]) (core.class-name Array)) "className of an instance matches its class"
+chk (not (eqv? (core.object-class Array) Array)) "a class is not an instance of itself"
 
 ## the point of it: building something of the receiver's own kind
-fun newLike(x size) { return (core.basicNew (core.classOf x) size) }
-chk (eqv? (core.classOf (newLike #[1] 2)) Array) "an array can make an array"
-chk (eqv? (core.classOf (newLike "s" 2)) String) "a string can make a string"
-chk (eqv? (core.classOf (newLike #b[1] 2)) ByteArray) "a byte array can make a byte array"
-chk (= (core.basicSize (newLike #[1] 5)) 5) "the new one has the requested size"
+fun newLike(x size) { return (core.object-new (core.object-class x) size) }
+chk (eqv? (core.object-class (newLike #[1] 2)) Array) "an array can make an array"
+chk (eqv? (core.object-class (newLike "s" 2)) String) "a string can make a string"
+chk (eqv? (core.object-class (newLike #b[1] 2)) ByteArray) "a byte array can make a byte array"
+chk (= (core.object-size (newLike #[1] 5)) 5) "the new one has the requested size"
 
 ## true and false belong to True and False, which src/object.hak declares
 ## to complete the classes the vm makes. both are subclasses of Boolean, an
 ## abstract class right under Object.
-chk (eqv? (core.classOf true) True) "true's class is True"
-chk (eqv? (core.classOf false) False) "false's class is False"
-chk (eqv? (core.classOf nil) NilObject) "nil's class is NilObject"
-chk (eqv? (core.className true) #True) "...and the class names agree"
+chk (eqv? (core.object-class true) True) "true's class is True"
+chk (eqv? (core.object-class false) False) "false's class is False"
+chk (eqv? (core.object-class nil) NilObject) "nil's class is NilObject"
+chk (eqv? (core.class-name true) #True) "...and the class names agree"
 
 fun Object:fromObject() { return #object }
 fun Boolean:fromBoolean() { return #boolean }
@@ -51,11 +51,53 @@ chk (eqv? (true:fromObject) #object) "True inherits a method added to Object"
 chk (eqv? (false:fromObject) #object) "...and so does False"
 chk (eqv? (true:fromBoolean) #boolean) "a method added to Boolean reaches true"
 chk (eqv? (false:fromBoolean) #boolean) "...and false"
-chk (not (core.instRespondsTo nil #fromBoolean)) "...but not nil"
-chk (not (core.instRespondsTo 0 #fromBoolean)) "...nor a number"
+chk (not (core.object-responds-to? nil #fromBoolean)) "...but not nil"
+chk (not (core.object-responds-to? 0 #fromBoolean)) "...nor a number"
 chk (core.class? Boolean) "Boolean is a class"
 chk (eqv? (true:fromTrue) #yes) "a method added to True reaches true"
 chk (eqv? (false:fromFalse) #no) "a method added to False reaches false"
-chk (core.instRespondsTo true #fromTrue) "true responds to a method of True"
-chk (not (core.instRespondsTo false #fromTrue)) "...and a method of True does not reach false"
-chk (not (core.instRespondsTo true #fromFalse)) "...nor one of False true"
+chk (core.object-responds-to? true #fromTrue) "true responds to a method of True"
+chk (not (core.object-responds-to? false #fromTrue)) "...and a method of True does not reach false"
+chk (not (core.object-responds-to? true #fromFalse)) "...nor one of False true"
+
+## object-size counts only the indexed slots, the ones object-at reaches. the
+## named instance variables come first and are object-slot-at's business.
+class[#varying] Tagged: Array (tag) {
+	fun[#class] new(n) { return (core.object-new self n) }
+}
+tg := (Tagged:new 3)
+chk (eqv? (core.object-size tg) 3) "object-size leaves out a named instance variable"
+chk (eqv? (tg:size) 3) "...and so does size, which is built on it"
+core.object-at-put tg 2 #end
+chk (eqv? (core.object-at tg ((core.object-size tg) - 1)) #end) "object-size minus 1 is the last object-at position"
+core.object-slot-at-put tg 0 #tag
+chk (eqv? (core.object-slot-at tg 0) #tag) "object-slot-at 0 is the named instance variable"
+chk (eqv? (core.object-slot-at tg 3) #end) "...and the indexed slots follow it"
+chk (eqv? (core.object-size (core.object-new Object)) 0) "an object with no indexed part has object-size 0"
+chk (core.class-responds-to? Tagged #new) "class-responds-to? finds a class method"
+
+## object-slot-size counts every slot, and object-slot-at reads every slot of
+## any object, even one with no indexed part
+chk (eqv? (core.object-slot-size tg) 4) "object-slot-size counts the named instance variable too"
+class Pt: Object (x y) {
+	fun[#ci] new(a b) { x := a; y := b; return self }
+}
+pt := (Pt:new 10 20)
+chk (eqv? (core.object-slot-size pt) 2) "a plain object's slot size is its instance variable count"
+chk (eqv? (core.object-size pt) 0) "...while its object-size is 0"
+chk (eqv? (core.object-slot-at pt 0) 10) "object-slot-at reads a plain object's first instance variable"
+chk (eqv? (core.object-slot-at pt 1) 20) "...and its second"
+c := #(1 . 2)
+chk (and (eqv? (core.object-slot-at c 0) 1) (eqv? (core.object-slot-at c 1) 2)) "object-slot-at reads the car and cdr of a cons"
+r := false
+try { core.object-slot-at pt 2 } catch (e) { r := true }
+chk r "object-slot-at refuses a position past the last slot"
+r := false
+try { core.object-at pt 0 } catch (e) { r := true }
+chk r "object-at still refuses an object with no indexed part"
+r := false
+try { core.object-slot-at-put pt 0 99 } catch (e) { r := true }
+chk (and r (eqv? (core.object-slot-at pt 0) 10)) "object-slot-at-put still refuses a plain object"
+r := false
+try { core.object-slot-size 3 } catch (e) { r := true }
+chk r "object-slot-size refuses a small integer"
