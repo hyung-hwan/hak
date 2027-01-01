@@ -181,7 +181,7 @@ class IndexedCollection: Collection {
 	fun atPut(index value) { return (core.object-at-put self index value) }
 
 	## index and count, not start and stop - see copyFromTo for the latter
-	fun slice(index count) { return (core.slice self index count) }
+	fun slice(index count) { return (core.object-slice self index count) }
 
 	## a new collection of the same kind that holds n elements. a Symbol is
 	## immutable, so what is made from one is a String.

@@ -819,9 +819,9 @@ Parsed by compile_class(), attributes by check_class_attr_list(), and the
 variable list by collect_vardcl_for_class().
 
 "#guarded" sets HAK_CLASS_SELFSPEC_FLAG_GUARDED. basicAt, basicAtPut,
-slotAt, slotAtPut, core.slice and the core primitives behind them refuse an
+slotAt, slotAtPut, core.object-slice and the core primitives behind them refuse an
 instance of the class, or of a subclass, with "receiver guarded" ("source
-guarded" from core.slice). A read is refused too, because it would hand out
+guarded" from core.object-slice). A read is refused too, because it would hand out
 what the object holds - a class's method dictionary, a process's context -
 and that is not guarded itself. basicSize and slotSize still answer. The kernel marks
 the classes whose slots the virtual machine trusts: Class, Function,

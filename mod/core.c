@@ -815,7 +815,9 @@ static hak_pfrc_t pf_core_encode_chars (hak_t* hak, hak_mod_t* mod, hak_ooi_t na
 	return HAK_PF_SUCCESS;
 }
 
-static hak_pfrc_t pf_core_slice (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
+/* (core.object-slice obj pos len) -> a new object of the class of obj with the
+ * len slots of obj from pos. it was called slice. */
+static hak_pfrc_t pf_core_object_slice (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_t src, slice, a1, a2;
 	hak_ooi_t size;
@@ -1455,6 +1457,7 @@ static hak_pfinfo_t pfinfos[] =
 	{ "object-new",           { HAK_PFBASE_FUNC, pf_core_object_new,            1,  2 } },
 	{ "object-responds-to?",  { HAK_PFBASE_FUNC, pf_core_object_responds_to,    2,  2 } },
 	{ "object-size",          { HAK_PFBASE_FUNC, pf_core_object_size,           1,  1 } },
+	{ "object-slice",         { HAK_PFBASE_FUNC, pf_core_object_slice,          3,  3 } },
 	{ "object-slot-at",       { HAK_PFBASE_FUNC, pf_core_object_slot_at,        2,  2 } },
 	{ "object-slot-at-put",   { HAK_PFBASE_FUNC, pf_core_object_slot_at_put,    3,  3 } },
 	{ "object-slot-size",     { HAK_PFBASE_FUNC, pf_core_object_slot_size,      1,  1 } },
@@ -1481,7 +1484,6 @@ static hak_pfinfo_t pfinfos[] =
 	{ "sem-unsignal",         { HAK_PFBASE_FUNC, hak_pf_semaphore_unsignal,               1,  1 } },
 	{ "sem-wait",             { HAK_PFBASE_FUNC, hak_pf_semaphore_wait,                   1,  1 } },
 
-	{ "slice",                { HAK_PFBASE_FUNC, pf_core_slice,                 3,  3 } },
 	{ "smooi-to-char",        { HAK_PFBASE_FUNC, pf_core_smooi_to_char,         1,  1 } },
 	{ "smptr?",               { HAK_PFBASE_FUNC, pf_core_is_smptr,              1,  1 } },
 	{ "sprintf",              { HAK_PFBASE_FUNC, hak_pf_sprintf,                1,  HAK_TYPE_MAX(hak_oow_t) } },

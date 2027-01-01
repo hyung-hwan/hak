@@ -460,7 +460,7 @@ do { \
 #define HAK_CLASS_SELFSPEC_FLAG_FINAL   (1 << 0)
 #define HAK_CLASS_SELFSPEC_FLAG_LIMITED (1 << 1) /* not allowed to instantiate normally */
 /* the slots of an instance are not to be read or written from hak code by
- * position - basicAt, basicAtPut, slotAt, slotAtPut, core.slice and the core
+ * position - basicAt, basicAtPut, slotAt, slotAtPut, core.object-slice and the core
  * primitives behind them refuse. the virtual machine reads and writes the
  * slots of such an object itself and trusts what it finds there: a class, a
  * context, a process. a read would hand out what such an object holds, such
