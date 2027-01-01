@@ -327,7 +327,7 @@ HAK_EXPORT hak_oow_t hak_count_bcstr (
 #define HAK_BYTE_TO_BCSTR_RADIXMASK (0xFF)
 #define HAK_BYTE_TO_BCSTR_LOWERCASE (1 << 8)
 
-hak_oow_t hak_byte_to_bcstr (
+HAK_EXPORT hak_oow_t hak_byte_to_bcstr (
 	hak_uint8_t   byte,
 	hak_bch_t*    buf,
 	hak_oow_t     size,

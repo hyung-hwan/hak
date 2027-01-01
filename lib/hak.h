@@ -1673,6 +1673,14 @@ enum hak_pfrc_t
 };
 typedef enum hak_pfrc_t hak_pfrc_t;
 
+/* argument check failure causes the wrapping method to return an error.
+ * RATIONAL: Being a typeless language, it's hard to control the kinds of
+ *           arguments.
+ */
+#define HAK_PF_CHECK_ARGS(hak,nargs,cond) do { \
+	if (!(cond)) { hak_seterrnum (hak, HAK_EINVAL); return HAK_PF_FAILURE; } \
+} while(0)
+
 typedef hak_pfrc_t (*hak_pfimpl_t) (
 	hak_t*     hak,
 	hak_mod_t* mod,
@@ -2664,7 +2672,7 @@ HAK_EXPORT void hak_gc (
  * you may call this function to protect extra objects you might have
  * allocated manually.
  */
-hak_oop_t hak_moveoop (
+HAK_EXPORT hak_oop_t hak_moveoop (
 	hak_t*     hak,
 	hak_oop_t  oop
 );

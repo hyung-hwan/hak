@@ -4323,7 +4323,7 @@ static void* dlopen_raw (hak_t* hak, const hak_ooch_t* name, hak_bch_t* bufptr, 
 
 static void* dl_open (hak_t* hak, const hak_ooch_t* name, int flags)
 {
-#if defined(USE_LTDL) || defined(USE_DLFCN) || defined(USE_SHL) || defined(USE_MACH_O_DYLD)
+#if defined(USE_LTDL) || defined(USE_DLFCN) || defined(USE_SHL) || defined(USE_MACH_O_DYLD) || defined(USE_WIN_DLL)
 	hak_bch_t stabuf[128], * bufptr;
 	void* handle = HAK_NULL;
 	hak_oow_t bufcapa;
@@ -4409,7 +4409,7 @@ static void* dl_open (hak_t* hak, const hak_ooch_t* name, int flags)
 
 static void dl_close (hak_t* hak, void* handle)
 {
-#if defined(USE_LTDL) || defined(USE_DLFCN) || defined(USE_SHL) || defined(USE_MACH_O_DYLD)
+#if defined(USE_LTDL) || defined(USE_DLFCN) || defined(USE_SHL) || defined(USE_MACH_O_DYLD) || defined(USE_WIN_DLL)
 	HAK_DEBUG1(hak, "Closed DL handle %p\n", handle);
 	sys_dl_close(handle);
 
@@ -4421,7 +4421,7 @@ static void dl_close (hak_t* hak, void* handle)
 
 static void* dl_getsym (hak_t* hak, void* handle, const hak_ooch_t* name)
 {
-#if defined(USE_LTDL) || defined(USE_DLFCN) ||  defined(USE_SHL) ||defined(USE_MACH_O_DYLD)
+#if defined(USE_LTDL) || defined(USE_DLFCN) || defined(USE_SHL) || defined(USE_MACH_O_DYLD) || defined(USE_WIN_DLL)
 	hak_bch_t stabuf[64], * bufptr;
 	hak_oow_t bufcapa, ucslen, bcslen, i;
 	const hak_bch_t* symname;

@@ -516,11 +516,11 @@ HAK_EXPORT void hak_sub_ntime (
  * PATH NAME
  * ========================================================================= */
 
-const hak_bch_t* hak_get_base_name_from_bcstr_path (
+HAK_EXPORT const hak_bch_t* hak_get_base_name_from_bcstr_path (
 	const hak_bch_t* path
 );
 
-const hak_uch_t* hak_get_base_name_from_ucstr_path (
+HAK_EXPORT const hak_uch_t* hak_get_base_name_from_ucstr_path (
 	const hak_uch_t* path
 );
 

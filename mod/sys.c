@@ -31,11 +31,10 @@
 #endif
 
 #include "_sys.h"
-#if defined(__VMS)
-#include "[-.lib]hak-prv.h"
-#else
-#include "../lib/hak-prv.h"
-#endif
+/* only public headers here. sys may be built as a separate shared object,
+ * and hak-prv.h describes what is private to libhak. */
+#include <hak-hnd.h>
+#include <hak-str.h>
 #include <hak-pio.h>
 #include <stdlib.h>
 #include <signal.h>

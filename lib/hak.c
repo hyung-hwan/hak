@@ -1100,12 +1100,12 @@ hak_mod_data_t* hak_openmod (hak_t* hak, const hak_ooch_t* name, hak_oow_t namel
 
 		/* the library file may carry a shorter module id than the one looked up.
 		 * a library covering a parent id is allowed to host its children -
-		 * libhak-core.so may provide hak_mod_core_a for the module core.a.
+		 * libhak-sys.so may provide hak_mod_sys_a for the module sys.a.
 		 *
 		 * the shortening belongs here and not in dl_open() because the symbol is
 		 * only known here. a library opened under a shorter name but lacking the
-		 * symbol must not end the search - otherwise libhak-core.so in an early
-		 * module directory would shadow the real libhak-core-a.so in a later one.
+		 * symbol must not end the search - otherwise libhak-sys.so in an early
+		 * module directory would shadow the real libhak-sys-a.so in a later one.
 		 * the id is also cut at a period here, before the period-to-dash mapping
 		 * in dl_open(), so a dash inside a module id is never a cutting point. */
 		while (1)

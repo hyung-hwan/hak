@@ -1852,13 +1852,7 @@ typedef hak_ooi_t (*hak_outbfmt_t) (
 	if (!(cond)) { hak_seterrnum((hak), HAK_EMSGRCV); return HAK_PF_HARD_FAILURE; } \
 } while(0)
 
-/* argument check failure causes the wrapping method to return an error.
- * RATIONAL: Being a typeless language, it's hard to control the kinds of
- *           arguments.
- */
-#define HAK_PF_CHECK_ARGS(hak,nargs,cond) do { \
-	if (!(cond)) { hak_seterrnum (hak, HAK_EINVAL); return HAK_PF_FAILURE; } \
-} while(0)
+/* HAK_PF_CHECK_ARGS() is in hak.h so that a module can use it without this header. */
 
 #if defined(__cplusplus)
 extern "C" {
