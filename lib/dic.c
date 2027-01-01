@@ -553,7 +553,12 @@ int hak_walkdic (hak_t* hak, hak_oop_dic_t dic, hak_dic_walker_t walker, void* c
 	for (i = 0; i < HAK_OBJ_GET_SIZE(dic->bucket); i++)
 	{
 		hak_oop_t tmp = dic->bucket->slot[i];
-		if (HAK_IS_CONS(hak, tmp) && walker(hak, dic, (hak_oop_cons_t)tmp, ctx) <= -1) return -1;
+		if (HAK_IS_CONS(hak, tmp) && walker(hak, dic, (hak_oop_cons_t)tmp, ctx) <= -1)
+		{
+			/* the root pushed above must go on this path too */
+			hak_popvolat(hak);
+			return -1;
+		}
 	}
 
 	hak_popvolat(hak);

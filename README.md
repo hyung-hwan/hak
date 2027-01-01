@@ -510,6 +510,39 @@ A literal makes a new `List` each time it is evaluated. A dot is refused in
 `#l[ ]`: `#l[1 . 2]` is a syntax error. `#l`, `#list` and `a:#l(1)` are still
 a symbol and a send. Only a `[` right after `#l` makes the literal.
 
+### Spreading in a literal
+
+`...x` in a literal stands for the elements of `x`. It works in `#( )`, `#l[ ]`,
+`#[ ]`, `#b[ ]`, `#c[ ]` and `#{ }`, anywhere in the literal and any number of
+times:
+
+```
+a := #(1, 2)
+b := #[3, 4]
+printf "%O\n" #(0, ...a, 9, ...b)     ## #(0, 1, 2, 9, 3, 4)
+printf "%O\n" #l[...a, ...b]          ## #l[1, 2, 3, 4]
+printf "%O\n" #[...a, ...#l[5]]       ## #[1, 2, 5]
+printf "%O\n" #b[...#b[1, 2], 3]      ## #b[1, 2, 3]
+printf "%O\n" #(...a . 7)             ## #(1, 2 . 7)
+
+d := #{ 1: "one", 2: "two" }
+printf "%O\n" #{ ...d, 2: "TWO" }     ## #{1: "one", 2: "TWO"}
+```
+
+- `x` may be an `Array`, a `List`, a cell chain, nil, a `ByteArray`, a `String`
+  or a `CharacterArray`. In `#{ }` it must be a dictionary. Anything else
+  raises an exception.
+- The elements are copied. `#(...a)` is a new chain, and `#{ ...d }` a new
+  dictionary.
+- In `#{ }`, a later key replaces an earlier one, whether it came from a spread
+  or a pair.
+- An empty spread adds nothing. `#(...#())` is nil and `#(...#() . 5)` is 5, as
+  with Lisp's `append`.
+- A bare `...` spreads the extra arguments of the function it is in - see
+  [Relaying the extra arguments](#relaying-the-extra-arguments).
+- A call's argument list doesn't take `...x`. There, only a bare `...` as the
+  last argument is allowed.
+
 ## Defining a function
 
 ```

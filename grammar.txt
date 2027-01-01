@@ -663,6 +663,50 @@ was already there: "#{ 1: g(2) }" chained "g" while the colon was pending, and
 the "(" then took that cell away to build the call. What comes back replaces
 it, so the separator that admitted it has already been seen.
 
+3.5.3 Spreading in a literal                                        [R]
+
+"...x" as an element of ARRAY, BYTEARRAY, CHARARRAY, LIST or QLIST stands for
+the elements of x. It may stand anywhere, any number of times:
+
+    #(0, ...a, 1, ...b)     -> the elements of a and b between 0, 1
+    #l[...a, ...b]          -> a List of the elements of a, then of b
+    #[1, ...xs, 2]          -> an Array
+    #(...a . t)             -> the elements of a, then the tail t
+
+In fold_comma_runs() a run of "..." and one item is one element. The "..."
+cell is dropped and the item's cell gets HAK_CNODE_SPREAD. The flag is on the
+cell, not the item, so "#((... xs))" - a list written out in parentheses - is
+not a spread. What follows "..." is one item, as any element is:
+
+    #[...f 1]               "no comma before '1' in array - parenthesize a call"
+    #(... ...)              "'...' not allowed right after '...'"
+    f(a, ...xs)             "'...' followed by an item not allowed in argument
+                            list" - a glued call relays a bare "..." only (4.7)
+
+A bare "..." as an element spreads the variadic arguments of the function it
+is in, as the last argument of a call relays them. It is refused where there
+are none, as in a call.
+
+In DIC, "...d" takes the place of a key and its value, so no separator goes
+between the two and a comma or the closer follows:
+
+    #{ ...d, 3: 4 }         ok
+    #{ ...: 1 }             "no ':' after '...' in dictionary"
+    #{ ..., 1: 2 }          "no dictionary to spread after '...'"
+    #{ ...d 3: 4 }          "no separator between dictionary elements"
+
+What x may be is checked when the literal is evaluated. A sequence takes an
+Array, a List or an instance of a List subclass, a cons chain, nil, a ByteArray,
+a String or a CharacterArray. A dictionary takes a dictionary. Anything else,
+or an improper chain, raises an exception. So does an element that does not
+fit a ByteArray or a CharacterArray.
+
+The compiler builds a literal with a spread as a cons chain and appends all the
+elements of x at once with POP_INTO_CONS_SPREAD. An array literal with a spread
+is chained the same way and converted by CONS_TO_ARRAY, CONS_TO_BYTEARRAY or
+CONS_TO_CHARARRAY at the end, since MAKE_ARRAY needs its size before the
+spreads have run. A literal without a spread compiles as it always did.
+
 3.6 What the reader does NOT check
 
 Everything in section 4. The reader will happily build

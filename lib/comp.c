@@ -1893,6 +1893,10 @@ enum
 	COP_EMIT_POP_INTO_CONS,
 	COP_EMIT_POP_INTO_CONS_END,
 	COP_EMIT_POP_INTO_CONS_CDR,
+	COP_EMIT_POP_INTO_CONS_SPREAD,
+	COP_EMIT_POP_INTO_CONS_SPREAD_END,
+	COP_EMIT_POP_INTO_DIC_SPREAD,
+	COP_EMIT_CONS_TO_ARRAY,
 
 	COP_EMIT_FUN,
 #if defined(USE_KW_PLUS)
@@ -5369,11 +5373,44 @@ static int compile_for (hak_t* hak, hak_cnode_t* src)
 
 /* ========================================================================= */
 
+/* an array literal has a spread if an element is '...x' or a bare '...' */
+static int has_spread (hak_cnode_t* obj)
+{
+	hak_cnode_t* c;
+	for (c = obj; c && HAK_CNODE_IS_CONS(c); c = HAK_CNODE_CONS_CDR(c))
+	{
+		if ((HAK_CNODE_GET_FLAGS(c) & HAK_CNODE_SPREAD) ||
+		    HAK_CNODE_IS_ELLIPSIS(HAK_CNODE_CONS_CAR(c))) return 1;
+	}
+	return 0;
+}
+
+/* #[1, ...xs, 2] - MAKE_ARRAY needs the size and POP_INTO_ARRAY the index up
+ * front, and neither is known until xs has been evaluated. so an array literal
+ * with a spread is chained as #( ) is, and CONS_TO_ARRAY, CONS_TO_BYTEARRAY or
+ * CONS_TO_CHARARRAY copies the finished chain into an array. a literal without
+ * a spread keeps the direct form. the frames run MAKE_CONS, QLIST, then the
+ * conversion - a subframe runs after the top frame, the last one pushed first. */
+static int compile_spread_array_expression (hak_t* hak, hak_cnode_t* obj, int concode)
+{
+	hak_cframe_t* cf;
+
+	SWITCH_TOP_CFRAME(hak, COP_EMIT_MAKE_CONS, obj);
+	PUSH_SUBCFRAME(hak, COP_EMIT_CONS_TO_ARRAY, obj);
+	cf = GET_SUBCFRAME(hak);
+	cf->u.pure_array_list.elem_type = concode;
+	cf->u.pure_array_list.index = 0;
+	PUSH_SUBCFRAME(hak, COP_COMPILE_QLIST, obj);
+	return 0;
+}
+
 static int compile_cons_array_expression (hak_t* hak, hak_cnode_t* obj)
 {
 	/* #[ ] */
 	hak_ooi_t nargs;
 	hak_cframe_t* cf;
+
+	if (has_spread(obj)) return compile_spread_array_expression(hak, obj, HAK_CONCODE_ARRAY);
 
 	nargs = hak_countcnodecons(hak, obj);
 	if (nargs > MAX_CODE_PARAM)
@@ -5400,6 +5437,8 @@ static int compile_cons_bytearray_expression (hak_t* hak, hak_cnode_t* obj, int 
 	/* #b[ ] - e.g. #b[1, 2, 3]. #b[1 2 3] is one element, the call (1 2 3) */
 	hak_ooi_t nargs;
 	hak_cframe_t* cf;
+
+	if (has_spread(obj)) return compile_spread_array_expression(hak, obj, concode);
 
 	nargs = hak_countcnodecons(hak, obj);
 	if (nargs > MAX_CODE_PARAM)
@@ -5715,6 +5754,20 @@ static int compile_cons_send_expression (hak_t* hak, hak_cnode_t* obj, hak_ooi_t
  * relaying nothing.
  *
  * answers 1 if the list ends with '...', 0 if not, -1 on error. */
+static int check_va_usable (hak_t* hak, hak_cnode_t* ell)
+{
+	/* a bare '...' stands for the variadic arguments of the innermost function.
+	 * refuse it where there are none rather than spread nothing silently */
+	if (hak->c->funblk.depth < 0 ||
+	    !hak->c->funblk.info[hak->c->funblk.depth].tmpr_va)
+	{
+		hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, HAK_CNODE_GET_LOC(ell),
+			"'...' not usable in a function that has no '...' parameter");
+		return -1;
+	}
+	return 0;
+}
+
 static int check_va_spread (hak_t* hak, hak_cnode_t* arg_list)
 {
 	hak_cnode_t* c;
@@ -5736,15 +5789,7 @@ static int check_va_spread (hak_t* hak, hak_cnode_t* arg_list)
 	}
 
 	if (!ell) return 0;
-
-	if (hak->c->funblk.depth < 0 ||
-	    !hak->c->funblk.info[hak->c->funblk.depth].tmpr_va)
-	{
-		hak_setsynerrbfmt(hak, HAK_SYNERR_CNODE, HAK_CNODE_GET_LOC(ell),
-			"'...' not usable in a function that has no '...' parameter");
-		return -1;
-	}
-
+	if (check_va_usable(hak, ell) <= -1) return -1;
 	return 1;
 }
 
@@ -7275,6 +7320,28 @@ static int compile_dic_list (hak_t* hak)
 		car = HAK_CNODE_CONS_CAR(oprnd);
 		cdr = HAK_CNODE_CONS_CDR(oprnd);
 
+		if (HAK_CNODE_IS_ELLIPSIS(car))
+		{
+			/* #{...d, k: v} - the reader put '...' where a key goes and the
+			 * dictionary to spread where its value goes. POP_INTO_DIC_SPREAD
+			 * puts every pair of d, so a later key overrides an earlier one
+			 * exactly as with two k: v pairs */
+			if (!cdr)
+			{
+				hak_setsynerrbfmt(hak, HAK_SYNERR_UNBALKV, HAK_CNODE_GET_LOC(car),
+					"no dictionary to spread after '...' in dictionary");
+				return -1;
+			}
+
+			cadr = HAK_CNODE_CONS_CAR(cdr);
+			cddr = HAK_CNODE_CONS_CDR(cdr);
+
+			SWITCH_TOP_CFRAME(hak, COP_COMPILE_OBJECT, cadr);
+			if (cddr) PUSH_SUBCFRAME(hak, COP_COMPILE_DIC_LIST, cddr);
+			PUSH_SUBCFRAME(hak, COP_EMIT_POP_INTO_DIC_SPREAD, car);
+			return 0;
+		}
+
 		SWITCH_TOP_CFRAME(hak, COP_COMPILE_OBJECT, car);
 		if (!cdr)
 		{
@@ -7326,6 +7393,40 @@ static int compile_qlist (hak_t* hak)
 
 			car = HAK_CNODE_CONS_CAR(oprnd);
 			cdr = HAK_CNODE_CONS_CDR(oprnd);
+
+			if (HAK_CNODE_IS_ELLIPSIS(car) || (HAK_CNODE_GET_FLAGS(oprnd) & HAK_CNODE_SPREAD))
+			{
+				/* '...x' spreads the elements of x, and a bare '...' the
+				 * variadic arguments of this function. POP_INTO_CONS_SPREAD
+				 * appends them all as POP_INTO_CONS appends one element.
+				 * a spread may stand anywhere, any number of times:
+				 *   #(0, ...a, 1, ...b, 2)
+				 *   #(...a . tail)  - the elements of a, then tail */
+				if (HAK_CNODE_IS_ELLIPSIS(car))
+				{
+					/* all elements before this one have been emitted, so
+					 * the context can go out right away - see how the last
+					 * argument '...' of a call is done */
+					if (check_va_usable(hak, car) <= -1 ||
+					    emit_byte_instruction(hak, HAK_CODE_PUSH_CONTEXT, HAK_CNODE_GET_LOC(car)) <= -1) return -1;
+					SWITCH_TOP_CFRAME(hak, (cdr? COP_EMIT_POP_INTO_CONS_SPREAD: COP_EMIT_POP_INTO_CONS_SPREAD_END), car);
+					if (cdr) PUSH_SUBCFRAME(hak, COP_COMPILE_QLIST, cdr);
+				}
+				else
+				{
+					SWITCH_TOP_CFRAME(hak, COP_COMPILE_OBJECT, car); /* 1 */
+					if (cdr)
+					{
+						PUSH_SUBCFRAME(hak, COP_COMPILE_QLIST, cdr); /* 3 */
+						PUSH_SUBCFRAME(hak, COP_EMIT_POP_INTO_CONS_SPREAD, car); /* 2 */
+					}
+					else
+					{
+						PUSH_SUBCFRAME(hak, COP_EMIT_POP_INTO_CONS_SPREAD_END, car); /* 2 */
+					}
+				}
+				return 0;
+			}
 
 			SWITCH_TOP_CFRAME(hak, COP_COMPILE_OBJECT, car); /* 1 */
 			if (cdr)
@@ -8022,10 +8123,48 @@ static HAK_INLINE int emit_pop_into_cons (hak_t* hak, int cmd)
 	cf = GET_TOP_CFRAME(hak);
 	HAK_ASSERT(hak, cf->opcode == COP_EMIT_POP_INTO_CONS ||
 	                 cf->opcode == COP_EMIT_POP_INTO_CONS_END ||
-	                 cf->opcode == COP_EMIT_POP_INTO_CONS_CDR);
+	                 cf->opcode == COP_EMIT_POP_INTO_CONS_CDR ||
+	                 cf->opcode == COP_EMIT_POP_INTO_CONS_SPREAD ||
+	                 cf->opcode == COP_EMIT_POP_INTO_CONS_SPREAD_END);
 	HAK_ASSERT(hak, cf->operand != HAK_NULL);
 
 	n = emit_byte_instruction(hak, cmd, HAK_CNODE_GET_LOC(cf->operand));
+
+	POP_CFRAME(hak);
+	return n;
+}
+
+static HAK_INLINE int emit_pop_into_dic_spread (hak_t* hak)
+{
+	hak_cframe_t* cf;
+	int n;
+
+	cf = GET_TOP_CFRAME(hak);
+	HAK_ASSERT(hak, cf->opcode == COP_EMIT_POP_INTO_DIC_SPREAD);
+	HAK_ASSERT(hak, cf->operand != HAK_NULL);
+
+	n = emit_byte_instruction(hak, HAK_CODE_POP_INTO_DIC_SPREAD, HAK_CNODE_GET_LOC(cf->operand));
+
+	POP_CFRAME(hak);
+	return n;
+}
+
+static HAK_INLINE int emit_cons_to_array (hak_t* hak)
+{
+	hak_cframe_t* cf;
+	int n, inst;
+
+	cf = GET_TOP_CFRAME(hak);
+	HAK_ASSERT(hak, cf->opcode == COP_EMIT_CONS_TO_ARRAY);
+	HAK_ASSERT(hak, cf->operand != HAK_NULL);
+
+	switch (cf->u.pure_array_list.elem_type)
+	{
+		case HAK_CONCODE_BYTEARRAY: inst = HAK_CODE_CONS_TO_BYTEARRAY; break;
+		case HAK_CONCODE_CHARARRAY: inst = HAK_CODE_CONS_TO_CHARARRAY; break;
+		default: inst = HAK_CODE_CONS_TO_ARRAY; break;
+	}
+	n = emit_byte_instruction(hak, inst, HAK_CNODE_GET_LOC(cf->operand));
 
 	POP_CFRAME(hak);
 	return n;
@@ -8922,6 +9061,22 @@ int hak_compile (hak_t* hak, hak_cnode_t* obj, int flags)
 
 			case COP_EMIT_POP_INTO_CONS_CDR:
 				if (emit_pop_into_cons(hak, HAK_CODE_POP_INTO_CONS_CDR) <= -1) goto oops;
+				break;
+
+			case COP_EMIT_POP_INTO_CONS_SPREAD:
+				if (emit_pop_into_cons(hak, HAK_CODE_POP_INTO_CONS_SPREAD) <= -1) goto oops;
+				break;
+
+			case COP_EMIT_POP_INTO_CONS_SPREAD_END:
+				if (emit_pop_into_cons(hak, HAK_CODE_POP_INTO_CONS_SPREAD_END) <= -1) goto oops;
+				break;
+
+			case COP_EMIT_POP_INTO_DIC_SPREAD:
+				if (emit_pop_into_dic_spread(hak) <= -1) goto oops;
+				break;
+
+			case COP_EMIT_CONS_TO_ARRAY:
+				if (emit_cons_to_array(hak) <= -1) goto oops;
 				break;
 
 			case COP_EMIT_FUN:

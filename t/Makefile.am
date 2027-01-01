@@ -63,6 +63,7 @@ check_SCRIPTS = \
 	sig-01.hak \
 	sig-02.hak \
 	sig-03.hak \
+	spread-01.hak \
 	stream-01.hak \
 	super-01.hak \
 	sysproc-01.hak \
@@ -94,6 +95,7 @@ check_ERRORS = \
 	range-5001.err \
 	send-5001.err \
 	sig-5001.err \
+	spread-5001.err \
 	until-5001.err \
 	va-5001.err \
 	var-5001.err \
@@ -107,13 +109,15 @@ check_PROGRAMS = \
 	t-002 \
 	t-003 \
 	t-004 \
-	t-005
+	t-005 \
+	t-006
 
 t_001_SOURCES = t-001.c tap.h
 t_002_SOURCES = t-002.c tap.h
 t_003_SOURCES = t-003.c tap.h
 t_004_SOURCES = t-004.c tap.h
 t_005_SOURCES = t-005.c tap.h
+t_006_SOURCES = t-006.c tap.h
 
 ##noinst_SCRIPTS = $(check_SCRIPTS)
 ## files pulled in by a test with $include. they carry no assertions of their

@@ -968,6 +968,17 @@ static int refuse_unparenthesized_run (hak_t* hak, hak_cnode_t* run, const hak_b
 	return -1;
 }
 
+/* the literals in which '...x' spreads the elements of x - see fold_comma_runs().
+ * an argument list is not one of them. a bare '...' there relays the variadic
+ * arguments of the calling function, and '...x' is not supported. */
+static HAK_INLINE int takes_spread (int flagv)
+{
+	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
+	return cc == HAK_CONCODE_ARRAY || cc == HAK_CONCODE_BYTEARRAY ||
+	       cc == HAK_CONCODE_CHARARRAY || cc == HAK_CONCODE_QLIST ||
+	       cc == HAK_CONCODE_LIST;
+}
+
 /* fold each run of items between two commas into a list of its own, so that a
  * comma-delimited list holds one cell per element. only a keyword may lead a
  * run of more than one item - anything else is refused, as a call there must
@@ -984,7 +995,18 @@ static int refuse_unparenthesized_run (hak_t* hak, hak_cnode_t* run, const hak_b
  *
  * `skip_head` is set for a glued call, whose head is the callee rather than an
  * argument - the first comma of 'f(a, b)' comes after the second cell, and
- * without this the callee would be folded together with the first argument. */
+ * without this the callee would be folded together with the first argument.
+ *
+ * in a literal that takes a spread, a run of '...' and one item is an element
+ * of its own. the '...' cell is dropped and the item's cell is flagged with
+ * HAK_CNODE_SPREAD for the compiler:
+ *
+ *   #[1, ...xs, 2]          -> #[1 xs 2] with xs flagged
+ *   #(...(f 1))             -> #((f 1)) with (f 1) flagged
+ *   #[...f 1]               error - no comma before '1'
+ *
+ * the flag sits on the cell, not on the item, so '#((... xs))' - a list
+ * written out in parentheses - is not taken for a spread. */
 static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp, hak_oow_t* countp, int skip_head, int flagv)
 {
 	hak_cnode_t* newhead = HAK_NULL, * prev = HAK_NULL, * run;
@@ -1011,9 +1033,35 @@ static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp
 		if (run != last)
 		{
 			hak_bch_t where[64];
+			hak_cnode_t* first = HAK_CNODE_CONS_CAR(run);
+
 			hak_copy_bcstr(where, HAK_COUNTOF(where), "in ");
 			hak_copy_bcstr(&where[3], HAK_COUNTOF(where) - 3, list_desc(flagv, 0));
-			if (refuse_unparenthesized_run(hak, run, where, 1) <= -1) return -1;
+
+			if (HAK_CNODE_IS_ELLIPSIS(first))
+			{
+				if (!takes_spread(flagv))
+				{
+					/* f(a, ...xs) */
+					hak_setsynerrbfmt(hak, HAK_SYNERR_ELLIPSISBANNED, HAK_CNODE_GET_LOC(first),
+						"'...' followed by an item not allowed %hs", where);
+					return -1;
+				}
+
+				if (HAK_CNODE_IS_ELLIPSIS(HAK_CNODE_CONS_CAR(HAK_CNODE_CONS_CDR(run))))
+				{
+					/* #(... ...) */
+					hak_setsynerrbfmt(hak, HAK_SYNERR_ELLIPSISBANNED,
+						HAK_CNODE_GET_LOC(HAK_CNODE_CONS_CAR(HAK_CNODE_CONS_CDR(run))),
+						"'...' not allowed right after '...' %hs", where);
+					return -1;
+				}
+
+				/* #[...f 1] - what follows '...' is one item as any element is */
+				if (HAK_CNODE_CONS_CDR(run) != last &&
+				    refuse_unparenthesized_run(hak, HAK_CNODE_CONS_CDR(run), where, 1) <= -1) return -1;
+			}
+			else if (refuse_unparenthesized_run(hak, run, where, 1) <= -1) return -1;
 		}
 		run = HAK_CNODE_CONS_CDR(last);
 	}
@@ -1041,7 +1089,19 @@ static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp
 
 		HAK_CNODE_GET_FLAGS(run) &= ~HAK_CNODE_COMMA_BEFORE;
 
-		if (run != last)
+		if (run != last && HAK_CNODE_IS_ELLIPSIS(HAK_CNODE_CONS_CAR(run)))
+		{
+			/* '...x' - the check above let only a run of two through. drop the
+			 * '...' cell and flag the cell of x. x's cell already leads to nxt */
+			hak_cnode_t* item = HAK_CNODE_CONS_CDR(run);
+
+			HAK_ASSERT(hak, item == last);
+			HAK_CNODE_CONS_CDR(run) = HAK_NULL;
+			hak_freecnode(hak, run);
+			HAK_CNODE_GET_FLAGS(item) |= HAK_CNODE_SPREAD;
+			run = item;
+		}
+		else if (run != last)
 		{
 			hak_cnode_t* wrap;
 
@@ -1712,6 +1772,13 @@ static HAK_INLINE int can_comma_list (hak_t* hak)
 	{
 		/* #{1, 2} or #{1:2, 3,} - the key before the comma has no value */
 		HAK_ASSERT(hak, last != HAK_NULL);
+		if (HAK_CNODE_IS_ELLIPSIS(last))
+		{
+			/* #{..., 1: 2} */
+			hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
+				"no dictionary to spread after '...' in dictionary");
+			return 0;
+		}
 		hak_setsynerrbfmt(hak, HAK_SYNERR_COMMABANNED, TOKEN_LOC(hak),
 			"no value for key '%.*js' in dictionary",
 			HAK_CNODE_GET_TOKLEN(last), HAK_CNODE_GET_TOKPTR(last));
@@ -1794,6 +1861,14 @@ static HAK_INLINE int can_colon_list (hak_t* hak)
 
 	/* dictionary */
 	if (!(rstl->count & 1)) return 0; /* not allwed after the value in a dictionary */
+
+	if (HAK_CNODE_IS_ELLIPSIS(HAK_CNODE_CONS_CAR(rstl->tail)))
+	{
+		/* #{...: 1} - '...' is not a key. '...d' spreads the dictionary d */
+		hak_setsynerrbfmt(hak, HAK_SYNERR_COLONBANNED, TOKEN_LOC(hak),
+			"no ':' after '...' in dictionary - write ...d to spread a dictionary d");
+		return -1;
+	}
 
 	/* mark that it's coloned. this is to be cleared when clear_comma_colon_binop_flag() is called */
 	rstl->flagv |= COLONED;
@@ -2113,7 +2188,11 @@ static int chain_to_list (hak_t* hak, hak_cnode_t* obj, hak_loc_t* loc)
 
 		if (LIST_FLAG_GET_CONCODE(flagv) == HAK_CONCODE_DIC &&
 		    rstl->count > 0 && !glued_call &&
-		    !(flagv & (COMMAED | COLONED)))
+		    !(flagv & (COMMAED | COLONED)) &&
+		    /* #{...d, 1: 2} - '...' stands where a key would, and the
+		     * dictionary to spread where its value would. no separator
+		     * goes between the two */
+		    !((rstl->count & 1) && HAK_CNODE_IS_ELLIPSIS(HAK_CNODE_CONS_CAR(rstl->tail))))
 		{
 			/* there is no separator between dictionary elements
 			 * for instance, #{10:20, 30:40 40:50}

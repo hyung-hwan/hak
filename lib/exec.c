@@ -4077,6 +4077,263 @@ static int store_into_numeric_rcv_slot (hak_t* hak, hak_oop_t rcv, hak_oow_t b1,
 	return 0;
 }
 
+/* ------------------------------------------------------------------------- */
+/* SPREADING IN A LITERAL - '...x' in #( ), #l[ ], #[ ], #b[ ], #c[ ] and #{ } */
+
+/* what a spread may take apart, and how its elements are read */
+enum spread_kind_t
+{
+	SPREAD_SLOTS,   /* Array - the pointer slots */
+	SPREAD_CONTEXT, /* a bare '...' - the variadic arguments of the context */
+	SPREAD_BYTES,   /* ByteArray - each byte as a small integer */
+	SPREAD_CHARS,   /* String, CharacterArray - each character */
+	SPREAD_CHAIN    /* a cons chain, nil or a List - the cars of the chain */
+};
+
+/* a List or an instance of a subclass of it. the header fields _first, _last
+ * and _size come first in either, so hak_list_t reads both */
+static int is_list_kind (hak_t* hak, hak_oop_t v)
+{
+	hak_oop_t c;
+	if (!HAK_OOP_IS_POINTER(v)) return 0;
+	for (c = HAK_OBJ_GET_CLASS(v); c != hak->_nil; c = ((hak_oop_class_t)c)->superclass)
+	{
+		if (c == (hak_oop_t)hak->c_list) return 1;
+	}
+	return 0;
+}
+
+/* the stack holds [head last] while a #( ) is under way - see MAKE_CONS.
+ * 'last' is nil until the first element goes into 'head' itself. append v
+ * after 'last' the way POP_INTO_CONS does, with the value to spread still
+ * on the stack top above the two. */
+static int spread_append (hak_t* hak, hak_oop_t v)
+{
+	hak_oop_t last, t;
+
+	last = HAK_STACK_GET(hak, hak->sp - 1);
+	if (last == hak->_nil)
+	{
+		hak_oop_t head = HAK_STACK_GET(hak, hak->sp - 2);
+		((hak_oop_oop_t)head)->slot[0] = v;
+		HAK_STACK_SET(hak, hak->sp - 1, head);
+		return 0;
+	}
+
+	t = hak_makecons(hak, v, hak->_nil);
+	if (HAK_UNLIKELY(!t)) return -1;
+
+	last = HAK_STACK_GET(hak, hak->sp - 1); /* re-read - the gc may have run */
+	((hak_oop_oop_t)last)->slot[1] = t;
+	HAK_STACK_SET(hak, hak->sp - 1, t);
+	return 0;
+}
+
+/* POP_INTO_CONS_SPREAD - append every element of the stack top to the chain
+ * under way and pop it. answers 0 on success, -1 for a value that cannot be
+ * spread, which the caller throws, and -2 for a failure it cannot recover
+ * from, such as no memory. */
+static int spread_into_cons (hak_t* hak)
+{
+	hak_oop_t src, cur = HAK_NULL;
+	hak_ooi_t n = 0, i, base = 0;
+	int kind;
+
+	src = HAK_STACK_GETTOP(hak);
+	if (HAK_IS_CONTEXT(hak, src))
+	{
+		/* the variadic arguments sit past the fixed arguments, the return
+		 * variables and the local variables - see HAK_CODE_SPREAD */
+		hak_oop_context_t c = (hak_oop_context_t)src;
+		hak_ooi_t attr_mask = HAK_OOP_TO_SMOOI(c->attr_mask);
+		base = GET_BLK_MASK_NARGS(attr_mask) + GET_BLK_MASK_NRVARS(attr_mask) + GET_BLK_MASK_NLVARS(attr_mask);
+		n = (hak_ooi_t)HAK_OBJ_GET_SIZE(c) - base - HAK_CONTEXT_NAMED_INSTVARS;
+		if (n < 0) n = 0;
+		kind = SPREAD_CONTEXT;
+	}
+	else if (HAK_IS_ARRAY(hak, src))
+	{
+		n = (hak_ooi_t)HAK_OBJ_GET_SIZE(src);
+		kind = SPREAD_SLOTS;
+	}
+	else if (HAK_IS_BYTEARRAY(hak, src))
+	{
+		n = (hak_ooi_t)HAK_OBJ_GET_SIZE(src);
+		kind = SPREAD_BYTES;
+	}
+	else if (HAK_IS_STRING(hak, src) || HAK_CLASSOF(hak, src) == (hak_oop_t)hak->c_character_array)
+	{
+		n = (hak_ooi_t)HAK_OBJ_GET_SIZE(src);
+		kind = SPREAD_CHARS;
+	}
+	else if (is_list_kind(hak, src))
+	{
+		cur = ((hak_oop_list_t)src)->first;
+		kind = SPREAD_CHAIN;
+	}
+	else if (src == hak->_nil || HAK_IS_CONS(hak, src))
+	{
+		cur = src;
+		kind = SPREAD_CHAIN;
+	}
+	else
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "cannot spread %O", src);
+		return -1;
+	}
+
+	if (kind == SPREAD_CHAIN)
+	{
+		/* src stays on the stack, which keeps the chain alive. cur is rooted
+		 * for a collector that moves objects */
+		hak_pushvolat(hak, &cur);
+		while (HAK_IS_CONS(hak, cur))
+		{
+			if (spread_append(hak, HAK_CONS_CAR(cur)) <= -1)
+			{
+				hak_popvolat(hak);
+				return -2;
+			}
+			cur = HAK_CONS_CDR(cur);
+		}
+		hak_popvolat(hak);
+
+		if (cur != hak->_nil)
+		{
+			/* #(...#(1 . 2)) - the tail is no element */
+			hak_seterrbfmt(hak, HAK_EINVAL, "cannot spread an improper chain - tail %O", cur);
+			return -1;
+		}
+	}
+	else
+	{
+		for (i = 0; i < n; i++)
+		{
+			hak_oop_t v;
+
+			src = HAK_STACK_GETTOP(hak); /* re-read - spread_append() may have run the gc */
+			switch (kind)
+			{
+				case SPREAD_CONTEXT:
+					/* a context's slot[] begins after its named instance variables */
+					v = ((hak_oop_context_t)src)->slot[base + i];
+					break;
+				case SPREAD_SLOTS:
+					v = ((hak_oop_oop_t)src)->slot[i];
+					break;
+				case SPREAD_BYTES:
+					v = HAK_SMOOI_TO_OOP(((hak_oop_byte_t)src)->slot[i]);
+					break;
+				default: /* SPREAD_CHARS */
+					v = HAK_CHAR_TO_OOP(((hak_oop_char_t)src)->slot[i]);
+					break;
+			}
+			if (spread_append(hak, v) <= -1) return -2;
+		}
+	}
+
+	HAK_STACK_POP(hak); /* the value spread */
+	return 0;
+}
+
+/* POP_INTO_DIC_SPREAD - put every pair of the dictionary on the stack top into
+ * the dictionary below it, and pop it. the return value is as for
+ * spread_into_cons(). */
+static int spread_into_dic (hak_t* hak)
+{
+	hak_oop_t src;
+	hak_oow_t i;
+
+	src = HAK_STACK_GETTOP(hak);
+	if (!HAK_IS_DIC(hak, src))
+	{
+		hak_seterrbfmt(hak, HAK_EINVAL, "cannot spread %O in a dictionary - not a dictionary", src);
+		return -1;
+	}
+
+	/* walk the buckets by hand. both dictionaries stay on the stack, and
+	 * hak_putatdic() may run the gc, so re-read them for each pair */
+	for (i = 0; ; i++)
+	{
+		hak_oop_dic_t from, to;
+		hak_oop_t pair;
+
+		from = (hak_oop_dic_t)HAK_STACK_GETTOP(hak);
+		if (i >= HAK_OBJ_GET_SIZE(from->bucket)) break;
+		pair = from->bucket->slot[i];
+		if (!HAK_IS_CONS(hak, pair)) continue;
+
+		to = (hak_oop_dic_t)HAK_STACK_GET(hak, hak->sp - 1);
+		if (!hak_putatdic(hak, to, HAK_CONS_CAR(pair), HAK_CONS_CDR(pair)))
+		{
+			/* a key that only a hak method can hash is refused, as the
+			 * dictionary it came from had to ask that method too */
+			return (hak_geterrnum(hak) == HAK_ENOIMPL)? -1: -2;
+		}
+	}
+
+	HAK_STACK_POP(hak); /* the dictionary spread */
+	return 0;
+}
+
+/* CONS_TO_ARRAY, CONS_TO_BYTEARRAY, CONS_TO_CHARARRAY - replace the chain on
+ * the stack top with an array of its elements. the chain is proper, as it was
+ * built by the cons instructions for an array literal with a spread. the return
+ * value is as for spread_into_cons(). */
+static int cons_to_array (hak_t* hak, int concode)
+{
+	hak_oop_t chain, cur, arr;
+	hak_oow_t n, i;
+
+	chain = HAK_STACK_GETTOP(hak);
+	for (n = 0, cur = chain; HAK_IS_CONS(hak, cur); cur = HAK_CONS_CDR(cur)) n++;
+
+	switch (concode)
+	{
+		case HAK_CONCODE_BYTEARRAY: arr = hak_makebytearray(hak, HAK_NULL, n); break;
+		case HAK_CONCODE_CHARARRAY: arr = hak_makechararray(hak, HAK_NULL, n); break;
+		default: arr = hak_makearray(hak, n); break;
+	}
+	if (HAK_UNLIKELY(!arr)) return -2;
+
+	chain = HAK_STACK_GETTOP(hak); /* re-read - the gc may have run */
+	for (i = 0, cur = chain; i < n; i++, cur = HAK_CONS_CDR(cur))
+	{
+		hak_oop_t v = HAK_CONS_CAR(cur);
+		hak_ooi_t bv;
+
+		switch (concode)
+		{
+			case HAK_CONCODE_BYTEARRAY:
+				/* the same check as POP_INTO_BYTEARRAY */
+				if (!HAK_OOP_IS_SMOOI(v) || (bv = HAK_OOP_TO_SMOOI(v)) < 0 || bv > 255)
+				{
+					hak_seterrbfmt(hak, HAK_ERANGE, "not a byte or out of byte range - %O", v);
+					return -1;
+				}
+				((hak_oop_byte_t)arr)->slot[i] = bv;
+				break;
+
+			case HAK_CONCODE_CHARARRAY:
+				/* the same check as POP_INTO_CHARARRAY */
+				if (!HAK_OOP_IS_CHAR(v) || (bv = HAK_OOP_TO_CHAR(v)) < 0 || bv > 255)
+				{
+					hak_seterrbfmt(hak, HAK_ERANGE, "not a character or out of character range - %O", v);
+					return -1;
+				}
+				((hak_oop_char_t)arr)->slot[i] = bv;
+				break;
+
+			default:
+				((hak_oop_oop_t)arr)->slot[i] = v;
+				break;
+		}
+	}
+
+	HAK_STACK_SETTOP(hak, arr);
+	return 0;
+}
+
 static int execute (hak_t* hak)
 {
 	hak_oob_t bcode;
@@ -5911,10 +6168,84 @@ hak_logbfmt(hak, HAK_LOG_STDERR, ">>>%O c->sc=%O sc=%O b2=%d b3=%d nivars=%d ncv
 				break;
 			}
 
+			case HAK_CODE_POP_INTO_CONS_SPREAD:
+			case HAK_CODE_POP_INTO_CONS_SPREAD_END:
+			{
+				/* [head last value] -> [head last] with the elements of value
+				 * appended. the _END form then drops 'last' as POP_INTO_CONS_END
+				 * does, leaving nil for a literal that got no element at all -
+				 * #(...#()) is #() */
+				int x;
+
+				if (bcode == HAK_CODE_POP_INTO_CONS_SPREAD) LOG_INST_0(hak, "pop_into_cons_spread");
+				else LOG_INST_0(hak, "pop_into_cons_spread_end");
+
+				x = spread_into_cons(hak);
+				if (x <= -1)
+				{
+					if (x == -1 && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+					goto oops_with_errmsg_supplement;
+				}
+
+				if (bcode == HAK_CODE_POP_INTO_CONS_SPREAD_END)
+				{
+					hak_oop_t last;
+					last = HAK_STACK_GETTOP(hak);
+					HAK_STACK_POP(hak);
+					if (last == hak->_nil) HAK_STACK_SETTOP(hak, hak->_nil);
+				}
+				break;
+			}
+
+			case HAK_CODE_POP_INTO_DIC_SPREAD:
+			{
+				/* [dic value] -> [dic] with the pairs of value put into dic */
+				int x;
+
+				LOG_INST_0(hak, "pop_into_dic_spread");
+				x = spread_into_dic(hak);
+				if (x <= -1)
+				{
+					if (x == -1 && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+					goto oops_with_errmsg_supplement;
+				}
+				break;
+			}
+
+			case HAK_CODE_CONS_TO_ARRAY:
+			case HAK_CODE_CONS_TO_BYTEARRAY:
+			case HAK_CODE_CONS_TO_CHARARRAY:
+			{
+				int x;
+
+				if (bcode == HAK_CODE_CONS_TO_ARRAY)
+				{
+					LOG_INST_0(hak, "cons_to_array");
+					x = cons_to_array(hak, HAK_CONCODE_ARRAY);
+				}
+				else if (bcode == HAK_CODE_CONS_TO_BYTEARRAY)
+				{
+					LOG_INST_0(hak, "cons_to_bytearray");
+					x = cons_to_array(hak, HAK_CONCODE_BYTEARRAY);
+				}
+				else
+				{
+					LOG_INST_0(hak, "cons_to_chararray");
+					x = cons_to_array(hak, HAK_CONCODE_CHARARRAY);
+				}
+
+				if (x <= -1)
+				{
+					if (x == -1 && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+					goto oops_with_errmsg_supplement;
+				}
+				break;
+			}
+
 			case HAK_CODE_POP_INTO_CONS_CDR:
 			{
 				hak_oop_t t1, t2, t3;
-				LOG_INST_0(hak, "pop_into_cons_end");
+				LOG_INST_0(hak, "pop_into_cons_cdr");
 
 				t1 = HAK_STACK_GETTOP(hak); /* value to store */
 				HAK_STACK_POP(hak);
@@ -5931,7 +6262,12 @@ hak_logbfmt(hak, HAK_LOG_STDERR, ">>>%O c->sc=%O sc=%O b2=%d b3=%d nivars=%d ncv
 
 				if (t3 == hak->_nil)
 				{
-					((hak_oop_oop_t)t2)->slot[1] = t1;
+					/* no element went in - the spreads before the tail were
+					 * all empty, as in #(...#() . 5). the reader refuses a
+					 * tail with no element before it, so only a spread gets
+					 * here. like Lisp's (append '() 5), the result is the
+					 * tail itself, not a cell holding nil */
+					HAK_STACK_SETTOP(hak, t1);
 				}
 				else
 				{

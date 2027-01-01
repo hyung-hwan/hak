@@ -683,7 +683,8 @@ enum hak_cnode_flag_t
 	HAK_CNODE_COMMA_BEFORE = (1 << 1), /* a comma preceded this item - see fold_comma_runs() */
 	HAK_CNODE_GLUED_CALL   = (1 << 2), /* a glued '(' took this cell out of the enclosing list - see chain_to_list() */
 	HAK_CNODE_LIBERAL      = (1 << 3), /* read from a stream that was in liberal mode - see HAK_TRAIT_LANG_LIBERAL */
-	HAK_CNODE_EXPLICIT     = (1 << 4)  /* read from a stream that was in explicit mode - see HAK_TRAIT_LANG_EXPLICIT */
+	HAK_CNODE_EXPLICIT     = (1 << 4), /* read from a stream that was in explicit mode - see HAK_TRAIT_LANG_EXPLICIT */
+	HAK_CNODE_SPREAD       = (1 << 5)  /* the cell holds x of '...x' in a literal - see fold_comma_runs() */
 };
 typedef enum hak_cnode_flag_t hak_cnode_flag_t;
 
@@ -1690,7 +1691,20 @@ enum hak_bcode_t
 
 	HAK_CODE_PUSH_IVAR_X              = 0x90, /* 144 ## */
 
-	/* UNUSED 0x91-0x97 */
+	/* spreading in a literal - '...x' as an element. see compile_qlist().
+	 * the cons forms append the elements of x to the chain under way, the
+	 * way POP_INTO_CONS appends one. the array forms turn a finished chain
+	 * into an array, the way MAKE_LIST turns it into a List - an array
+	 * literal with a spread is built as a chain, as its size is not known
+	 * until the spreads have run. */
+	HAK_CODE_POP_INTO_CONS_SPREAD     = 0x91, /* 145 */
+	HAK_CODE_POP_INTO_CONS_SPREAD_END = 0x92, /* 146 */
+	HAK_CODE_POP_INTO_DIC_SPREAD      = 0x93, /* 147 */
+	HAK_CODE_CONS_TO_ARRAY            = 0x94, /* 148 */
+	HAK_CODE_CONS_TO_BYTEARRAY        = 0x95, /* 149 */
+	HAK_CODE_CONS_TO_CHARARRAY        = 0x96, /* 150 */
+
+	/* UNUSED 0x97 */
 
 	HAK_CODE_PUSH_TEMPVAR_X           = 0x98, /* 152 ## */
 

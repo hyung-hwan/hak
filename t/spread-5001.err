@@ -1,0 +1,50 @@
+## spreading in a literal - what the reader and the compiler refuse.
+## see fold_comma_runs() in read.c and compile_qlist() in comp.c.
+
+## what follows '...' is one item, as any element is
+x := #[...f 1] ##ERROR: syntax error - no comma before '1' in array - parenthesize a call, as in (f ...)
+
+---
+
+x := #(... ...) ##ERROR: syntax error - '...' not allowed right after '...' in data list #( )
+
+---
+
+## an argument list relays a bare '...' only. it does not spread '...x'
+y := #(1)
+printf("%d\n", ...y) ##ERROR: syntax error - '...' followed by an item not allowed in argument list
+
+---
+
+## a bare '...' needs variadic arguments to spread
+x := #[1, ...] ##ERROR: syntax error - '...' not usable in a function that has no '...' parameter
+
+---
+
+fun f(a) {
+	return #l[a, ...] ##ERROR: syntax error - '...' not usable in a function that has no '...' parameter
+}
+
+---
+
+## a spread is no tail
+y := #(1)
+x := #(1 . ...y) ##ERROR: syntax error - one tail only after '.' - ) expected around 'y'
+
+---
+
+## in a dictionary, '...d' stands where a pair would
+x := #{...: 1} ##ERROR: syntax error - no ':' after '...' in dictionary - write ...d to spread a dictionary d
+
+---
+
+x := #{..., 1: 2} ##ERROR: syntax error - no dictionary to spread after '...' in dictionary
+
+---
+
+x := #{...} ##ERROR: syntax error - no dictionary to spread after '...' in dictionary
+
+---
+
+d := #{1: 2}
+x := #{...d 3: 4} ##ERROR: syntax error - no separator between dictionary elements around '3'

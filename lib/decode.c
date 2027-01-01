@@ -727,6 +727,30 @@ int hak_decode (hak_t* hak, const hak_code_t* code, hak_oow_t start, hak_oow_t e
 			case HAK_CODE_MAKE_LIST:
 				LOG_INST_0(hak, "make_list");
 				break;
+
+			case HAK_CODE_POP_INTO_CONS_SPREAD:
+				LOG_INST_0(hak, "pop_into_cons_spread");
+				break;
+
+			case HAK_CODE_POP_INTO_CONS_SPREAD_END:
+				LOG_INST_0(hak, "pop_into_cons_spread_end");
+				break;
+
+			case HAK_CODE_POP_INTO_DIC_SPREAD:
+				LOG_INST_0(hak, "pop_into_dic_spread");
+				break;
+
+			case HAK_CODE_CONS_TO_ARRAY:
+				LOG_INST_0(hak, "cons_to_array");
+				break;
+
+			case HAK_CODE_CONS_TO_BYTEARRAY:
+				LOG_INST_0(hak, "cons_to_bytearray");
+				break;
+
+			case HAK_CODE_CONS_TO_CHARARRAY:
+				LOG_INST_0(hak, "cons_to_chararray");
+				break;
 			/* -------------------------------------------------------- */
 
 			case HAK_CODE_DUP_STACKTOP:

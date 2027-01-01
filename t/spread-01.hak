@@ -1,0 +1,96 @@
+## spreading in a literal - '...x' stands for the elements of x
+##
+## a spread may stand anywhere in #( ), #l[ ], #[ ], #b[ ], #c[ ] and #{ },
+## any number of times. it takes an Array, a List, a cons chain or nil, a
+## ByteArray, a String or a CharacterArray apart - a dictionary in #{ }. a bare
+## '...' spreads the variadic arguments of the function it is in.
+## see compile_qlist() and spread_into_cons() in exec.c.
+
+$include-once "kernel.hak"
+
+fun chk(ok msg) {
+	if ok { printf "OK: %s\n" msg } \
+	else { printf "ERROR: %s\n" msg }
+}
+
+fun str(x) { return (sprintf "%O" x) }
+
+a := #(1, 2)
+b := #[3, 4]
+l := #l[5, 6]
+
+## --- #( ) --------------------------------------------------------------------
+chk (= (str #(0, ...a, 9)) "#(0, 1, 2, 9)") "a spread in the middle"
+chk (= (str #(...a, ...b)) "#(1, 2, 3, 4)") "two spreads in a row"
+chk (= (str #(0, ...a, 1, ...b, 2, ...l)) "#(0, 1, 2, 1, 3, 4, 2, 5, 6)") "spreads between elements"
+chk (= (str #(...a)) "#(1, 2)") "a spread alone"
+chk (not (eqv? #(...a) a)) "...a copies the cells of a"
+chk (= (str #(...a . 7)) "#(1, 2 . 7)") "a spread before a dotted tail"
+chk (= #(...#() . 5) 5) "an empty spread before a tail leaves the tail"
+chk (nil? #(...#())) "an empty spread alone is #(), that is nil"
+chk (nil? #(...nil, ...#[])) "nil and #[] spread nothing"
+chk (= (str #(..."hi", ...#b[7])) "#('h', 'i', 7)") "a String and a ByteArray spread their elements"
+chk (= (str #(...#((+ 1 2)) . 3)) "#(3 . 3)") "the elements are evaluated"
+
+## --- #l[ ] -------------------------------------------------------------------
+m := #l[...a, ...b, ...l]
+chk (= (str m) "#l[1, 2, 3, 4, 5, 6]") "a List of spreads"
+chk (= (m:size) 6) "...with the right size"
+chk (= (m:last) 6) "...and the right last cell"
+m:addLast 7
+chk (= (str m) "#l[1, 2, 3, 4, 5, 6, 7]") "...that takes more elements"
+e := #l[...#()]
+chk (= (e:size) 0) "an empty spread makes an empty List"
+chk (eqv? (core.object-class e) List) "...which is a List, not nil"
+
+class Stack: List {
+	fun push(x) { return (self:addFirst x) }
+}
+st := (Stack:new)
+st:push 1
+st:push 2
+chk (= (str #l[...st]) "#l[2, 1]") "an instance of a subclass of List spreads too"
+
+## --- #[ ], #b[ ], #c[ ] -------------------------------------------------------
+chk (= (str #[0, ...a, ...b, ...l, 9]) "#[0, 1, 2, 3, 4, 5, 6, 9]") "an Array literal with spreads"
+chk (= (str #[...#()]) "#[]") "an empty spread makes an empty Array"
+chk (= (core.object-size #[...b, ...b]) 4) "...of the right size"
+chk (= (str #b[1, ...#b[2, 3], ...#[4, 5]]) "#b[1, 2, 3, 4, 5]") "a ByteArray literal with spreads"
+chk (= (str #c['a', ...#c['b', 'c'], ...#('d')]) "#c['a', 'b', 'c', 'd']") "a CharacterArray literal with spreads"
+chk (= (str #[...#[...b, ...b], ...#l[...b]]) "#[3, 4, 3, 4, 3, 4]") "nested spreads"
+
+## --- #{ } --------------------------------------------------------------------
+d := #{ 1: "one", 2: "two" }
+chk (= (str #{ ...d, 3: "three" }) "#{1: \"one\", 2: \"two\", 3: \"three\"}") "a dictionary spread"
+chk (= (dic.get #{ ...d, 1: "uno" } 1) "uno") "a later pair overrides a spread one"
+chk (= (dic.get #{ 1: "uno", ...d } 1) "one") "a later spread overrides an earlier pair"
+chk (= (dic.size #{ ...d, ...d }) 2) "the same keys twice are one pair each"
+chk (not (eqv? #{ ...d } d)) "...d makes a new dictionary"
+
+## --- a bare '...' --------------------------------------------------------------
+fun f(x ...) { return #l[x, ...] }
+chk (= (str (f 1 2 3)) "#l[1, 2, 3]") "a bare '...' spreads the variadic arguments"
+chk (= (str (f 1)) "#l[1]") "...which may be none"
+fun g(x ...) { return #(x, ..., x) }
+chk (= (str (g 1 2 3)) "#(1, 2, 3, 1)") "...anywhere in the literal"
+fun h(...) { return #b[..., 9] }
+chk (= (str (h 7 8)) "#b[7, 8, 9]") "...in a ByteArray literal too"
+
+## --- what cannot be spread is an exception ------------------------------------
+fun try-it(blk) { | r | r := nil; try { blk } catch (ex) { r := ex }; return r }
+chk (= (try-it (fun() { return #(...5) })) "cannot spread 5") "a number cannot be spread"
+chk (= (try-it (fun() { return #(...#(1 . 2)) })) "cannot spread an improper chain - tail 2") "nor an improper chain"
+chk (= (try-it (fun() { return #b[...#[300]] })) "not a byte or out of byte range - 300") "a ByteArray checks the spread elements"
+chk (= (try-it (fun() { return #c[...#[1]] })) "not a character or out of character range - 1") "so does a CharacterArray"
+chk (= (try-it (fun() { return #{...#[1]} })) "cannot spread #[1] in a dictionary - not a dictionary") "a dictionary takes a dictionary only"
+
+## --- many elements -------------------------------------------------------------
+n := 20000
+big := (core.object-new Array n)
+i := 0
+while (< i n) { core.object-at-put big i i; i := (+ i 1) }
+r := #[-1, ...big, ...#l[...big], -2]
+core.gc
+chk (= (core.object-size r) (+ (* 2 n) 2)) "a spread far larger than the stack"
+chk (= (core.object-at r n) (- n 1)) "...with the elements in order"
+chk (= (core.object-at r (+ n 1)) 0) "...and the second spread after the first"
