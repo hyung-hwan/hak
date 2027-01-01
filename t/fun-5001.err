@@ -237,4 +237,4 @@ k := sprintf() ##ERROR: syntax error - parameters count(0) mismatch in function 
 fun[#rebind] sprintf() {
 	return 5
 }
-k := sprintf(1, 2) ##ERROR: wrong number of argument passed to function block - 0 expected, 2 passed
+k := sprintf(1, 2) ##ERROR: exception not handled - "wrong number of argument passed to function block - 0 expected, 2 passed"

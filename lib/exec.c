@@ -2579,8 +2579,8 @@ static int __activate_function (hak_t* hak, hak_oop_function_t op_func, hak_ooi_
 	{
 		HAK_LOG3(hak, HAK_LOG_IC | HAK_LOG_ERROR,
 			"Error - wrong number of arguments to a function %O - expecting %zd, got %zd\n",
-			op_func, fixed_nargs, nargs);
-		hak_seterrnum(hak, HAK_ECALLARG);
+			op_func, fixed_nargs, actual_nargs);
+		hak_seterrbfmt(hak, HAK_ECALLARG, "wrong number of argument passed to function - %zd expected, %zd passed", fixed_nargs, actual_nargs);
 		return -1;
 	}
 
@@ -2653,7 +2653,12 @@ static HAK_INLINE int call_primitive (hak_t* hak, hak_ooi_t nargs)
 		HAK_LOG3(hak, HAK_LOG_IC | HAK_LOG_ERROR,
 			"Error - wrong number of arguments to a primitive - expecting %zd-%zd, got %zd\n",
 			op_prim->min_nargs, op_prim->max_nargs, nargs);
-		hak_seterrnum(hak, HAK_ECALLARG);
+		if (op_prim->max_nargs == HAK_TYPE_MAX(hak_oow_t))
+			hak_seterrbfmt(hak, HAK_ECALLARG, "wrong number of argument passed to primitive - at least %zu expected, %zd passed", (hak_oow_t)op_prim->min_nargs, nargs);
+		else if (op_prim->min_nargs == op_prim->max_nargs)
+			hak_seterrbfmt(hak, HAK_ECALLARG, "wrong number of argument passed to primitive - %zu expected, %zd passed", (hak_oow_t)op_prim->min_nargs, nargs);
+		else
+			hak_seterrbfmt(hak, HAK_ECALLARG, "wrong number of argument passed to primitive - %zu to %zu expected, %zd passed", (hak_oow_t)op_prim->min_nargs, (hak_oow_t)op_prim->max_nargs, nargs);
 		return -1;
 	}
 
@@ -3069,6 +3074,16 @@ static void supplement_errmsg (hak_t* hak, hak_ooi_t ip)
 			orgmsg, (dbgi.fname? dbgi.fname: oocstr_dash), dbgi.sline);
 		/* no column info available */
 	}
+}
+
+/* a call that passes the wrong number of arguments, or asks for more return
+ * variables than the callee has, is the caller's mistake. it is thrown as an
+ * exception that the script can catch, as the same mistake in a call to a
+ * primitive or in a message send already was. any other failure to activate
+ * the callee, such as no memory for its context, stays fatal. */
+static HAK_INLINE int is_call_arg_error (hak_t* hak)
+{
+	return hak->errnum == HAK_ECALLARG || hak->errnum == HAK_ECALLRET;
 }
 
 static int do_throw_with_internal_errmsg (hak_t* hak, hak_ooi_t ip)
@@ -4902,7 +4917,11 @@ static int execute (hak_t* hak)
 				rcv = HAK_STACK_GETOP(hak, b1);
 				if (HAK_IS_COMPILED_BLOCK(hak, rcv))
 				{
-					if (activate_block(hak, b1, b2) <= -1) goto call2_failed;
+					if (activate_block(hak, b1, b2) <= -1)
+					{
+						if (is_call_arg_error(hak) && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+						goto call2_failed;
+					}
 					break;
 				}
 				else
@@ -5064,7 +5083,11 @@ static int execute (hak_t* hak)
 					rcv = HAK_STACK_GETOP(hak, b1);
 					if (HAK_IS_COMPILED_BLOCK(hak, rcv))
 					{
-						if (activate_block(hak, b1, b2) <= -1) goto oops_with_errmsg_supplement;
+						if (activate_block(hak, b1, b2) <= -1)
+						{
+							if (is_call_arg_error(hak) && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+							goto oops_with_errmsg_supplement;
+						}
 						break;
 					}
 					hak_seterrbfmt(hak, HAK_ECALL, "cannot call %O", rcv);
@@ -5099,11 +5122,19 @@ static int execute (hak_t* hak)
 					switch (HAK_OOP_TO_SMOOI(c->ibrand))
 					{
 						case HAK_BRAND_FUNCTION:
-							if (activate_function(hak, b1) <= -1) goto call_failed;
+							if (activate_function(hak, b1) <= -1)
+							{
+								if (is_call_arg_error(hak) && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+								goto call_failed;
+							}
 							break;
 
 						case HAK_BRAND_BLOCK:
-							if (activate_block(hak, b1, 0) <= -1) goto call_failed;
+							if (activate_block(hak, b1, 0) <= -1)
+							{
+								if (is_call_arg_error(hak) && do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+								goto call_failed;
+							}
 							break;
 
 						case HAK_BRAND_PRIM:

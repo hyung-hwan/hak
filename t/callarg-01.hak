@@ -1,0 +1,45 @@
+## a call with the wrong number of arguments is an exception a script can
+## catch - see is_call_arg_error() in lib/exec.c.
+##
+## the count is known only when the call runs if the callee is in a variable
+## or the arguments are spread, so the compiler cannot refuse it. the call to a
+## function, a block or a primitive used to stop the program. asking for more
+## return values than a function has is caught the same way.
+
+$include-once "kernel.hak"
+
+fun chk(ok msg) {
+	if ok { printf "OK: %s\n" msg } \
+	else { printf "ERROR: %s\n" msg }
+}
+
+fun try-it(blk) { | r | r := nil; try { r := (blk) } catch (ex) { r := ex }; return r }
+
+fun add2(a, b) { return (+ a b) }
+g := add2
+chk (= (try-it (fun() { return (g 1) })) "wrong number of argument passed to function block - 2 expected, 1 passed") "too few arguments to a function in a variable"
+chk (= (try-it (fun() { return (g 1 2 3) })) "wrong number of argument passed to function block - 2 expected, 3 passed") "...and too many"
+chk (= (try-it (fun() { return add2(...#[1]) })) "wrong number of argument passed to function block - 2 expected, 1 passed") "...and a spread that comes up short"
+
+fun relay(...) { return add2(...) }
+chk (= (try-it (fun() { return (relay 1 2 3) })) "wrong number of argument passed to function block - 2 expected, 3 passed") "...and relayed arguments"
+
+b := (fun(x) { return x })
+chk (= (try-it (fun() { return (b) })) "wrong number of argument passed to function block - 1 expected, 0 passed") "a block with too few arguments"
+
+fun two(:: x y) { x := 1; y := 2 }
+chk (= (try-it (fun() { | p q r | [p, q, r] := (two); return p })) "wrong number of returns requested of function block - 2 expected at most, 3 requested") "asking for too many return values"
+
+sp := sprintf
+ca := core.car
+sl := core.object-slice
+chk (= (try-it (fun() { return (sp) })) "wrong number of argument passed to primitive - at least 1 expected, 0 passed") "a primitive with too few arguments"
+chk (= (try-it (fun() { return (ca) })) "wrong number of argument passed to primitive - 1 expected, 0 passed") "...that takes exactly one"
+chk (= (try-it (fun() { return (sl 1) })) "wrong number of argument passed to primitive - 3 to 4 expected, 1 passed") "...that takes three or four"
+
+class K: Object { fun m(a) { return a } }
+chk (= (try-it (fun() { return ((K:basicNew 0):m) })) "unable to send m to #INSTANCE OF K - wrong number of argument passed to function block - 1 expected, 0 passed") "a message with too few arguments"
+
+## the program goes on, and so do the calls that were right
+chk (= (add2 3 4) 7) "the same function still runs with the right count"
+chk (= (g 3 4) 7) "...and through the variable"

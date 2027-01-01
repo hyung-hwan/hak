@@ -284,8 +284,12 @@ chk (eql? caught "cannot call 49") \
 
 ## A send that already carries its own glued argument list behaves the other
 ## way round when wrapped: (Maker:make(4)) calls what the send answered, so the
-## function runs with no arguments at all. That one cannot be caught here - it
-## ends the script - so t/send-5001.err holds it.
+## function runs with no arguments at all. That is an exception like any other
+## now. t/send-5001.err holds the uncaught form.
+caught := nil
+try { (Maker:make(4)) } catch (e) { caught := e }
+chk (eql? caught "wrong number of argument passed to function block - 1 expected, 0 passed") \
+    "...while wrapping a send that has its own argument list calls the answer with none"
 
 ## --- self and super reach the fold unchanged --------------------------------
 ##

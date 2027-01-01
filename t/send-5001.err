@@ -72,15 +72,16 @@ printf "%O\n" (x:greet()):hello ##ERROR: syntax error - message 'hello' bound bu
 ## it wanted. The send was already complete without them; write
 ## Maker:make(4)(9), or (Maker:make 4)(9).
 ##
-## This one is here rather than in t/send-01.hak because an argument-count
-## mismatch on a function block is not catchable - try/catch does not see it
-## and the script ends.
+## This one was put here rather than in t/send-01.hak when an argument-count
+## mismatch on a function block could not be caught. It can be now - see
+## t/callarg-01.hak - so left uncaught, it ends the script as any exception
+## does.
 
 class Maker {
 	fun[#c] make(x) { return (fun(j) { return (+ (* x 10) j) }) }
 }
 
-(Maker:make(4))(9) ##ERROR: wrong number of argument passed to function block - 1 expected, 0 passed
+(Maker:make(4))(9) ##ERROR: exception not handled - "wrong number of argument passed to function block - 1 expected, 0 passed"
 
 ---
 
