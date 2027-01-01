@@ -1,5 +1,6 @@
-## spreading in a literal - what the reader and the compiler refuse.
-## see fold_comma_runs() in read.c and compile_qlist() in comp.c.
+## spreading in a literal and in a call - what the reader and the compiler refuse.
+## see fold_comma_runs() in read.c, and compile_qlist() and check_va_spread()
+## in comp.c.
 
 ## what follows '...' is one item, as any element is
 x := #[...f 1] ##ERROR: syntax error - no comma before '1' in array - parenthesize a call, as in (f ...)
@@ -10,9 +11,24 @@ x := #(... ...) ##ERROR: syntax error - '...' not allowed right after '...' in d
 
 ---
 
-## an argument list relays a bare '...' only. it does not spread '...x'
-y := #(1)
-printf("%d\n", ...y) ##ERROR: syntax error - '...' followed by an item not allowed in argument list
+## a call takes '...x' as its last argument only
+y := #[1]
+printf("%d\n", ...y, 2) ##ERROR: syntax error - '...' allowed only as the last argument
+
+---
+
+## in a call with parentheses, '...' and y are two arguments
+y := #[1]
+(printf "%d\n" ... y) ##ERROR: syntax error - '...' allowed only as the last argument
+
+---
+
+y := #[1]
+printf(...y 2) ##ERROR: syntax error - no comma before '2' in argument list - parenthesize a call, as in (y ...)
+
+---
+
+printf(... ...) ##ERROR: syntax error - '...' not allowed right after '...' in argument list
 
 ---
 

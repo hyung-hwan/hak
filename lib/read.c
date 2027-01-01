@@ -968,17 +968,6 @@ static int refuse_unparenthesized_run (hak_t* hak, hak_cnode_t* run, const hak_b
 	return -1;
 }
 
-/* the literals in which '...x' spreads the elements of x - see fold_comma_runs().
- * an argument list is not one of them. a bare '...' there relays the variadic
- * arguments of the calling function, and '...x' is not supported. */
-static HAK_INLINE int takes_spread (int flagv)
-{
-	hak_concode_t cc = (hak_concode_t)LIST_FLAG_GET_CONCODE(flagv);
-	return cc == HAK_CONCODE_ARRAY || cc == HAK_CONCODE_BYTEARRAY ||
-	       cc == HAK_CONCODE_CHARARRAY || cc == HAK_CONCODE_QLIST ||
-	       cc == HAK_CONCODE_LIST;
-}
-
 /* fold each run of items between two commas into a list of its own, so that a
  * comma-delimited list holds one cell per element. only a keyword may lead a
  * run of more than one item - anything else is refused, as a call there must
@@ -997,13 +986,17 @@ static HAK_INLINE int takes_spread (int flagv)
  * argument - the first comma of 'f(a, b)' comes after the second cell, and
  * without this the callee would be folded together with the first argument.
  *
- * in a literal that takes a spread, a run of '...' and one item is an element
- * of its own. the '...' cell is dropped and the item's cell is flagged with
- * HAK_CNODE_SPREAD for the compiler:
+ * a run of '...' and one item is an element of its own. the '...' cell is
+ * dropped and the item's cell is flagged with HAK_CNODE_SPREAD for the
+ * compiler:
  *
  *   #[1, ...xs, 2]          -> #[1 xs 2] with xs flagged
  *   #(...(f 1))             -> #((f 1)) with (f 1) flagged
+ *   f(a, ...xs)             -> (f a xs) with xs flagged
  *   #[...f 1]               error - no comma before '1'
+ *
+ * every list folded here takes a spread. in an argument list, the compiler
+ * takes it as the last argument only - see check_va_spread() in comp.c.
  *
  * the flag sits on the cell, not on the item, so '#((... xs))' - a list
  * written out in parentheses - is not taken for a spread. */
@@ -1040,14 +1033,6 @@ static int fold_comma_runs (hak_t* hak, hak_cnode_t** headp, hak_cnode_t** tailp
 
 			if (HAK_CNODE_IS_ELLIPSIS(first))
 			{
-				if (!takes_spread(flagv))
-				{
-					/* f(a, ...xs) */
-					hak_setsynerrbfmt(hak, HAK_SYNERR_ELLIPSISBANNED, HAK_CNODE_GET_LOC(first),
-						"'...' followed by an item not allowed %hs", where);
-					return -1;
-				}
-
 				if (HAK_CNODE_IS_ELLIPSIS(HAK_CNODE_CONS_CAR(HAK_CNODE_CONS_CDR(run))))
 				{
 					/* #(... ...) */

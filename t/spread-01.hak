@@ -5,6 +5,9 @@
 ## ByteArray, a String or a CharacterArray apart - a dictionary in #{ }. a bare
 ## '...' spreads the variadic arguments of the function it is in.
 ## see compile_qlist() and spread_into_cons() in exec.c.
+##
+## a glued call takes one '...x' as its last argument, where x is an Array.
+## see check_va_spread() in comp.c and HAK_CODE_SPREAD in exec.c.
 
 $include-once "kernel.hak"
 
@@ -76,8 +79,27 @@ chk (= (str (g 1 2 3)) "#(1, 2, 3, 1)") "...anywhere in the literal"
 fun h(...) { return #b[..., 9] }
 chk (= (str (h 7 8)) "#b[7, 8, 9]") "...in a ByteArray literal too"
 
+## --- in a call ------------------------------------------------------------------
+fun args(...) { return #[...] }
+fun add2(x, y) { return (+ x y) }
+fun fwd(x, ...) { return args(...#[..., x]) }
+fun nova() { return args(...#[1, 2]) }
+class SpreadK { fun[#class] m(x ...) { return #[x, ...] } }
+chk (= (str args(...b)) "#[3, 4]") "a call takes the elements of an Array"
+chk (= (str args(0, ...b)) "#[0, 3, 4]") "...after its fixed arguments"
+chk (= (str args(...#[])) "#[]") "...which may be none"
+chk (= (str args(...#[...a, ...l])) "#[1, 2, 5, 6]") "...or a literal built from other spreads"
+chk (= add2(...b) 7) "a fixed-arity function takes a spread too"
+chk (= add2(1, ...#[2]) 3) "...with its fixed arguments first"
+chk (= (str (fwd 1 2 3)) "#[2, 3, 1]") "a literal puts an argument after the relayed ones"
+chk (= (str (nova)) "#[1, 2]") "'...x' needs no '...' parameter"
+chk (= (str SpreadK:m(...b)) "#[3, 4]") "a message send takes a spread"
+chk (= (str SpreadK:m(0, ...b)) "#[0, 3, 4]") "...after its fixed arguments"
+
 ## --- what cannot be spread is an exception ------------------------------------
 fun try-it(blk) { | r | r := nil; try { blk } catch (ex) { r := ex }; return r }
+chk (= (try-it (fun() { return args(...l) })) "cannot spread #l[5, 6]") "a call takes an Array only - for now"
+chk (= (try-it (fun() { return args(...5) })) "cannot spread 5") "...not a number"
 chk (= (try-it (fun() { return #(...5) })) "cannot spread 5") "a number cannot be spread"
 chk (= (try-it (fun() { return #(...#(1 . 2)) })) "cannot spread an improper chain - tail 2") "nor an improper chain"
 chk (= (try-it (fun() { return #b[...#[300]] })) "not a byte or out of byte range - 300") "a ByteArray checks the spread elements"

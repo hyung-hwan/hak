@@ -680,8 +680,7 @@ not a spread. What follows "..." is one item, as any element is:
 
     #[...f 1]               "no comma before '1' in array - parenthesize a call"
     #(... ...)              "'...' not allowed right after '...'"
-    f(a, ...xs)             "'...' followed by an item not allowed in argument
-                            list" - a glued call relays a bare "..." only (4.7)
+    f(...xs, a)             "'...' allowed only as the last argument" (4.7)
 
 A bare "..." as an element spreads the variadic arguments of the function it
 is in, as the last argument of a call relays them. It is refused where there
@@ -949,7 +948,7 @@ handled by compile_cons_alist_expression(), which dispatches to the same emitter
     send        = "(" receiver ":" message argument* ")"   (* XLIST, BOUNDMSG head *)
                 | receiver ":" message <<glued>> "(" argument* ")"
                 | "(" receiver binop operand ")"           (* BLIST *)
-    spread      = "..."                          (* last argument only *)
+    spread      = "..." [<<glued call>> item]    (* last argument only *)
 
 The first two are the same XLIST once read - see 3.3. Both kinds of send are
 compiled by compile_cons_send_expression(). The old "(:" receiver ... form is
@@ -961,6 +960,14 @@ function's own variadic arguments plus their count. Anywhere else it is
 comma like any other argument: "g(a, ...)". "g(a ...)" is "no comma before
 '...' in argument list". It used to fold "a ..." into one run, the call
 (a ...), which failed at run time.
+
+In the glued form, "...x" as the final argument SPREADs the elements of x
+instead. The reader folds it into one cell flagged HAK_CNODE_SPREAD, as in a
+literal (3.5.3). check_va_spread() holds it to the same last-argument rule,
+but a function needs no "..." parameter for it. SPREAD takes an Array only, so
+anything else is spread through a literal first: "g(...#[..., a])". In the
+parenthesized form, "..." and x stay two arguments, so "(g ... x)" is "'...'
+allowed only as the last argument".
 
 
 5. DATA LITERALS

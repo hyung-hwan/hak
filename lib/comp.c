@@ -1897,6 +1897,7 @@ enum
 	COP_EMIT_POP_INTO_CONS_SPREAD_END,
 	COP_EMIT_POP_INTO_DIC_SPREAD,
 	COP_EMIT_CONS_TO_ARRAY,
+	COP_EMIT_SPREAD,
 
 	COP_EMIT_FUN,
 #if defined(USE_KW_PLUS)
@@ -5768,16 +5769,25 @@ static int check_va_usable (hak_t* hak, hak_cnode_t* ell)
 	return 0;
 }
 
+/* '...x' as an argument spreads the elements of x. the reader has dropped the
+ * '...' and flagged the cell of x with HAK_CNODE_SPREAD - see fold_comma_runs().
+ * it too is accepted only as the last argument, but in any function, as it
+ * does not relay this function's own arguments.
+ *
+ *   f(a, ...xs)             ## f gets a, then the elements of xs
+ *   g(...#[..., a])         ## g gets this function's variadic arguments, then a */
 static int check_va_spread (hak_t* hak, hak_cnode_t* arg_list)
 {
 	hak_cnode_t* c;
-	hak_cnode_t* ell = HAK_NULL;
 
 	for (c = arg_list; c && HAK_CNODE_IS_CONS(c); c = HAK_CNODE_CONS_CDR(c))
 	{
 		hak_cnode_t* a;
+		int named;
+
 		a = HAK_CNODE_CONS_CAR(c);
-		if (!HAK_CNODE_IS_ELLIPSIS(a)) continue;
+		named = !!(HAK_CNODE_GET_FLAGS(c) & HAK_CNODE_SPREAD);
+		if (!named && !HAK_CNODE_IS_ELLIPSIS(a)) continue;
 
 		if (HAK_CNODE_CONS_CDR(c))
 		{
@@ -5785,12 +5795,13 @@ static int check_va_spread (hak_t* hak, hak_cnode_t* arg_list)
 				"'...' allowed only as the last argument");
 			return -1;
 		}
-		ell = a;
+
+		/* '...x' spreads x and needs no '...' parameter. a bare '...' does */
+		if (!named && check_va_usable(hak, a) <= -1) return -1;
+		return 1;
 	}
 
-	if (!ell) return 0;
-	if (check_va_usable(hak, ell) <= -1) return -1;
-	return 1;
+	return 0;
 }
 
 static hak_oop_cons_t query_mod_for_dsymbol(hak_t* hak, hak_cnode_t* obj)
@@ -7158,6 +7169,16 @@ static int compile_object_list (hak_t* hak)
 		else
 		{
 			/* car is the last item. no more at the back */
+			if (cop == COP_COMPILE_ARGUMENT_LIST && (HAK_CNODE_GET_FLAGS(oprnd) & HAK_CNODE_SPREAD))
+			{
+				/* the last argument is '...x'. compile x, then let SPREAD
+				 * replace it with its elements plus the count of them, as
+				 * for a bare '...' below */
+				SWITCH_TOP_CFRAME(hak, COP_COMPILE_OBJECT, car); /* 1 */
+				PUSH_SUBCFRAME(hak, COP_EMIT_SPREAD, car); /* 2 */
+				goto done;
+			}
+
 			if (cop == COP_COMPILE_ARGUMENT_LIST && HAK_CNODE_IS_ELLIPSIS(car))
 			{
 				/* the last argument is '...'. push the active context and let
@@ -8149,6 +8170,21 @@ static HAK_INLINE int emit_pop_into_dic_spread (hak_t* hak)
 	return n;
 }
 
+static HAK_INLINE int emit_spread (hak_t* hak)
+{
+	hak_cframe_t* cf;
+	int n;
+
+	cf = GET_TOP_CFRAME(hak);
+	HAK_ASSERT(hak, cf->opcode == COP_EMIT_SPREAD);
+	HAK_ASSERT(hak, cf->operand != HAK_NULL);
+
+	n = emit_byte_instruction(hak, HAK_CODE_SPREAD, HAK_CNODE_GET_LOC(cf->operand));
+
+	POP_CFRAME(hak);
+	return n;
+}
+
 static HAK_INLINE int emit_cons_to_array (hak_t* hak)
 {
 	hak_cframe_t* cf;
@@ -9077,6 +9113,10 @@ int hak_compile (hak_t* hak, hak_cnode_t* obj, int flags)
 
 			case COP_EMIT_CONS_TO_ARRAY:
 				if (emit_cons_to_array(hak) <= -1) goto oops;
+				break;
+
+			case COP_EMIT_SPREAD:
+				if (emit_spread(hak) <= -1) goto oops;
 				break;
 
 			case COP_EMIT_FUN:
