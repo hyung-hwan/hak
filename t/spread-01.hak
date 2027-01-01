@@ -6,8 +6,9 @@
 ## '...' spreads the variadic arguments of the function it is in.
 ## see compile_qlist() and spread_into_cons() in exec.c.
 ##
-## a glued call takes one '...x' as its last argument, where x is an Array.
-## see check_va_spread() in comp.c and HAK_CODE_SPREAD in exec.c.
+## a glued call takes one '...x' as its last argument. x may be any of what a
+## literal takes apart. see check_va_spread() in comp.c and HAK_CODE_SPREAD in
+## exec.c.
 
 $include-once "kernel.hak"
 
@@ -95,11 +96,26 @@ chk (= (str (fwd 1 2 3)) "#[2, 3, 1]") "a literal puts an argument after the rel
 chk (= (str (nova)) "#[1, 2]") "'...x' needs no '...' parameter"
 chk (= (str SpreadK:m(...b)) "#[3, 4]") "a message send takes a spread"
 chk (= (str SpreadK:m(0, ...b)) "#[0, 3, 4]") "...after its fixed arguments"
+chk (= (str args(...l)) "#[5, 6]") "a call takes the elements of a List"
+chk (= (str args(...st)) "#[2, 1]") "...or of an instance of a subclass of List"
+chk (= (str args(0, ...a)) "#[0, 1, 2]") "...or of a cons chain"
+chk (= (str args(...#())) "#[]") "...or of nil"
+chk (= (str args(..."ab")) "#['a', 'b']") "...or of a String"
+chk (= (str args(...#b[1, 2])) "#[1, 2]") "...or of a ByteArray"
+fun fwd2(x, ...) { return args(...#(..., x)) }
+chk (= (str (fwd2 1 2 3)) "#[2, 3, 1]") "a cons literal puts an argument after the relayed ones"
 
 ## --- what cannot be spread is an exception ------------------------------------
 fun try-it(blk) { | r | r := nil; try { blk } catch (ex) { r := ex }; return r }
-chk (= (try-it (fun() { return args(...l) })) "cannot spread #l[5, 6]") "a call takes an Array only - for now"
-chk (= (try-it (fun() { return args(...5) })) "cannot spread 5") "...not a number"
+chk (= (try-it (fun() { return args(...5) })) "cannot spread 5") "a call does not take a number apart"
+chk (= (try-it (fun() { return args(...#(1 . 2)) })) "cannot spread an improper chain - tail 2") "...nor an improper chain"
+## the limit is 255 or 65535 arguments, depending on the build
+huge := (core.object-new Array 70000)
+chk (= (try-it (fun() { return args(...huge) })) "too many(70000) arguments to spread") "a call takes a limited number of arguments"
+r := (try-it (fun() { return args(...#(...huge)) }))
+chk (or (= r "too many(more than 65535) arguments to spread") (= r "too many(more than 255) arguments to spread")) "...from a chain too, counted no further than the limit"
+r := (try-it (fun() { return args(...#l[...huge]) }))
+chk (or (= r "too many(more than 65535) arguments to spread") (= r "too many(more than 255) arguments to spread")) "...and from a List"
 chk (= (try-it (fun() { return #(...5) })) "cannot spread 5") "a number cannot be spread"
 chk (= (try-it (fun() { return #(...#(1 . 2)) })) "cannot spread an improper chain - tail 2") "nor an improper chain"
 chk (= (try-it (fun() { return #b[...#[300]] })) "not a byte or out of byte range - 300") "a ByteArray checks the spread elements"

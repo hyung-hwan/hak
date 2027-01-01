@@ -4080,7 +4080,8 @@ static int store_into_numeric_rcv_slot (hak_t* hak, hak_oop_t rcv, hak_oow_t b1,
 /* ------------------------------------------------------------------------- */
 /* SPREADING IN A LITERAL - '...x' in #( ), #l[ ], #[ ], #b[ ], #c[ ] and #{ } */
 
-/* what a spread may take apart, and how its elements are read */
+/* what a spread may take apart, and how its elements are read. HAK_CODE_SPREAD,
+ * the spread into a call, takes apart the same kinds */
 enum spread_kind_t
 {
 	SPREAD_SLOTS,   /* Array - the pointer slots */
@@ -4918,16 +4919,15 @@ static int execute (hak_t* hak)
 			{
 				/* pop a value, push its elements, then push how many were
 				 * pushed. the CALL_V/SEND_V that follows pops that count and
-				 * adds it to its own static argument count. */
-				hak_oop_t src;
-				hak_oop_t* vp;
-				hak_ooi_t nspread, i, base;
+				 * adds it to its own static argument count. it takes apart
+				 * what a spread in a literal does - see spread_into_cons() */
+				hak_oop_t src, cur = HAK_NULL;
+				hak_ooi_t nspread, i, base = 0;
+				int kind;
 
 				LOG_INST_0(hak, "spread");
 				HAK_STACK_POP_TO(hak, src);
 
-				base = 0;
-				vp = HAK_NULL;
 				if (HAK_IS_CONTEXT(hak, src))
 				{
 					/* the variadic arguments sit past the fixed arguments,
@@ -4942,17 +4942,40 @@ static int execute (hak_t* hak)
 					       GET_BLK_MASK_NLVARS(attr_mask);
 					nspread = (hak_ooi_t)HAK_OBJ_GET_SIZE(c) - base - HAK_CONTEXT_NAMED_INSTVARS;
 					if (nspread < 0) nspread = 0;
-					/* a context's slot[] begins AFTER its named instance
-					 * variables, so it is indexed from the fixed arguments
-					 * onwards - the same way hak_pf_va_get() reaches them */
-					vp = &c->slot[base];
+					kind = SPREAD_CONTEXT;
 				}
 				else if (HAK_IS_ARRAY(hak, src))
 				{
 					nspread = (hak_ooi_t)HAK_OBJ_GET_SIZE(src);
-					vp = &((hak_oop_oop_t)src)->slot[0];
+					kind = SPREAD_SLOTS;
 				}
-				/* TODO: can we support the spread of other types? byte-array, dictionary?  */
+				else if (HAK_IS_BYTEARRAY(hak, src))
+				{
+					nspread = (hak_ooi_t)HAK_OBJ_GET_SIZE(src);
+					kind = SPREAD_BYTES;
+				}
+				else if (HAK_IS_STRING(hak, src) || HAK_CLASSOF(hak, src) == (hak_oop_t)hak->c_character_array)
+				{
+					nspread = (hak_ooi_t)HAK_OBJ_GET_SIZE(src);
+					kind = SPREAD_CHARS;
+				}
+				else if (src == hak->_nil || HAK_IS_CONS(hak, src) || is_list_kind(hak, src))
+				{
+					/* count the chain first - the checks below need the number.
+					 * stop past the limit, so that a cyclic chain ends too */
+					hak_oop_t t;
+
+					cur = (src == hak->_nil || HAK_IS_CONS(hak, src))? src: ((hak_oop_list_t)src)->first;
+					for (nspread = 0, t = cur; HAK_IS_CONS(hak, t) && nspread <= MAX_CODE_PARAM; t = HAK_CONS_CDR(t)) nspread++;
+					if (nspread <= MAX_CODE_PARAM && t != hak->_nil)
+					{
+						/* f(...#(1 . 2)) - the tail is no argument */
+						hak_seterrbfmt(hak, HAK_ECALL, "cannot spread an improper chain - tail %O", t);
+						if (do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
+						goto oops_with_errmsg_supplement;
+					}
+					kind = SPREAD_CHAIN;
+				}
 				else
 				{
 					hak_seterrbfmt(hak, HAK_ECALL, "cannot spread %O", src);
@@ -4962,7 +4985,11 @@ static int execute (hak_t* hak)
 
 				if (nspread > MAX_CODE_PARAM)
 				{
-					hak_seterrbfmt(hak, HAK_ERANGE, "too many(%zd) arguments to spread", nspread);
+					/* a chain is counted no further than one past the limit */
+					if (kind == SPREAD_CHAIN)
+						hak_seterrbfmt(hak, HAK_ERANGE, "too many(more than %zu) arguments to spread", (hak_oow_t)MAX_CODE_PARAM);
+					else
+						hak_seterrbfmt(hak, HAK_ERANGE, "too many(%zd) arguments to spread", nspread);
 					if (do_throw_with_internal_errmsg(hak, fetched_instruction_pointer) >= 0) break;
 					goto oops_with_errmsg_supplement;
 				}
@@ -4977,13 +5004,42 @@ static int execute (hak_t* hak)
 				}
 
 				/* [NOTE] src has been popped and the first push below
-				 * overwrites the slot it came from, so vp is only kept alive
-				 * by the absence of a collection. that holds because pushing
-				 * allocates nothing - do not introduce an allocation into this
-				 * loop without rooting src first. */
-				for (i = 0; i < nspread; i++)
+				 * overwrites the slot it came from, so src and cur are only
+				 * kept alive by the absence of a collection. that holds
+				 * because pushing allocates nothing - do not introduce an
+				 * allocation into these loops without rooting them first. */
+				if (kind == SPREAD_CHAIN)
 				{
-					HAK_STACK_PUSH(hak, vp[i]);
+					for (; HAK_IS_CONS(hak, cur); cur = HAK_CONS_CDR(cur))
+					{
+						HAK_STACK_PUSH(hak, HAK_CONS_CAR(cur));
+					}
+				}
+				else
+				{
+					for (i = 0; i < nspread; i++)
+					{
+						hak_oop_t v;
+						switch (kind)
+						{
+							case SPREAD_CONTEXT:
+								/* a context's slot[] begins AFTER its named instance
+								 * variables, so it is indexed from the fixed arguments
+								 * onwards - the same way hak_pf_va_get() reaches them */
+								v = ((hak_oop_context_t)src)->slot[base + i];
+								break;
+							case SPREAD_SLOTS:
+								v = ((hak_oop_oop_t)src)->slot[i];
+								break;
+							case SPREAD_BYTES:
+								v = HAK_SMOOI_TO_OOP(((hak_oop_byte_t)src)->slot[i]);
+								break;
+							default: /* SPREAD_CHARS */
+								v = HAK_CHAR_TO_OOP(((hak_oop_char_t)src)->slot[i]);
+								break;
+						}
+						HAK_STACK_PUSH(hak, v);
+					}
 				}
 
 				/* push the spread count to the stack top for CALL_V/SEND_V/SEND_TO_SUPER_V */

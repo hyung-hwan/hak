@@ -540,9 +540,11 @@ printf "%O\n" #{ ...d, 2: "TWO" }     ## #{1: "one", 2: "TWO"}
   with Lisp's `append`.
 - A bare `...` spreads the extra arguments of the function it is in - see
   [Relaying the extra arguments](#relaying-the-extra-arguments).
-- A glued call takes one `...x` as its last argument, where `x` is an
-  `Array`: `f(a, ...xs)`. For a spread anywhere else, spread a literal:
-  `f(...#[..., a])`. The parenthesized form `(f ... xs)` doesn't take it.
+- A glued call takes one `...x` as its last argument: `f(a, ...xs)`. `x` may
+  be anything a sequence literal takes apart. For a spread anywhere else,
+  spread a literal: `f(...#(..., a))`. The parenthesized form `(f ... xs)`
+  doesn't take it. A call takes at most 65535 arguments, or 255 in some
+  builds, spread or not.
 
 ## Defining a function
 

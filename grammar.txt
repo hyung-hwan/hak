@@ -964,10 +964,12 @@ comma like any other argument: "g(a, ...)". "g(a ...)" is "no comma before
 In the glued form, "...x" as the final argument SPREADs the elements of x
 instead. The reader folds it into one cell flagged HAK_CNODE_SPREAD, as in a
 literal (3.5.3). check_va_spread() holds it to the same last-argument rule,
-but a function needs no "..." parameter for it. SPREAD takes an Array only, so
-anything else is spread through a literal first: "g(...#[..., a])". In the
-parenthesized form, "..." and x stay two arguments, so "(g ... x)" is "'...'
-allowed only as the last argument".
+but a function needs no "..." parameter for it. SPREAD takes apart what a
+literal does (3.5.3), so a spread elsewhere goes through a literal first:
+"g(...#(..., a))". It refuses more than MAX_CODE_PARAM elements. It counts a
+chain no further than that, so a cyclic one ends too. In the parenthesized
+form, "..." and x stay two arguments, so "(g ... x)" is "'...' allowed only
+as the last argument".
 
 
 5. DATA LITERALS
