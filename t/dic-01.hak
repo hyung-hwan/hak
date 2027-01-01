@@ -103,13 +103,13 @@ while (< i 2) {
 chk (= paired 2) "car and cdr of each association agree with dic.get"
 
 ## --- traversal that allocates nothing ---
-chk (core.integer? (dic.bucketSize p2)) "dic.bucketSize answers how many slots to walk"
-chk (>= (dic.bucketSize p2) (dic.size p2)) "the bucket is at least as big as the population"
-n := (dic.bucketSize p2)
+chk (core.integer? (dic.bucket-size p2)) "dic.bucket-size answers how many slots to walk"
+chk (>= (dic.bucket-size p2) (dic.size p2)) "the bucket is at least as big as the population"
+n := (dic.bucket-size p2)
 found := 0
 i := 0
 while (< i n) {
-	a := (dic.pairAt p2 i)
+	a := (dic.pair-at p2 i)
 	if (not (nil? a)) {
 		if (eqv? (dic.get p2 (core.car a)) (core.cdr a)) { found := (+ found 1) }
 	}
@@ -121,16 +121,16 @@ chk (= found 2) "walking the slots visits every pair exactly once"
 empties := 0
 i := 0
 while (< i n) {
-	if (nil? (dic.pairAt p2 i)) { empties := (+ empties 1) }
+	if (nil? (dic.pair-at p2 i)) { empties := (+ empties 1) }
 	i := (+ i 1)
 }
 chk (= (+ empties 2) n) "every slot is either an association or nil"
 
 ## out of range is an error, not a silent nil
 oob := 0
-try { dic.pairAt p2 n } catch (e) { oob := (+ oob 1) }
-try { dic.pairAt p2 -1 } catch (e) { oob := (+ oob 1) }
-chk (= oob 2) "dic.pairAt refuses a slot outside the bucket"
+try { dic.pair-at p2 n } catch (e) { oob := (+ oob 1) }
+try { dic.pair-at p2 -1 } catch (e) { oob := (+ oob 1) }
+chk (= oob 2) "dic.pair-at refuses a slot outside the bucket"
 
 ## --- a glued call inside a literal -------------------------------------------
 ##

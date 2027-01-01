@@ -260,7 +260,7 @@ static hak_pfrc_t pf_dic_pairs (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
  * ALLOCATION-FREE TRAVERSAL
  *
  * dic.keys, dic.values and dic.pairs each build an array. These two allocate
- * nothing at all: walk the slots from 0 to dic.bucketSize and read whichever
+ * nothing at all: walk the slots from 0 to dic.bucket-size and read whichever
  * are occupied, taking key and value from the association with core.car and
  * core.cdr.
  *
@@ -277,7 +277,7 @@ static hak_pfrc_t pf_dic_pairs (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
  * the slot walk is relatively worst exactly where it matters least.
  * ------------------------------------------------------------------------ */
 
-/* (dic.bucketSize d) -> how many slots to walk */
+/* (dic.bucket-size d) -> how many slots to walk */
 static hak_pfrc_t pf_dic_bucket_size (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_dic_t dic = arg_to_dic(hak, nargs, 0);
@@ -286,7 +286,7 @@ static hak_pfrc_t pf_dic_bucket_size (hak_t* hak, hak_mod_t* mod, hak_ooi_t narg
 	return HAK_PF_SUCCESS;
 }
 
-/* (dic.pairAt d index) -> the association in that slot, or nil if it is empty */
+/* (dic.pair-at d index) -> the association in that slot, or nil if it is empty */
 static hak_pfrc_t pf_dic_pair_at (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 {
 	hak_oop_dic_t dic = arg_to_dic(hak, nargs, 0);
@@ -348,18 +348,18 @@ static hak_pfrc_t pf_dic_clear (hak_t* hak, hak_mod_t* mod, hak_ooi_t nargs)
 /* sorted: hak_findpfbase() binary-searches this table */
 static hak_pfinfo_t pfinfos[] =
 {
-	{ "bucketSize", { HAK_PFBASE_FUNC, pf_dic_bucket_size, 1,  1 } },
-	{ "clear",  { HAK_PFBASE_FUNC, pf_dic_clear,   1,  1 } },
-	{ "delete", { HAK_PFBASE_FUNC, pf_dic_delete,  2,  2 } },
-	{ "get",    { HAK_PFBASE_FUNC, pf_dic_get,     2,  2 } },
-	{ "has?",   { HAK_PFBASE_FUNC, pf_dic_has,     2,  2 } },
-	{ "keys",   { HAK_PFBASE_FUNC, pf_dic_keys,    1,  1 } },
-	{ "make",   { HAK_PFBASE_FUNC, pf_dic_make,    0,  1 } },
-	{ "pairAt", { HAK_PFBASE_FUNC, pf_dic_pair_at, 2,  2 } },
-	{ "pairs",  { HAK_PFBASE_FUNC, pf_dic_pairs,   1,  1 } },
-	{ "put",    { HAK_PFBASE_FUNC, pf_dic_put,     3,  3 } },
-	{ "size",   { HAK_PFBASE_FUNC, pf_dic_size,    1,  1 } },
-	{ "values", { HAK_PFBASE_FUNC, pf_dic_values,  1,  1 } }
+	{ "bucket-size", { HAK_PFBASE_FUNC, pf_dic_bucket_size, 1,  1 } },
+	{ "clear",       { HAK_PFBASE_FUNC, pf_dic_clear,       1,  1 } },
+	{ "delete",      { HAK_PFBASE_FUNC, pf_dic_delete,      2,  2 } },
+	{ "get",         { HAK_PFBASE_FUNC, pf_dic_get,         2,  2 } },
+	{ "has?",        { HAK_PFBASE_FUNC, pf_dic_has,         2,  2 } },
+	{ "keys",        { HAK_PFBASE_FUNC, pf_dic_keys,        1,  1 } },
+	{ "make",        { HAK_PFBASE_FUNC, pf_dic_make,        0,  1 } },
+	{ "pair-at",     { HAK_PFBASE_FUNC, pf_dic_pair_at,     2,  2 } },
+	{ "pairs",       { HAK_PFBASE_FUNC, pf_dic_pairs,       1,  1 } },
+	{ "put",         { HAK_PFBASE_FUNC, pf_dic_put,         3,  3 } },
+	{ "size",        { HAK_PFBASE_FUNC, pf_dic_size,        1,  1 } },
+	{ "values",      { HAK_PFBASE_FUNC, pf_dic_values,      1,  1 } }
 };
 
 /* ------------------------------------------------------------------------ */
