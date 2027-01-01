@@ -1,0 +1,86 @@
+## equality of cyclic and deeply nested data - see equal_objs() in lib/obj.c.
+##
+## = and eql? compare two objects slot by slot. the last slot, the cdr of a
+## Cons, is followed in a loop, so a chain of any length compares, and a
+## chain that loops back on itself is spotted. two cyclic chains that never
+## differ are equal. a loop through another slot, or nesting past the limit,
+## is an error that can be caught. it used to run off the end of the C stack.
+
+$include-once "kernel.hak"
+
+fun chk(ok msg) {
+	if ok { printf "OK: %s\n" msg } \
+	else { printf "ERROR: %s\n" msg }
+}
+
+fun try-it(blk) { | r | r := nil; try { r := (blk) } catch (ex) { r := ex }; return r }
+
+## --- cyclic chains -----------------------------------------------------------
+r1 := #(1, 2)
+(core.cdr r1):setCdr r1
+r2 := #(1, 2)
+(core.cdr r2):setCdr r2
+chk (= r1 r2) "two rings of the same elements are equal"
+chk (eql? r1 r2) "...to eql? too"
+chk (not (~= r1 r2)) "...and not unequal"
+chk (= r1 r1) "a ring equals itself"
+
+r3 := #(1, 3)
+(core.cdr r3):setCdr r3
+chk (not (= r1 r3)) "rings that differ are not equal"
+chk (~= r1 r3) "...and unequal"
+
+p := #(1, 2)
+chk (not (= r1 p)) "a ring is not equal to a chain that ends"
+chk (not (= p r1)) "...either way round"
+
+## (1 1 1 ...) made from two cells and from one - they can never be told apart
+r4 := #(1, 1)
+(core.cdr r4):setCdr r4
+r5 := #(1)
+r5:setCdr r5
+chk (= r4 r5) "rings of different lengths that never differ are equal"
+
+## a ring in the middle of an array
+chk (= #[0, r1, 9] #[0, r2, 9]) "rings inside an array compare too"
+chk (not (= #[0, r1, 9] #[0, r3, 9])) "...and differ when they do"
+
+## --- long and deep data ------------------------------------------------------
+n := 200000
+big := (core.object-new Array n)
+i := 0
+while (< i n) { core.object-at-put big i i; i := (+ i 1) }
+l1 := #(...big)
+l2 := #(...big)
+chk (= l1 l2) "a chain of 200000 cells compares - a loop, not a recursion"
+core.object-at-put big (- n 1) -1
+l3 := #(...big)
+chk (not (= l1 l3)) "...and differs at its last cell"
+
+## a cell whose car is itself loops through the recursion, not the loop
+k1 := #(1)
+k1:setCar k1
+k2 := #(1)
+k2:setCar k2
+chk (= (try-it (fun() { return (= k1 k2) })) "objects nested deeper than 1024 levels or cyclic - unable to compare") "a loop through the car is an error that can be caught"
+chk (= (try-it (fun() { return (eql? k1 k2) })) "objects nested deeper than 1024 levels or cyclic - unable to compare") "...from eql? too"
+
+## an array nested 2000 deep goes past the limit the same way, as long as the
+## nesting is not in the last slot - that one is followed in the loop
+fun nest(depth) {
+	| a i |
+	a := #[0]
+	i := 0
+	while (< i depth) { a := #[a, 0]; i := (+ i 1) }
+	return a
+}
+fun nest-last(depth) {
+	| a i |
+	a := #[0]
+	i := 0
+	while (< i depth) { a := #[0, a]; i := (+ i 1) }
+	return a
+}
+chk (= (nest 500) (nest 500)) "nesting within the limit compares"
+chk (= (try-it (fun() { return (= (nest 2000) (nest 2000)) })) "objects nested deeper than 1024 levels or cyclic - unable to compare") "nesting past it is an error"
+chk (= (nest-last 5000) (nest-last 5000)) "nesting in the last slot has no limit"

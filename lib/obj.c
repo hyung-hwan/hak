@@ -1148,11 +1148,41 @@ done:
 
 /* ------------------------------------------------------------------------ *
  * OBJECT EQUALITY
+ *
+ * two objects of the same class and size are compared slot by slot. the
+ * comparison recurses into every slot but the last, and follows the last one
+ * in a loop. the last slot of a Cons is its cdr, so a chain of any length
+ * costs no depth of the C stack, where it used to cost a level per cell.
+ *
+ * a chain can loop back on itself - (core.cdr c):setCdr c. the pair of
+ * objects the loop is at then comes round again, and Brent's algorithm spots
+ * it. every pair up to there compared without a difference, and from there on
+ * the same pairs repeat, so the two are equal: they can never be told apart.
+ * scheme's equal? answers the same for cyclic data.
+ *
+ * a loop through any other slot - a Cons whose car is itself - goes through
+ * the recursion, as does data nested that deep. past EQUAL_MAX_DEPTH levels the
+ * comparison gives up with an error, rather than running off the end of the C
+ * stack and taking the process down.
  * ------------------------------------------------------------------------ */
-int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mode)
+
+#define EQUAL_MAX_DEPTH 1024
+
+static int equal_objs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mode, hak_oow_t depth)
 {
+	/* the pair that Brent's algorithm holds on to while following the last
+	 * slot, and how many steps the loop has gone since it was taken */
+	hak_oop_t trcv = HAK_NULL, targ = HAK_NULL;
+	hak_oow_t power = 1, steps = 0;
 	int rtag;
 
+	if (depth >= EQUAL_MAX_DEPTH)
+	{
+		hak_seterrbfmt(hak, HAK_ERANGE, "objects nested deeper than %zu levels or cyclic - unable to compare", (hak_oow_t)EQUAL_MAX_DEPTH);
+		return -1;
+	}
+
+next:
 	if (rcv == arg) return 1; /* identical. so equal */
 
 	if (mode == HAK_EQUAL_BY_VALUE && (HAK_IS_FPDEC(hak, rcv) || HAK_IS_FPDEC(hak, arg)))
@@ -1208,11 +1238,6 @@ int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mo
 					/* HAK_OBJ_TYPE_OOP, ... */
 					HAK_ASSERT(hak, HAK_OBJ_GET_FLAGS_TYPE(rcv) == HAK_OBJ_TYPE_OOP);
 
-				#if 0
-					hak_seterrbfmt(hak, HAK_ENOIMPL, "no builtin comparison implemented for %O and %O", rcv, arg); /* TODO: better error code */
-					return -1;
-				#else
-
 					if (HAK_IS_PROCESS(hak,rcv))
 					{
 						/* the stack in a process object doesn't need to be
@@ -1226,21 +1251,42 @@ int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mo
 					{
 						size = HAK_OBJ_GET_SIZE(rcv);
 					}
-					for (i = 0; i < size; i++)
+					if (size == 0) return 1;
+
+					/* NOTE: even if the object implements the equality method,
+					 * this primitive method doesn't honor it. */
+					for (i = 0; i < size - 1; i++)
 					{
 						int n;
-						/* TODO: remove recursion */
-						/* NOTE: even if the object implements the equality method,
-						 * this primitive method doesn't honor it. */
-						n = hak_equalobjs(hak, ((hak_oop_oop_t)rcv)->slot[i], ((hak_oop_oop_t)arg)->slot[i], mode);
+						n = equal_objs(hak, ((hak_oop_oop_t)rcv)->slot[i], ((hak_oop_oop_t)arg)->slot[i], mode, depth + 1);
 						if (n <= 0) return n;
 					}
 
+					/* the last slot is followed here instead of recursing */
+					rcv = ((hak_oop_oop_t)rcv)->slot[size - 1];
+					arg = ((hak_oop_oop_t)arg)->slot[size - 1];
+
+					/* back at the pair taken earlier, with no difference found
+					 * on the way - the same pairs follow for ever */
+					if (rcv == trcv && arg == targ) return 1;
+					if (steps == power)
+					{
+						trcv = rcv;
+						targ = arg;
+						power <<= 1;
+						steps = 0;
+					}
+					steps++;
+
 					/* the default implementation doesn't take the trailer space into account */
-					return 1;
-				#endif
+					goto next;
 				}
 			}
 		}
 	}
+}
+
+int hak_equalobjs (hak_t* hak, hak_oop_t rcv, hak_oop_t arg, hak_equal_mode_t mode)
+{
+	return equal_objs(hak, rcv, arg, mode, 0);
 }

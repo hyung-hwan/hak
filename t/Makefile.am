@@ -24,6 +24,7 @@ check_SCRIPTS = \
 	ctxstk-01.hak \
 	dic-01.hak \
 	eq-01.hak \
+	eq-02.hak \
 	explicit-01.hak \
 	feed-01.hak \
 	fpdec-01.hak \
